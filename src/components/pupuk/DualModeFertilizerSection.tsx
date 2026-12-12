@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -9,135 +8,107 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
-import type { BlockProfile, FarmerViewMode, LandClass, SeedStatus } from '../../types/agronomy';
+import type {
+  BlockProfile,
+  FarmerViewMode,
+  FertilizerType,
+  PlantingSpacingId,
+  SeedStatus,
+  SeedVarietyType,
+} from '../../types/agronomy';
 import {
   COMPOUND_FORMULA_SPECS,
+  CORN_GROWTH_STAGE_STANDARDS,
+  CORN_GUARDRAILS,
   EXPERT_EVIDENCE_ITEMS,
-  EXPERT_PHASE_LABELS,
-  PILOT_BLOCK_BENCHMARKS,
-  PPKS_2025_PRODUCTION_STANDARDS,
-  isExpertPhaseTm,
-  isSimpleStageTm,
+  getVarietyCatalogItem,
+  PILOT_CORN_BENCHMARKS,
+  PLANTING_SPACING_PRESETS,
   type CompoundFormulaOption,
-  type ExpertPhaseCode,
   type ExpertSlopeKind,
   type FertilizerScheme,
-  type LsuProStatus,
-  type PhosphateSource,
+  type PutkStatus,
   type SimpleSoilKind,
-  type SimpleStageCode,
-  type SimpleTopographyKind,
 } from '../../data/fertilizerKnowledge';
-import { classifyLand } from '../../utils/agronomyEngine';
 import {
-  calculateExpertPrecisionPlan,
-  calculateSimplePpksPlan,
-  convertElementalBoronToB2O3,
-  routeFertilizerMode,
-  type FertilizerAdvisoryMode,
-  type NutrientBalanceVerification,
+  calculateExpertCornRecommendation,
+  calculateSimpleCornRecommendation,
 } from '../../utils/dualModeFertilizerEngine';
+import { CornVarietySelector } from './CornVarietySelector';
+
+export interface FertilizationPrefill {
+  fertilizerType: FertilizerType;
+  totalKg: number;
+  splitPhase?: string;
+  sourceNote?: string;
+}
+
+export function mapCompoundFormulaToFertilizerType(
+  formula: CompoundFormulaOption
+): FertilizerType {
+  switch (formula) {
+    case 'NPK_PHONSKA_15_10_12':
+      return 'NPK_PHONSKA';
+    case 'NPK_PHONSKA_PLUS_15_15_15':
+      return 'NPK_PHONSKA_PLUS';
+    case 'NPK_15_15_15':
+      return 'NPK_15_15_15';
+    case 'NPK_16_16_16':
+      return 'NPK_16_16_16';
+  }
+}
 
 interface DualModeFertilizerSectionProps {
   block: BlockProfile;
   farmerMode: FarmerViewMode;
+  onQuickLogFertilizer?: (prefill: FertilizationPrefill) => void;
 }
 
-function deriveDefaultsFromBlock(block: BlockProfile, currentYear = 2026) {
-  const age = Math.max(0, currentYear - block.planting_year);
-  const simpleStage: SimpleStageCode =
-    age === 0
-      ? 'LUBANG_TANAM'
-      : age === 1
-      ? 'TBM_1'
-      : age === 2
-      ? 'TBM_2'
-      : age === 3
-      ? 'TBM_3'
-      : age <= 4
-      ? 'TM_3_4'
-      : age <= 8
-      ? 'TM_5_8'
-      : age <= 15
-      ? 'TM_9_15'
-      : age <= 20
-      ? 'TM_16_20'
-      : 'TM_GT_20';
+function deriveDefaultsFromBlock(block: BlockProfile) {
+  const simpleSoil: SimpleSoilKind =
+    block.soil_type === 'tidal_swamp'
+      ? 'pasang_surut'
+      : block.soil_type === 'sandy' || block.topography === 'hilly'
+        ? 'berpasir_lereng'
+        : block.soil_type === 'mineral_fertile' && block.topography === 'flat'
+          ? 'mineral_subur'
+          : 'kering_masam';
 
-  const expertPhase: ExpertPhaseCode =
-    age === 0
-      ? 'TBM_0'
-      : age === 1
-      ? 'TBM_1'
-      : age === 2
-      ? 'TBM_2'
-      : age === 3
-      ? 'TBM_3'
-      : age <= 7
-      ? 'TM_MUDA'
-      : age <= 14
-      ? 'TM_DEWASA'
-      : 'TM_TUA';
-
-  const simpleSoil: SimpleSoilKind = block.soil_type === 'peat' ? 'gambut' : 'mineral';
-  const simpleTopo: SimpleTopographyKind =
-    block.topography === 'hilly' || block.topography === 'undulating' || block.soil_type === 'sandy'
-      ? 'bukit_teras_pasir'
-      : 'datar';
-
-  const landClass: LandClass = classifyLand(block.soil_type, block.topography);
   const slopeKind: ExpertSlopeKind =
-    block.soil_type === 'sandy'
-      ? 'pasir_spodosol'
-      : block.topography === 'hilly'
-      ? 'teras_gt15'
-      : block.topography === 'undulating'
-      ? 'bukit_8_15'
-      : 'datar_lt8';
-
-  const sph = block.area_ha > 0 ? Math.round(block.total_palms / block.area_ha) : 136;
-
-  // Derive LSU status if lab correction is recorded
-  let lsuNStatus: LsuProStatus = 'normal';
-  if (block.lab_correction?.lsuNPercent !== undefined) {
-    if (block.lab_correction.lsuNPercent < 2.5) lsuNStatus = 'defisit';
-    else if (block.lab_correction.lsuNPercent > 2.8) lsuNStatus = 'surplus';
-  }
-  let lsuKStatus: LsuProStatus = 'normal';
-  if (block.lab_correction?.lsuKPercent !== undefined) {
-    if (block.lab_correction.lsuKPercent < 1.0) lsuKStatus = 'defisit';
-    else if (block.lab_correction.lsuKPercent > 1.3) lsuKStatus = 'surplus';
-  }
+    block.soil_type === 'tidal_swamp'
+      ? 'pasang_surut'
+      : block.soil_type === 'sandy' || block.topography === 'hilly'
+        ? 'berpasir_lereng'
+        : block.soil_type === 'mineral_fertile' && block.topography === 'flat'
+          ? 'datar_irigasi'
+          : 'kering_tadah_hujan';
 
   const evidenceIds: string[] = [];
-  if (block.lab_correction?.ssuPh !== undefined) evidenceIds.push('soil_ssu_0_60');
-  if (block.lab_correction?.lsuNPercent !== undefined) evidenceIds.push('leaf_lsu_17');
-  if (block.seed_status === 'certified') evidenceIds.push('seed_cert_doc');
-  if (block.center_lat !== null && block.center_lng !== null) evidenceIds.push('slope_spatial_gis');
+  if (block.lab_correction?.soilPh !== undefined) evidenceIds.push('putk_soil_test');
+  if (block.lab_correction?.bwdScore !== undefined) evidenceIds.push('bwd_leaf_check');
+  if (block.seed_status === 'certified') evidenceIds.push('seed_cert_pop');
+  if (block.lab_correction?.earLeafNPercent !== undefined) evidenceIds.push('ear_leaf_r1');
+
+  const resolvedVariety = getVarietyCatalogItem(block.variety_code, block.variety_type);
 
   return {
-    simpleStage,
-    expertPhase,
     simpleSoil,
-    simpleTopo,
-    landClass,
     slopeKind,
-    sph,
-    lsuNStatus,
-    lsuKStatus,
     evidenceIds,
-    lsuProActive: Boolean(block.lab_correction?.lsuNPercent || block.lab_correction?.lsuKPercent),
+    varietyCode: resolvedVariety.code,
+    bwdScore: block.lab_correction?.bwdScore ?? 3.8,
+    soilPh: block.lab_correction?.soilPh ?? 5.6,
   };
 }
 
 export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps> = ({
   block,
   farmerMode,
+  onQuickLogFertilizer,
 }) => {
   const initial = useMemo(() => deriveDefaultsFromBlock(block), [block]);
 
-  // Mode selector synced initially with farmerMode, user can freely toggle between Sederhana & Pakar
-  const [advisoryMode, setAdvisoryMode] = useState<FertilizerAdvisoryMode>(
+  const [advisoryMode, setAdvisoryMode] = useState<'sederhana' | 'pakar'>(
     farmerMode === 'profesional' ? 'pakar' : 'sederhana'
   );
   const [autoSyncFarmerMode, setAutoSyncFarmerMode] = useState(true);
@@ -149,101 +120,85 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
   }, [farmerMode, autoSyncFarmerMode]);
 
   // Mode Sederhana State
-  const [simpleStage, setSimpleStage] = useState<SimpleStageCode>(initial.simpleStage);
+  const [simpleVariety, setSimpleVariety] = useState<SeedVarietyType>(block.variety_type);
+  const [simpleVarietyCode, setSimpleVarietyCode] = useState<string>(initial.varietyCode);
   const [simpleSoil, setSimpleSoil] = useState<SimpleSoilKind>(initial.simpleSoil);
-  const [simpleTopo, setSimpleTopo] = useState<SimpleTopographyKind>(initial.simpleTopo);
+  const [simpleSpacing, setSimpleSpacing] = useState<PlantingSpacingId>(block.planting_spacing);
+  const [simpleAreaHa, setSimpleAreaHa] = useState<string>(String(block.area_ha));
   const [simpleScheme, setSimpleScheme] = useState<FertilizerScheme>('tunggal');
   const [simpleCompoundFormula, setSimpleCompoundFormula] =
-    useState<CompoundFormulaOption>('STANDARD_PPKS');
-  const [simpleAreaHa, setSimpleAreaHa] = useState<string>(String(block.area_ha));
-  const [simpleSph, setSimpleSph] = useState<string>(String(initial.sph));
-  const [showPpksYieldRef, setShowPpksYieldRef] = useState(false);
+    useState<CompoundFormulaOption>('NPK_PHONSKA_15_10_12');
+  const [simpleHasManure, setSimpleHasManure] = useState(false);
+  const [simpleManureTon, setSimpleManureTon] = useState('2');
+  const [showStageRef, setShowStageRef] = useState(false);
 
   // Mode Pakar State
-  const [pilotCode, setPilotCode] = useState<string>('');
-  const [expertPhase, setExpertPhase] = useState<ExpertPhaseCode>(initial.expertPhase);
-  const [expertLandClass, setExpertLandClass] = useState<LandClass>(initial.landClass);
+  const [pilotCode, setPilotCode] = useState('');
+  const [expertVariety, setExpertVariety] = useState<SeedVarietyType>(block.variety_type);
+  const [expertVarietyCode, setExpertVarietyCode] = useState<string>(initial.varietyCode);
   const [expertSlopeKind, setExpertSlopeKind] = useState<ExpertSlopeKind>(initial.slopeKind);
-  const [expertSlopePct, setExpertSlopePct] = useState<string>(
-    initial.slopeKind === 'teras_gt15' ? '18' : initial.slopeKind === 'bukit_8_15' ? '12' : '4'
-  );
-  const [expertSeedStatus, setExpertSeedStatus] = useState<SeedStatus>(block.seed_status);
-  const [expertVariety, setExpertVariety] = useState<
-    'PPKS Yangambi' | 'PPKS Simalungun' | 'BL1 (Lonsum)' | 'BL7 (Lonsum)'
-  >('PPKS Yangambi');
-  const [expertTargetTbs, setExpertTargetTbs] = useState<string>('');
-  const [expertJangkos, setExpertJangkos] = useState<boolean>(false);
-  const [expertLsuPro, setExpertLsuPro] = useState<boolean>(initial.lsuProActive);
-  const [expertLsuN, setExpertLsuN] = useState<LsuProStatus>(initial.lsuNStatus);
-  const [expertLsuK, setExpertLsuK] = useState<LsuProStatus>(initial.lsuKStatus);
-  const [expertPhosphateSource, setExpertPhosphateSource] = useState<PhosphateSource>('RP');
-  const [expertScheme, setExpertScheme] = useState<FertilizerScheme>('tunggal');
-  const [expertCompoundFormula, setExpertCompoundFormula] =
-    useState<CompoundFormulaOption>('STANDARD_PPKS');
+  const [expertSpacing, setExpertSpacing] = useState<PlantingSpacingId>(block.planting_spacing);
   const [expertAreaHa, setExpertAreaHa] = useState<string>(String(block.area_ha));
-  const [expertSph, setExpertSph] = useState<string>(String(initial.sph));
+  const [expertSeedStatus, setExpertSeedStatus] = useState<SeedStatus>(block.seed_status);
+  const [expertPhosphate, setExpertPhosphate] = useState<'SP36' | 'TSP'>('SP36');
+  const [expertBwd, setExpertBwd] = useState<number>(initial.bwdScore);
+  const [expertPh, setExpertPh] = useState<number>(initial.soilPh);
+  const [expertPutkP, setExpertPutkP] = useState<PutkStatus>('sedang');
+  const [expertPutkK, setExpertPutkK] = useState<PutkStatus>('sedang');
+  const [expertManure, setExpertManure] = useState(false);
+  const [expertManureTon, setExpertManureTon] = useState('2.5');
+  const [weatherGuard, setWeatherGuard] = useState(true);
+  const [heavyRain, setHeavyRain] = useState(false);
+  const [drought, setDrought] = useState(false);
   const [evidenceChecklist, setEvidenceChecklist] = useState<string[]>(initial.evidenceIds);
-  const [showSpatialGovernance, setShowSpatialGovernance] = useState(false);
-
-  // Auto-reset NPK 13.8.27.4 + 0.5% B if user switches back to TBM stages
-  const simpleIsTm = isSimpleStageTm(simpleStage);
-  const expertIsTm = isExpertPhaseTm(expertPhase);
 
   useEffect(() => {
-    if (!simpleIsTm && simpleCompoundFormula === 'NPK_13_8_27_4_B05') {
-      setSimpleCompoundFormula('STANDARD_PPKS');
-    }
-  }, [simpleIsTm, simpleCompoundFormula]);
-
-  useEffect(() => {
-    if (!expertIsTm && expertCompoundFormula === 'NPK_13_8_27_4_B05') {
-      setExpertCompoundFormula('STANDARD_PPKS');
-    }
-  }, [expertIsTm, expertCompoundFormula]);
-
-  // Re-sync inputs when user changes active block
-  const syncFromActiveBlock = () => {
     const d = deriveDefaultsFromBlock(block);
-    setSimpleStage(d.simpleStage);
+    setSimpleVariety(block.variety_type);
+    setSimpleVarietyCode(d.varietyCode);
     setSimpleSoil(d.simpleSoil);
-    setSimpleTopo(d.simpleTopo);
+    setSimpleSpacing(block.planting_spacing);
     setSimpleAreaHa(String(block.area_ha));
-    setSimpleSph(String(d.sph));
 
     setPilotCode('');
-    setExpertPhase(d.expertPhase);
-    setExpertLandClass(d.landClass);
+    setExpertVariety(block.variety_type);
+    setExpertVarietyCode(d.varietyCode);
     setExpertSlopeKind(d.slopeKind);
-    setExpertSlopePct(d.slopeKind === 'teras_gt15' ? '18' : d.slopeKind === 'bukit_8_15' ? '12' : '4');
-    setExpertSeedStatus(block.seed_status);
-    setExpertTargetTbs('');
-    setExpertLsuPro(d.lsuProActive);
-    setExpertLsuN(d.lsuNStatus);
-    setExpertLsuK(d.lsuKStatus);
+    setExpertSpacing(block.planting_spacing);
     setExpertAreaHa(String(block.area_ha));
-    setExpertSph(String(d.sph));
+    setExpertSeedStatus(block.seed_status);
+    setExpertBwd(d.bwdScore);
+    setExpertPh(d.soilPh);
     setEvidenceChecklist(d.evidenceIds);
-  };
+  }, [block]);
 
-  useEffect(() => {
-    syncFromActiveBlock();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [block.id]);
-
-  const handleSelectPilotBlock = (code: string) => {
+  const handleSelectPilot = (code: string) => {
     setPilotCode(code);
-    const pilot = PILOT_BLOCK_BENCHMARKS.find((b) => b.code === code);
-    if (!pilot) return;
-    setExpertVariety(pilot.variety);
-    setExpertSlopeKind(pilot.slopeKind);
-    setExpertSlopePct(
-      pilot.slopeKind === 'teras_gt15' ? '18' : pilot.slopeKind === 'bukit_8_15' ? '12' : '4'
+    const p = PILOT_CORN_BENCHMARKS.find((item) => item.code === code);
+    if (!p) return;
+    if (p.variety.includes('Lamuru')) {
+      setExpertVariety('komposit');
+      setExpertVarietyCode('LAMURU');
+    } else if (p.variety.includes('NK212')) {
+      setExpertVariety('hibrida');
+      setExpertVarietyCode('NK_212');
+    } else if (p.variety.includes('Nasa-29')) {
+      setExpertVariety('hibrida');
+      setExpertVarietyCode('NASA_29');
+    } else {
+      setExpertVariety('hibrida');
+      setExpertVarietyCode('BISI_18');
+    }
+    setExpertSlopeKind(
+      p.landClass === 'S1'
+        ? 'datar_irigasi'
+        : p.landClass === 'S2'
+          ? 'kering_tadah_hujan'
+          : p.landClass === 'S3'
+            ? 'berpasir_lereng'
+            : 'pasang_surut'
     );
-    setExpertLandClass('S1');
-    setExpertPhase('TM_DEWASA');
     setExpertSeedStatus('certified');
-    setExpertTargetTbs(String(pilot.targetTbsTonHaYr));
-    setExpertPhosphateSource('TSP');
   };
 
   const toggleEvidenceItem = (id: string) => {
@@ -252,1317 +207,900 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
     );
   };
 
-  const routingInfo = useMemo(
-    () =>
-      routeFertilizerMode({
-        explicitPreference: advisoryMode,
-        hasLandClassS1S3: advisoryMode === 'pakar',
-        hasSlopeOrSpodosol:
-          advisoryMode === 'pakar' &&
-          (expertSlopeKind === 'teras_gt15' || expertSlopeKind === 'pasir_spodosol'),
-        hasSeedCertificationOrVariety: advisoryMode === 'pakar',
-        hasTargetTbs: advisoryMode === 'pakar' && Boolean(expertTargetTbs),
-        hasJangkos: advisoryMode === 'pakar' && expertJangkos,
-        hasLsuPro: advisoryMode === 'pakar' && expertLsuPro,
-        hasPilotBlockEvaluation: advisoryMode === 'pakar' && Boolean(pilotCode),
-        hasEvidenceScoreEval: advisoryMode === 'pakar',
-      }),
-    [advisoryMode, expertSlopeKind, expertTargetTbs, expertJangkos, expertLsuPro, pilotCode]
-  );
-
   const simplePlan = useMemo(
     () =>
-      calculateSimplePpksPlan({
-        stage: simpleStage,
+      calculateSimpleCornRecommendation({
+        varietyKind: simpleVariety,
+        varietyCode: simpleVarietyCode,
         soilKind: simpleSoil,
-        topography: simpleTopo,
+        spacingId: simpleSpacing,
+        areaHa: Math.max(0.1, Number(simpleAreaHa) || 1),
         scheme: simpleScheme,
         compoundFormula: simpleCompoundFormula,
-        areaHa: Number(simpleAreaHa) || 1,
-        sph: Number(simpleSph) || 136,
+        hasManure: simpleHasManure,
+        manureTonHa: Number(simpleManureTon) || 0,
       }),
-    [simpleStage, simpleSoil, simpleTopo, simpleScheme, simpleCompoundFormula, simpleAreaHa, simpleSph]
+    [
+      simpleVariety,
+      simpleVarietyCode,
+      simpleSoil,
+      simpleSpacing,
+      simpleAreaHa,
+      simpleScheme,
+      simpleCompoundFormula,
+      simpleHasManure,
+      simpleManureTon,
+    ]
   );
 
   const expertPlan = useMemo(
     () =>
-      calculateExpertPrecisionPlan({
-        phase: expertPhase,
-        landClass: expertLandClass,
+      calculateExpertCornRecommendation({
+        varietyType: expertVariety,
+        varietyCode: expertVarietyCode,
         slopeKind: expertSlopeKind,
-        slopePct: Number(expertSlopePct) || 4,
+        areaHa: Math.max(0.1, Number(expertAreaHa) || 1),
+        spacingId: expertSpacing,
         seedStatus: expertSeedStatus,
-        variety: expertVariety,
-        targetTbsOverrideTonHaYr: expertTargetTbs ? Number(expertTargetTbs) : undefined,
-        jangkosActive: expertJangkos,
-        lsuProActive: expertLsuPro,
-        lsuNStatus: expertLsuN,
-        lsuKStatus: expertLsuK,
-        phosphateSource: expertPhosphateSource,
-        scheme: expertScheme,
-        compoundFormula: expertCompoundFormula,
-        areaHa: Number(expertAreaHa) || 1,
-        sph: Number(expertSph) || 136,
-        evidenceChecklistIds: evidenceChecklist,
-        pilotBlockCode: pilotCode || null,
+        phosphateSource: expertPhosphate,
+        bwdScore: expertBwd,
+        soilPh: expertPh,
+        putkPStatus: expertPutkP,
+        putkKStatus: expertPutkK,
+        hasStrawMulchOrManure: expertManure,
+        manureTonHa: Number(expertManureTon) || 0,
+        applySoilWeatherGuard: weatherGuard,
+        heavyRainOrRunoff: heavyRain,
+        severeDrought: drought,
+        checkedEvidenceIds: evidenceChecklist,
       }),
     [
-      expertPhase,
-      expertLandClass,
-      expertSlopeKind,
-      expertSlopePct,
-      expertSeedStatus,
       expertVariety,
-      expertTargetTbs,
-      expertJangkos,
-      expertLsuPro,
-      expertLsuN,
-      expertLsuK,
-      expertPhosphateSource,
-      expertScheme,
-      expertCompoundFormula,
+      expertVarietyCode,
+      expertSlopeKind,
       expertAreaHa,
-      expertSph,
+      expertSpacing,
+      expertSeedStatus,
+      expertPhosphate,
+      expertBwd,
+      expertPh,
+      expertPutkP,
+      expertPutkK,
+      expertManure,
+      expertManureTon,
+      weatherGuard,
+      heavyRain,
+      drought,
       evidenceChecklist,
-      pilotCode,
     ]
   );
 
-  const activeFrequency =
-    advisoryMode === 'sederhana' ? simplePlan.frequency : expertPlan.frequency;
+  const selectedCompoundSpec = COMPOUND_FORMULA_SPECS[simpleCompoundFormula];
 
   return (
     <section
-      aria-labelledby="dual-mode-pupuk-heading"
-      className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-5"
+      aria-label="Rekomendasi Pemupukan Jagung Dual-Mode"
+      className="bg-white rounded-2xl border border-[#E5E2D9] overflow-hidden"
     >
-      {/* Header & Dual-Mode Selector */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start sm:items-center gap-2">
-            <SlidersHorizontal className="w-5 h-5 text-[#1B4332] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-            <h2 id="dual-mode-pupuk-heading" className="text-base sm:text-lg font-extrabold text-[#0F172A] break-words">
-              Rekomendasi Dosis Pupuk Dual-Mode (PPKS 2025 vs Mode Pakar)
-            </h2>
+      {/* Header & Mode Switch */}
+      <div className="p-4 sm:p-5 border-b border-[#E5E2D9] flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 bg-[#F4F3EE]">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
+            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Rekomendasi Pemupukan Jagung Dual-Mode (Balitsereal)</span>
           </div>
-          <p className="text-xs text-slate-600 mt-1 break-words">{routingInfo.reason}</p>
+          <h2 className="text-lg sm:text-xl font-extrabold text-[#141815] mt-1">
+            {advisoryMode === 'sederhana'
+              ? 'Mode Sederhana — Panduan Split Pupuk Petani & Kredit Kompos'
+              : 'Mode Pakar — Kalibrasi BWD, PUTK, & Gerbang Cuaca Presisi'}
+          </h2>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0 xl:shrink-0">
-          <div
-            role="group"
-            aria-label="Pilih mode rekomendasi dosis pupuk"
-            className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-[#F8FAFC] border border-slate-300 rounded-xl p-1 gap-1 sm:gap-0 min-w-0"
-          >
-            <button
-              type="button"
-              data-testid="mode-btn-sederhana"
-              onClick={() => {
-                setAutoSyncFarmerMode(false);
-                setAdvisoryMode('sederhana');
-              }}
-              className={`min-h-[44px] px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold leading-tight transition-colors text-center break-words ${
-                advisoryMode === 'sederhana'
-                  ? 'bg-[#1B4332] text-white'
-                  : 'text-slate-700 hover:bg-slate-200/70'
-              }`}
-            >
-              Mode Sederhana (PPKS 2025)
-            </button>
-            <button
-              type="button"
-              data-testid="mode-btn-pakar"
-              onClick={() => {
-                setAutoSyncFarmerMode(false);
-                setAdvisoryMode('pakar');
-              }}
-              className={`min-h-[44px] px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold leading-tight transition-colors text-center break-words ${
-                advisoryMode === 'pakar'
-                  ? 'bg-[#1B4332] text-white'
-                  : 'text-slate-700 hover:bg-slate-200/70'
-              }`}
-            >
-              Mode Pakar (Presisi)
-            </button>
-          </div>
-
+        <div
+          role="group"
+          aria-label="Mode Rekomendasi Pupuk Jagung"
+          className="inline-flex flex-wrap sm:flex-nowrap max-w-full bg-white border border-[#D6D2C5] rounded-xl p-1 gap-1 shrink-0 self-start"
+        >
           <button
             type="button"
-            onClick={syncFromActiveBlock}
-            className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-[#0F172A] sm:shrink-0 text-center"
+            onClick={() => {
+              setAutoSyncFarmerMode(false);
+              setAdvisoryMode('sederhana');
+            }}
+            aria-pressed={advisoryMode === 'sederhana'}
+            className={`min-h-[42px] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+              advisoryMode === 'sederhana'
+                ? 'bg-[#2C4A1E] text-white'
+                : 'text-[#57534E] hover:bg-[#F4F3EE]'
+            }`}
           >
-            Muat dari Blok Aktif
+            Mode Sederhana
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAutoSyncFarmerMode(false);
+              setAdvisoryMode('pakar');
+            }}
+            aria-pressed={advisoryMode === 'pakar'}
+            className={`min-h-[42px] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors ${
+              advisoryMode === 'pakar'
+                ? 'bg-[#2C4A1E] text-white'
+                : 'text-[#57534E] hover:bg-[#F4F3EE]'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Mode Pakar (BWD + PUTK)</span>
           </button>
         </div>
       </div>
 
-      {/* Smart Frequency Banner (2x vs 3x) */}
-      <div className="px-4 py-3 rounded-xl bg-[#F8FAFC] flex flex-col md:flex-row md:items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-xs font-bold uppercase tracking-wide text-[#1B4332] break-words">
-            Smart Frequency: {activeFrequency.splitsPerYear}× Aplikasi / Tahun (
-            {activeFrequency.splitRatioLabel})
-          </div>
-          <p className="text-xs text-slate-700 mt-0.5 break-words">{activeFrequency.agronomicReason}</p>
-        </div>
-        <div className="text-xs font-bold text-[#0F172A] tabular-nums break-words md:shrink-0">
-          {activeFrequency.calendarLabels.join(' · ')}
-        </div>
-      </div>
+      {/* BODY */}
+      <div className="p-4 sm:p-5 space-y-6">
+        {advisoryMode === 'sederhana' ? (
+          <>
+            <CornVarietySelector
+              idPrefix="dm"
+              varietyType={simpleVariety}
+              varietyCode={simpleVarietyCode}
+              onChange={(next) => {
+                setSimpleVariety(next.varietyType);
+                setSimpleVarietyCode(next.varietyCode);
+              }}
+            />
 
-      {advisoryMode === 'sederhana' ? (
-        <div className="space-y-5">
-          {/* Quick Inputs Mode Sederhana (3-column wide layout so no select label truncates) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            <div className="min-w-0">
-              <label htmlFor="simple-stage" className="block text-xs font-bold text-slate-700 mb-1">
-                Umur / Fase Tanaman (PPKS 2025)
-              </label>
-              <select
-                id="simple-stage"
-                value={simpleStage}
-                onChange={(e) => setSimpleStage(e.target.value as SimpleStageCode)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                <option value="LUBANG_TANAM">Lubang Tanam (TBM 0)</option>
-                <option value="TBM_1">TBM-I (1–12 Bulan)</option>
-                <option value="TBM_2">TBM-II (16–24 Bulan)</option>
-                <option value="TBM_3">TBM-III (28–36 Bulan)</option>
-                <option value="TM_3_4">TM 3–4 Tahun</option>
-                <option value="TM_5_8">TM 5–8 Tahun</option>
-                <option value="TM_9_15">TM 9–15 Tahun</option>
-                <option value="TM_16_20">TM 16–20 Tahun</option>
-                <option value="TM_GT_20">TM &gt;20 Tahun</option>
-              </select>
-            </div>
-
-            <div className="min-w-0">
-              <label htmlFor="simple-soil" className="block text-xs font-bold text-slate-700 mb-1">
-                Jenis Tanah
-              </label>
-              <select
-                id="simple-soil"
-                value={simpleSoil}
-                onChange={(e) => setSimpleSoil(e.target.value as SimpleSoilKind)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                <option value="mineral">Tanah Mineral</option>
-                <option value="gambut">Tanah Gambut</option>
-              </select>
-            </div>
-
-            <div className="min-w-0">
-              <label htmlFor="simple-topo" className="block text-xs font-bold text-slate-700 mb-1">
-                Kondisi Topografi
-              </label>
-              <select
-                id="simple-topo"
-                value={simpleTopo}
-                onChange={(e) => setSimpleTopo(e.target.value as SimpleTopographyKind)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                <option value="datar">Datar (&lt;8°) → 2×/thn</option>
-                <option value="bukit_teras_pasir">Berbukit / Teras / Pasir → 3×/thn</option>
-              </select>
-            </div>
-
-            <div className="min-w-0">
-              <label htmlFor="simple-scheme" className="block text-xs font-bold text-slate-700 mb-1">
-                Skema Pupuk
-              </label>
-              <select
-                id="simple-scheme"
-                value={simpleScheme}
-                onChange={(e) => setSimpleScheme(e.target.value as FertilizerScheme)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                <option value="tunggal">Pupuk Tunggal</option>
-                <option value="majemuk">Pupuk Majemuk NPK</option>
-              </select>
-            </div>
-
-            <div className="min-w-0">
-              <label htmlFor="simple-area" className="block text-xs font-bold text-slate-700 mb-1">
-                Luas Blok (ha)
-              </label>
-              <input
-                id="simple-area"
-                type="number"
-                step="0.1"
-                min="0.1"
-                value={simpleAreaHa}
-                onChange={(e) => setSimpleAreaHa(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 text-sm font-bold tabular-nums"
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label htmlFor="simple-sph" className="block text-xs font-bold text-slate-700 mb-1">
-                Kerapatan Pokok (SPH)
-              </label>
-              <select
-                id="simple-sph"
-                value={simpleSph}
-                onChange={(e) => setSimpleSph(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold tabular-nums"
-              >
-                <option value="136">136 pokok/ha</option>
-                <option value="143">143 pokok/ha</option>
-                {simpleSph !== '136' && simpleSph !== '143' && (
-                  <option value={simpleSph}>{simpleSph} pokok/ha</option>
-                )}
-              </select>
-            </div>
-            {simpleScheme === 'majemuk' && (
-              <div className="min-w-0 sm:col-span-2 lg:col-span-3">
-                <label htmlFor="simple-compound-formula" className="block text-xs font-bold text-slate-700 mb-1">
-                  Pilihan Pupuk Majemuk NPK
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
+              <div>
+                <label htmlFor="dm-soil" className="block text-xs font-bold text-[#141815] mb-1">
+                  Tipe Lahan Jagung
                 </label>
                 <select
-                  id="simple-compound-formula"
-                  value={simpleCompoundFormula}
-                  onChange={(e) => setSimpleCompoundFormula(e.target.value as CompoundFormulaOption)}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
+                  id="dm-soil"
+                  value={simpleSoil}
+                  onChange={(e) => setSimpleSoil(e.target.value as SimpleSoilKind)}
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                 >
-                  <option value="STANDARD_PPKS">
-                    {simpleIsTm
-                      ? 'NPK 13-6-27-4 + 0,65% B (Standar TM)'
-                      : simpleSoil === 'gambut'
-                      ? 'NPK 12.12.17.2 + 1TE (Standar TBM Gambut)'
-                      : 'NPK 12.12.17.2 + TE (Standar TBM Mineral)'}
-                  </option>
-                  <option value="NPK_15_10_12">
-                    {COMPOUND_FORMULA_SPECS.NPK_15_10_12.label}
-                  </option>
-                  {simpleIsTm && (
-                    <option value="NPK_13_8_27_4_B05">
-                      {COMPOUND_FORMULA_SPECS.NPK_13_8_27_4_B05.label}
-                    </option>
-                  )}
+                  <option value="mineral_subur">Mineral Subur / Irigasi (S1)</option>
+                  <option value="kering_masam">Lahan Kering Masam / PMK (S2)</option>
+                  <option value="berpasir_lereng">Berpasir / Lereng (S3)</option>
+                  <option value="pasang_surut">Pasang Surut / Rawa</option>
                 </select>
-                <p className="text-[11px] text-slate-600 mt-1 break-words">
-                  {simpleCompoundFormula === 'NPK_15_10_12'
-                    ? COMPOUND_FORMULA_SPECS.NPK_15_10_12.description
-                    : simpleCompoundFormula === 'NPK_13_8_27_4_B05'
-                    ? COMPOUND_FORMULA_SPECS.NPK_13_8_27_4_B05.description
-                    : 'Formulasi standar PPKS 2025. Opsi NPK 13.8.27.4 + 0,5% B aktif khusus umur TM 3–4 Tahun hingga TM >20 Tahun.'}
-                </p>
               </div>
-            )}
-          </div>
 
-          {/* Note: Hypothesis & Active Compound Banner intentionally omitted in Mode Sederhana */}
-
-          {/* PPKS 2025 Output Table */}
-          <div className="space-y-1.5">
-            <div className="text-[11px] text-slate-500 sm:hidden">
-              Geser tabel ke kanan/kiri untuk melihat seluruh kolom rotasi &amp; sak.
-            </div>
-            <div className="overflow-x-auto rounded-xl border-[1.5px] border-[#CBD5E1]">
-              <table className="w-full min-w-[640px] text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                  <th className="px-4 py-3">Jenis Pupuk ({simplePlan.stageLabel})</th>
-                  <th className="px-3 py-3 text-right">Total/Pokok/Thn</th>
-                  <th className="px-3 py-3 text-right">
-                    {simplePlan.frequency.splitsPerYear === 2 ? 'R1 / Sem I' : 'R1 (35%)'}
-                  </th>
-                  <th className="px-3 py-3 text-right">
-                    {simplePlan.frequency.splitsPerYear === 2 ? 'R2 / Sem II' : 'R2 (35%)'}
-                  </th>
-                  {simplePlan.frequency.splitsPerYear === 3 && (
-                    <th className="px-3 py-3 text-right">R3 (Sisa 30%)</th>
-                  )}
-                  <th className="px-3 py-3 text-right">Total Blok ({simplePlan.totalPalms} pkk)</th>
-                  <th className="px-4 py-3 text-right">Sak 50 kg</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
-                {simplePlan.doses.map((d) => (
-                  <tr key={d.fertilizerName} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-bold text-[#0F172A]">{d.fertilizerName}</td>
-                    <td className="px-3 py-3 text-right font-bold tabular-nums">
-                      {d.annualPerPalm} {d.unit}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-[#2D6A4F] font-semibold">
-                      {d.r1PerPalm} {d.unit}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-[#2D6A4F] font-semibold">
-                      {d.r2PerPalm} {d.unit}
-                    </td>
-                    {simplePlan.frequency.splitsPerYear === 3 && (
-                      <td className="px-3 py-3 text-right tabular-nums text-[#1B4332] font-bold">
-                        {d.r3PerPalm !== null ? `${d.r3PerPalm} ${d.unit}` : '—'}
-                      </td>
-                    )}
-                    <td className="px-3 py-3 text-right tabular-nums font-semibold">
-                      {d.totalBlockKg.toLocaleString('id-ID')} kg
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums font-extrabold text-[#1B4332]">
-                      {d.totalSacks50kg} sak
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-[#F8FAFC] border-t-2 border-slate-300 text-sm font-extrabold text-[#0F172A]">
-                  <td
-                    colSpan={simplePlan.frequency.splitsPerYear === 3 ? 5 : 4}
-                    className="px-4 py-3"
-                  >
-                    TOTAL KEBUTUHAN PUPUK BLOK ({simplePlan.areaHa} ha · {simplePlan.totalPalms} pokok)
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {simplePlan.grandTotalKgBlock.toLocaleString('id-ID')} kg
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-[#1B4332]">
-                    {simplePlan.grandTotalSacks50kg} sak
-                  </td>
-                </tr>
-              </tfoot>
-                </table>
-              </div>
-            </div>
-
-          {/* Nutrient Balance Verification for Majemuk */}
-          {simplePlan.scheme === 'majemuk' && simplePlan.nutrientBalance && (
-            <NutrientBalanceCard balance={simplePlan.nutrientBalance} />
-          )}
-
-          {/* TBM Monthly Breakdown when TBM is selected */}
-          {simplePlan.isTbm && (simplePlan.tbmSingleSchedule || simplePlan.tbmCompoundSchedule) && (() => {
-            const hasMopOrBorax = Boolean(
-              simplePlan.tbmCompoundSchedule?.some((r) => (r.mopG ?? 0) > 0 || (r.boraxG ?? 0) > 0)
-            );
-            return (
-              <div className="p-4 rounded-xl bg-[#F8FAFC] border-[1.5px] border-[#CBD5E1] space-y-2">
-                <div className="text-xs font-extrabold uppercase text-[#0F172A] break-words">
-                  Rincian Jadwal Umur Bulan PPKS 2025 — {simplePlan.stageLabel} (gram/pohon)
-                </div>
-                <div className="overflow-x-auto">
-                  {simplePlan.tbmSingleSchedule ? (
-                    <table className="w-full min-w-[520px] text-xs text-left tabular-nums">
-                      <thead>
-                        <tr className="border-b border-slate-300 text-slate-600 font-bold">
-                          <th className="py-2 pr-3">Umur (bln)</th>
-                          <th className="py-2 px-2 text-right">Urea</th>
-                          <th className="py-2 px-2 text-right">RP</th>
-                          <th className="py-2 px-2 text-right">MOP</th>
-                          <th className="py-2 px-2 text-right">Dolomit</th>
-                          <th className="py-2 px-2 text-right">Borax</th>
-                          {simpleSoil === 'gambut' && (
-                            <>
-                              <th className="py-2 px-2 text-right">CuEDTA</th>
-                              <th className="py-2 pl-2 text-right">ZnEDTA</th>
-                            </>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {simplePlan.tbmSingleSchedule.map((row, idx) => (
-                          <tr key={idx}>
-                            <td className="py-2 pr-3 font-bold whitespace-nowrap">
-                              {row.month ? `Bulan ${row.month}` : row.stageLabel}
-                            </td>
-                            <td className="py-2 px-2 text-right">{row.ureaG || '—'}</td>
-                            <td className="py-2 px-2 text-right">{row.rpG || '—'}</td>
-                            <td className="py-2 px-2 text-right">{row.mopG || '—'}</td>
-                            <td className="py-2 px-2 text-right">{row.dolomitG || '—'}</td>
-                            <td className="py-2 px-2 text-right">{row.boraxG || '—'}</td>
-                            {simpleSoil === 'gambut' && (
-                              <>
-                                <td className="py-2 px-2 text-right">{row.cuEdtaG || '—'}</td>
-                                <td className="py-2 pl-2 text-right">{row.znEdtaG || '—'}</td>
-                              </>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <table className="w-full min-w-[520px] text-xs text-left tabular-nums">
-                      <thead>
-                        <tr className="border-b border-slate-300 text-slate-600 font-bold">
-                          <th className="py-2 pr-3">Umur (bln)</th>
-                          <th className="py-2 px-2 text-right">Urea</th>
-                          <th className="py-2 px-2 text-right">
-                            {simpleCompoundFormula === 'NPK_15_10_12' ? 'NPK 15.10.12' : 'NPK Majemuk'}
-                          </th>
-                          {hasMopOrBorax && <th className="py-2 px-2 text-right">MOP</th>}
-                          <th className="py-2 px-2 text-right">Dolomit</th>
-                          <th className="py-2 px-2 text-right">RP</th>
-                          {hasMopOrBorax && <th className="py-2 px-2 text-right">Borax</th>}
-                          {simpleSoil === 'gambut' && (
-                            <>
-                              <th className="py-2 px-2 text-right">CuEDTA</th>
-                              <th className="py-2 pl-2 text-right">ZnEDTA</th>
-                            </>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {simplePlan.tbmCompoundSchedule?.map((row, idx) => (
-                          <tr key={idx}>
-                            <td className="py-2 pr-3 font-bold whitespace-nowrap">
-                              {row.month ? `Bulan ${row.month}` : row.stageLabel}
-                            </td>
-                            <td className="py-2 px-2 text-right">{row.ureaG || '—'}</td>
-                            <td className="py-2 px-2 text-right">{row.npkG || '—'}</td>
-                            {hasMopOrBorax && <td className="py-2 px-2 text-right">{row.mopG || '—'}</td>}
-                            <td className="py-2 px-2 text-right">{row.dolomitG || '—'}</td>
-                            <td className="py-2 px-2 text-right">{row.rpG || '—'}</td>
-                            {hasMopOrBorax && <td className="py-2 px-2 text-right">{row.boraxG || '—'}</td>}
-                            {simpleSoil === 'gambut' && (
-                              <>
-                                <td className="py-2 px-2 text-right">{row.cuEdtaG || '—'}</td>
-                                <td className="py-2 pl-2 text-right">{row.znEdtaG || '—'}</td>
-                              </>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Collapsible PPKS 2025 S1/S2/S3 Production Table */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowPpksYieldRef((v) => !v)}
-              className="min-h-[48px] px-4 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs font-bold text-[#0F172A] flex items-center gap-2"
-            >
-              <span>Standar Produksi TBS PPKS 2025 (Kelas S1 / S2 / S3, Umur 3–25 Thn)</span>
-              {showPpksYieldRef ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-
-            {showPpksYieldRef && (
-              <div className="mt-3 overflow-x-auto rounded-xl border-[1.5px] border-[#CBD5E1] max-h-72">
-                <table className="w-full text-xs text-left tabular-nums">
-                  <thead className="bg-[#F8FAFC] sticky top-0 border-b border-slate-200 font-bold text-slate-700">
-                    <tr>
-                      <th className="px-3 py-2">Umur (Thn)</th>
-                      <th className="px-3 py-2 text-right">TBS S1 (t/ha)</th>
-                      <th className="px-3 py-2 text-right">TBS S2 (t/ha)</th>
-                      <th className="px-3 py-2 text-right">TBS S3 (t/ha)</th>
-                      <th className="px-3 py-2 text-right">Tandan S1/S2/S3</th>
-                      <th className="px-3 py-2 text-right">Bobot Tandan (kg)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {PPKS_2025_PRODUCTION_STANDARDS.map((r) => (
-                      <tr key={r.ageYears} className="hover:bg-slate-50">
-                        <td className="px-3 py-1.5 font-bold">{r.ageYears}</td>
-                        <td className="px-3 py-1.5 text-right">{r.tbsTonHa.S1.toFixed(2)}</td>
-                        <td className="px-3 py-1.5 text-right">{r.tbsTonHa.S2.toFixed(2)}</td>
-                        <td className="px-3 py-1.5 text-right">{r.tbsTonHa.S3.toFixed(2)}</td>
-                        <td className="px-3 py-1.5 text-right">
-                          {r.bunchesPerPalm.S1.toFixed(1)} / {r.bunchesPerPalm.S2.toFixed(1)} /{' '}
-                          {r.bunchesPerPalm.S3.toFixed(1)}
-                        </td>
-                        <td className="px-3 py-1.5 text-right">
-                          {r.bunchWeightKg.S1.toFixed(1)} / {r.bunchWeightKg.S2.toFixed(1)} /{' '}
-                          {r.bunchWeightKg.S3.toFixed(1)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Guardrail Notices */}
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-1.5">
-            <div className="text-xs font-extrabold uppercase text-[#0F172A]">
-              Guardrails Agronomi &amp; Jeda Kimiawi Wajib
-            </div>
-            <ul className="list-disc list-inside text-xs text-slate-700 space-y-1">
-              {simplePlan.guardrailNotices.map((msg, idx) => (
-                <li key={idx}>{msg}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      ) : (
-        /* ================= MODE PAKAR (PRECISION AGRONOMY ENGINE) ================= */
-        <div className="space-y-5">
-          {/* Pilot Block Benchmark Preset Bar */}
-          <div className="p-4 rounded-xl bg-[#F8FAFC] flex flex-col md:flex-row md:items-end justify-between gap-3">
-            <div className="flex-1 min-w-0">
-              <label htmlFor="expert-pilot" className="block text-xs font-bold text-slate-700 mb-1">
-                Evaluasi Blok Pilot / Benchmark Target Tinggi (BLK-01 s.d. BLK-12)
-              </label>
-              <select
-                id="expert-pilot"
-                value={pilotCode}
-                onChange={(e) => handleSelectPilotBlock(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                <option value="">Input Kustom / Blok Kebun Aktif ({block.block_name})</option>
-                {PILOT_BLOCK_BENCHMARKS.map((pb) => (
-                  <option key={pb.code} value={pb.code}>
-                    {pb.code} · {pb.variety} · {pb.typology} · Target {pb.targetTbsTonHaYr.toFixed(1)} t/ha ({pb.splitLabel})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="text-xs text-slate-600 tabular-nums shrink-0">
-              Target TBS Model:{' '}
-              <strong className="text-[#1B4332] text-sm">
-                {expertPlan.targetTbsTonHaYr.toFixed(1)} t/ha/thn
-              </strong>
-            </div>
-          </div>
-
-          {/* Precision Controls Grid (3-column balanced width to prevent select truncation) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            <div className="min-w-0">
-              <label htmlFor="exp-phase" className="block text-xs font-bold text-slate-700 mb-1">
-                Fase Umur Sawit
-              </label>
-              <select
-                id="exp-phase"
-                value={expertPhase}
-                onChange={(e) => setExpertPhase(e.target.value as ExpertPhaseCode)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                {Object.entries(EXPERT_PHASE_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="min-w-0">
-              <label htmlFor="exp-class" className="block text-xs font-bold text-slate-700 mb-1">
-                Kelas Lahan
-              </label>
-              <select
-                id="exp-class"
-                value={expertLandClass}
-                onChange={(e) => setExpertLandClass(e.target.value as LandClass)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                <option value="S1">S1 (Mineral Subur Datar)</option>
-                <option value="S2">S2 (PMK / Bergelombang)</option>
-                <option value="S3">S3 (Marginal / Curam / Pasir)</option>
-                <option value="GAMBUT">GAMBUT (Otomatis Kieserite 27% &amp; 3×)</option>
-              </select>
-            </div>
-
-            <div className="min-w-0">
-              <label htmlFor="exp-slope-kind" className="block text-xs font-bold text-slate-700 mb-1">
-                Tipologi Lereng &amp; Tekstur
-              </label>
-              <select
-                id="exp-slope-kind"
-                value={expertSlopeKind}
-                onChange={(e) => {
-                  const val = e.target.value as ExpertSlopeKind;
-                  setExpertSlopeKind(val);
-                  if (val === 'datar_lt8') setExpertSlopePct('4');
-                  else if (val === 'bukit_8_15') setExpertSlopePct('12');
-                  else if (val === 'teras_gt15') setExpertSlopePct('18');
-                  else setExpertSlopePct('6');
-                }}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-              >
-                <option value="datar_lt8">Datar (&lt;8°) — 2× (50:50)</option>
-                <option value="bukit_8_15">Berbukit (8–15°) — 3× (35:35:30)</option>
-                <option value="teras_gt15">Berteras (&gt;15°) — 3× + F_leach 1,10</option>
-                <option value="pasir_spodosol">PASIR_SPODOSOL — 3× + F_leach 1,10</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="exp-slope-pct" className="block text-xs font-bold text-slate-700 mb-1">
-                  Lereng (%)
+                <label htmlFor="dm-spacing" className="block text-xs font-bold text-[#141815] mb-1">
+                  Jarak Tanam
+                </label>
+                <select
+                  id="dm-spacing"
+                  value={simpleSpacing}
+                  onChange={(e) => setSimpleSpacing(e.target.value as PlantingSpacingId)}
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+                >
+                  {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
+                    <option key={sp.id} value={sp.id}>
+                      {sp.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="dm-area" className="block text-xs font-bold text-[#141815] mb-1">
+                  Luas Petak (ha)
                 </label>
                 <input
-                  id="exp-slope-pct"
-                  type="number"
-                  min={0}
-                  max={60}
-                  step={1}
-                  value={expertSlopePct}
-                  onChange={(e) => setExpertSlopePct(e.target.value)}
-                  className="w-full min-h-[48px] px-2.5 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
-                />
-              </div>
-              <div>
-                <label htmlFor="exp-seed" className="block text-xs font-bold text-slate-700 mb-1">
-                  Sertifikasi Bibit
-                </label>
-                <select
-                  id="exp-seed"
-                  value={expertSeedStatus}
-                  onChange={(e) => setExpertSeedStatus(e.target.value as SeedStatus)}
-                  className="w-full min-h-[48px] px-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-xs font-bold"
-                >
-                  <option value="certified">Sertifikat (1,00)</option>
-                  <option value="non_certified">Non-Sertif (0,90)</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="exp-variety" className="block text-xs font-bold text-slate-700 mb-1">
-                Varietas Unggul
-              </label>
-              <select
-                id="exp-variety"
-                value={expertVariety}
-                onChange={(e) =>
-                  setExpertVariety(
-                    e.target.value as
-                      | 'PPKS Yangambi'
-                      | 'PPKS Simalungun'
-                      | 'BL1 (Lonsum)'
-                      | 'BL7 (Lonsum)'
-                  )
-                }
-                className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
-              >
-                <option value="PPKS Yangambi">PPKS Yangambi</option>
-                <option value="PPKS Simalungun">PPKS Simalungun</option>
-                <option value="BL1 (Lonsum)">BL1 (Lonsum)</option>
-                <option value="BL7 (Lonsum)">BL7 (Lonsum)</option>
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="exp-scheme" className="block text-xs font-bold text-slate-700 mb-1">
-                Skema &amp; Sumber P
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  id="exp-scheme"
-                  value={expertScheme}
-                  onChange={(e) => setExpertScheme(e.target.value as FertilizerScheme)}
-                  className="w-full min-h-[48px] px-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-xs font-bold"
-                >
-                  <option value="tunggal">Tunggal</option>
-                  <option value="majemuk">Majemuk NPK</option>
-                </select>
-                <select
-                  aria-label="Sumber Fosfat"
-                  value={expertPhosphateSource}
-                  onChange={(e) => setExpertPhosphateSource(e.target.value as PhosphateSource)}
-                  className="w-full min-h-[48px] px-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-xs font-bold"
-                >
-                  <option value="RP">RP (28%)</option>
-                  <option value="TSP">TSP (46%)</option>
-                </select>
-              </div>
-            </div>
-
-            {expertScheme === 'majemuk' && (
-              <div className="sm:col-span-2 lg:col-span-3 min-w-0">
-                <label htmlFor="expert-compound-formula" className="block text-xs font-bold text-slate-700 mb-1">
-                  Pilihan Formulasi Pupuk Majemuk NPK (Mode Pakar)
-                </label>
-                <select
-                  id="expert-compound-formula"
-                  value={expertCompoundFormula}
-                  onChange={(e) => setExpertCompoundFormula(e.target.value as CompoundFormulaOption)}
-                  className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
-                >
-                  <option value="STANDARD_PPKS">NPK 13-6-27-4 + 0,65% B (Standar DGW / Pakar)</option>
-                  <option value="NPK_15_10_12">{COMPOUND_FORMULA_SPECS.NPK_15_10_12.label}</option>
-                  {expertIsTm && (
-                    <option value="NPK_13_8_27_4_B05">
-                      {COMPOUND_FORMULA_SPECS.NPK_13_8_27_4_B05.label}
-                    </option>
-                  )}
-                </select>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="exp-area" className="block text-xs font-bold text-slate-700 mb-1">
-                  Luas (ha)
-                </label>
-                <input
-                  id="exp-area"
+                  id="dm-area"
                   type="number"
                   step="0.1"
                   min="0.1"
-                  value={expertAreaHa}
-                  onChange={(e) => setExpertAreaHa(e.target.value)}
-                  className="w-full min-h-[48px] px-2.5 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
+                  value={simpleAreaHa}
+                  onChange={(e) => setSimpleAreaHa(e.target.value)}
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
                 />
               </div>
-              <div>
-                <label htmlFor="exp-sph" className="block text-xs font-bold text-slate-700 mb-1">
-                  SPH
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-2.5">
+                <div className="text-xs font-bold text-[#141815]">Skema Pupuk di Kios</div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSimpleScheme('tunggal')}
+                    className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                      simpleScheme === 'tunggal'
+                        ? 'bg-[#2C4A1E] text-white border-[#2C4A1E]'
+                        : 'bg-white text-[#141815] border-[#D6D2C5]'
+                    }`}
+                  >
+                    Pupuk Tunggal (Urea + SP-36 + KCl)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimpleScheme('majemuk')}
+                    className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                      simpleScheme === 'majemuk'
+                        ? 'bg-[#2C4A1E] text-white border-[#2C4A1E]'
+                        : 'bg-white text-[#141815] border-[#D6D2C5]'
+                    }`}
+                  >
+                    Berbasis Majemuk NPK + Top-Up
+                  </button>
+                </div>
+
+                {simpleScheme === 'majemuk' && (
+                  <div className="space-y-2">
+                    <select
+                      value={simpleCompoundFormula}
+                      onChange={(e) => setSimpleCompoundFormula(e.target.value as CompoundFormulaOption)}
+                      aria-label="Pilih formula NPK majemuk"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+                    >
+                      {Object.values(COMPOUND_FORMULA_SPECS).map((cf) => (
+                        <option key={cf.id} value={cf.id}>
+                          {cf.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div
+                      className={`p-3 rounded-lg border text-xs space-y-1 ${
+                        selectedCompoundSpec.subsidyStatus === 'SUBSIDI'
+                          ? 'bg-[#EEF4EA] border-[#2C4A1E]/30 text-[#2C4A1E]'
+                          : 'bg-[#FEF3C7]/80 border-[#B45309]/40 text-[#78350F]'
+                      }`}
+                    >
+                      <div className="font-extrabold flex flex-wrap items-center justify-between gap-2">
+                        <span>{selectedCompoundSpec.subsidyBadge}</span>
+                        <span className="font-mono text-[11px] tabular-nums">
+                          {selectedCompoundSpec.granuleColor} · {selectedCompoundSpec.sackWeightKg} kg/sak
+                        </span>
+                      </div>
+                      <p className="leading-relaxed text-[#141815]">
+                        {selectedCompoundSpec.subsidyNote}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-2.5">
+                <label className="flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm font-bold text-[#141815]">
+                  <input
+                    type="checkbox"
+                    checked={simpleHasManure}
+                    onChange={(e) => setSimpleHasManure(e.target.checked)}
+                    className="w-4 h-4 accent-[#2C4A1E]"
+                  />
+                  <span>Memakai Pupuk Kandang / Kompos Matang Saat Olah Tanah</span>
                 </label>
-                <input
-                  id="exp-sph"
-                  type="number"
-                  min="80"
-                  max="180"
-                  value={expertSph}
-                  onChange={(e) => setExpertSph(e.target.value)}
-                  className="w-full min-h-[48px] px-2.5 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
-                />
+                {simpleHasManure && (
+                  <div className="flex items-center gap-3">
+                    <label htmlFor="dm-manure" className="text-xs font-semibold text-[#57534E]">
+                      Dosis kompos (ton/ha):
+                    </label>
+                    <input
+                      id="dm-manure"
+                      type="number"
+                      min="0.5"
+                      max="8"
+                      step="0.5"
+                      value={simpleManureTon}
+                      onChange={(e) => setSimpleManureTon(e.target.value)}
+                      className="w-24 min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] bg-white text-sm font-bold tabular-nums text-[#141815]"
+                    />
+                  </div>
+                )}
+                <p className="text-xs text-[#57534E]">
+                  Kompos matang menghemat kebutuhan Urea, SP-36, dan KCl sekaligus memperbaiki kapasitas tukar kation tanah.
+                </p>
               </div>
             </div>
 
-            <div>
-              <label htmlFor="exp-target-tbs" className="block text-xs font-bold text-slate-700 mb-1">
-                Target TBS (t/ha/thn, opsional)
-              </label>
-              <input
-                id="exp-target-tbs"
-                type="number"
-                step="0.5"
-                min="0"
-                placeholder="Default kelas lahan"
-                value={expertTargetTbs}
-                onChange={(e) => setExpertTargetTbs(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold tabular-nums"
-              />
-            </div>
-          </div>
-
-          {/* Jangkos & Mode Pro LSU Controls */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <label className="min-h-[48px] p-3.5 rounded-xl border-[1.5px] border-[#CBD5E1] bg-[#F8FAFC] flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={expertJangkos}
-                onChange={(e) => setExpertJangkos(e.target.checked)}
-                className="w-5 h-5 accent-[#1B4332]"
-              />
-              <div>
-                <div className="text-sm font-bold text-[#0F172A]">
-                  Aplikasi Mulsa Jangkos / EFB ≥ 30 ton/ha
-                </div>
-                <div className="text-xs text-slate-600 tabular-nums">
-                  Kredit hara otomatis: −0,18 kg N · −0,72 kg K₂O · −0,09 kg MgO /pkk/thn
+            {/* Summary KPIs */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
+              <div className="p-4 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/25">
+                <div className="text-xs font-bold text-[#2C4A1E]">Target Pipilan Kering 14% KA</div>
+                <div className="text-xl sm:text-2xl font-extrabold text-[#2C4A1E] tabular-nums mt-1 break-words">
+                  {simplePlan.targetYieldTonHa.toFixed(1)} ton/ha
                 </div>
               </div>
-            </label>
-
-            <div className="p-3.5 rounded-xl border-[1.5px] border-[#CBD5E1] bg-[#F8FAFC] space-y-2.5">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={expertLsuPro}
-                  onChange={(e) => setExpertLsuPro(e.target.checked)}
-                  className="w-5 h-5 accent-[#1B4332]"
-                />
-                <div>
-                  <div className="text-sm font-bold text-[#0F172A]">
-                    Aktifkan Mode Pro LSU Pelepah #17
-                  </div>
-                  <div className="text-xs text-slate-600">
-                    Otomatis beralih ke Kieserite (27% MgO) &amp; kalibrasi M_LSU (1,00 / 1,25 / 0,80)
-                  </div>
+              <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9]">
+                <div className="text-xs font-bold text-[#57534E]">Estimasi Populasi Petak</div>
+                <div className="text-xl sm:text-2xl font-extrabold text-[#141815] tabular-nums mt-1 break-words">
+                  {simplePlan.populationTotal.toLocaleString('id-ID')} tanaman
                 </div>
-              </label>
+              </div>
+              <div className="p-4 rounded-xl bg-[#FEF3C7]/70 border border-[#B45309]/35">
+                <div className="text-xs font-bold text-[#78350F]">Jadwal Pemupukan Musim Ini</div>
+                <div className="text-sm font-extrabold text-[#78350F] mt-1 break-words">
+                  {simplePlan.splitBadge}
+                </div>
+              </div>
+            </div>
 
-              {expertLsuPro && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div>
-                    <label htmlFor="lsu-n-stat" className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Status LSU Nitrogen (N)
-                    </label>
-                    <select
-                      id="lsu-n-stat"
-                      value={expertLsuN}
-                      onChange={(e) => setExpertLsuN(e.target.value as LsuProStatus)}
-                      className="w-full min-h-[42px] px-2.5 rounded-lg border-[1.5px] border-[#CBD5E1] bg-white text-xs font-bold"
-                    >
-                      <option value="normal">Normal (1,00)</option>
-                      <option value="defisit">Defisit LSU (1,25)</option>
-                      <option value="surplus">Surplus LSU (0,80)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="lsu-k-stat" className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Status LSU Kalium (K)
-                    </label>
-                    <select
-                      id="lsu-k-stat"
-                      value={expertLsuK}
-                      onChange={(e) => setExpertLsuK(e.target.value as LsuProStatus)}
-                      className="w-full min-h-[42px] px-2.5 rounded-lg border-[1.5px] border-[#CBD5E1] bg-white text-xs font-bold"
-                    >
-                      <option value="normal">Normal (1,00)</option>
-                      <option value="defisit">Defisit LSU (1,25)</option>
-                      <option value="surplus">Surplus LSU (0,80)</option>
-                    </select>
-                  </div>
+            {/* Split Schedule Table */}
+            <div className="overflow-x-auto border border-[#E5E2D9] rounded-xl">
+              <table className="w-full min-w-[680px] text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="bg-[#F4F3EE] border-b border-[#E5E2D9] text-xs font-bold text-[#57534E] uppercase">
+                    <th className="px-4 py-3">Tahap Aplikasi</th>
+                    {simpleScheme === 'majemuk' && <th className="px-3 py-3 text-right">NPK</th>}
+                    <th className="px-3 py-3 text-right">Urea</th>
+                    <th className="px-3 py-3 text-right">SP-36</th>
+                    <th className="px-3 py-3 text-right">KCl</th>
+                    <th className="px-3 py-3 text-right">Dolomit</th>
+                    <th className="px-3 py-3 text-right">ZnSO₄</th>
+                    <th className="px-4 py-3">Panduan Lapang</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5E2D9]">
+                  {simplePlan.stages.map((st) => {
+                    const quickStageItems: Array<{ label: string; type: FertilizerType; kg: number }> = [
+                      ...(simpleScheme === 'majemuk' && st.npkKgBlock > 0
+                        ? [
+                            {
+                              label: 'NPK',
+                              type: mapCompoundFormulaToFertilizerType(simpleCompoundFormula),
+                              kg: st.npkKgBlock,
+                            },
+                          ]
+                        : []),
+                      ...(st.ureaKgBlock > 0 ? [{ label: 'Urea', type: 'UREA' as const, kg: st.ureaKgBlock }] : []),
+                      ...(st.sp36KgBlock > 0 ? [{ label: 'SP-36', type: 'SP36' as const, kg: st.sp36KgBlock }] : []),
+                      ...(st.kclKgBlock > 0 ? [{ label: 'KCl', type: 'KCL' as const, kg: st.kclKgBlock }] : []),
+                      ...(st.dolomitKgBlock > 0 ? [{ label: 'Dolomit', type: 'DOLOMIT' as const, kg: st.dolomitKgBlock }] : []),
+                      ...(st.znso4KgBlock > 0 ? [{ label: 'ZnSO₄', type: 'ZNSO4' as const, kg: st.znso4KgBlock }] : []),
+                    ];
+                    return (
+                      <tr key={st.stageTitle} className="hover:bg-[#FAFAF7] align-top">
+                        <td className="px-4 py-3 font-bold text-[#141815]">
+                          {st.stageTitle}
+                          <div className="text-[11px] font-semibold text-[#2C4A1E]">{st.hstWindow}</div>
+                        </td>
+                        {simpleScheme === 'majemuk' && (
+                          <td className="px-3 py-3 text-right font-bold tabular-nums text-[#2C4A1E]">
+                            {st.npkKgBlock} kg
+                          </td>
+                        )}
+                        <td className="px-3 py-3 text-right font-bold tabular-nums">{st.ureaKgBlock} kg</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{st.sp36KgBlock} kg</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{st.kclKgBlock} kg</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{st.dolomitKgBlock} kg</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{st.znso4KgBlock} kg</td>
+                        <td className="px-4 py-3 text-xs text-[#57534E] space-y-2">
+                          <div>{st.notes}</div>
+                          {onQuickLogFertilizer && quickStageItems.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {quickStageItems.map((qi) => (
+                                <button
+                                  key={`${st.stageTitle}-${qi.type}`}
+                                  type="button"
+                                  onClick={() =>
+                                    onQuickLogFertilizer({
+                                      fertilizerType: qi.type,
+                                      totalKg: qi.kg,
+                                      splitPhase: `${st.stageTitle} (${st.hstWindow})`,
+                                      sourceNote: `Dari Mode Sederhana: ${st.stageTitle}`,
+                                    })
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-[#EEF4EA] border border-[#2C4A1E]/30 hover:bg-[#2C4A1E] hover:text-white text-[11px] font-bold text-[#2C4A1E] transition-colors tabular-nums"
+                                >
+                                  Catat {qi.label} ({qi.kg} kg)
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Sack Summary */}
+            <div className="flex flex-wrap gap-2">
+              {simplePlan.sackSummary.map((s) => (
+                <div
+                  key={s.label}
+                  className="px-3 py-2 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] text-xs tabular-nums"
+                >
+                  <span className="font-bold text-[#141815]">{s.label}:</span>{' '}
+                  <strong className="text-[#2C4A1E]">
+                    {s.kg} kg ({s.sacks} sak @{s.sackKg} kg)
+                  </strong>
+                </div>
+              ))}
+            </div>
+
+            {simplePlan.notes.length > 0 && (
+              <ul className="space-y-1 text-xs text-[#57534E] list-disc list-inside">
+                {simplePlan.notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
+            )}
+
+            {/* Collapsible Corn Growth Stages Table */}
+            <div className="border border-[#E5E2D9] rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowStageRef((v) => !v)}
+                className="w-full px-4 py-3 bg-[#F4F3EE] hover:bg-[#EAE7DE] flex items-center justify-between text-xs sm:text-sm font-bold text-[#141815]"
+              >
+                <span>Tabel Referensi Fase Pertumbuhan Jagung (0–115 HST)</span>
+                {showStageRef ? (
+                  <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+              {showStageRef && (
+                <div className="overflow-x-auto border-t border-[#E5E2D9]">
+                  <table className="w-full min-w-[640px] text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#FAFAF7] border-b border-[#E5E2D9] font-bold text-[#57534E] uppercase">
+                        <th className="px-4 py-2.5">Rentang HST</th>
+                        <th className="px-4 py-2.5">Fase</th>
+                        <th className="px-4 py-2.5">Fokus Fisiologis</th>
+                        <th className="px-4 py-2.5">Prioritas Hara &amp; Air</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E2D9]">
+                      {CORN_GROWTH_STAGE_STANDARDS.map((row) => (
+                        <tr key={row.phase}>
+                          <td className="px-4 py-2.5 font-bold text-[#2C4A1E] whitespace-nowrap">
+                            {row.hstRange}
+                          </td>
+                          <td className="px-4 py-2.5 font-semibold text-[#141815]">{row.stageName}</td>
+                          <td className="px-4 py-2.5 text-[#57534E]">{row.physiologicalFocus}</td>
+                          <td className="px-4 py-2.5 text-[#141815]">{row.nutrientPriority}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
-          </div>
+          </>
+        ) : (
+          <>
+            {/* Mode Pakar Controls */}
+            <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-3">
+              <div className="text-xs font-bold text-[#141815]">
+                Benchmark Petak Percontohan Jagung (Balitsereal)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {PILOT_CORN_BENCHMARKS.map((pb) => (
+                  <button
+                    key={pb.code}
+                    type="button"
+                    onClick={() => handleSelectPilot(pb.code)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                      pilotCode === pb.code
+                        ? 'bg-[#2C4A1E] text-white border-[#2C4A1E]'
+                        : 'bg-white text-[#141815] border-[#D6D2C5] hover:bg-[#FAFAF7]'
+                    }`}
+                  >
+                    {pb.code} · {pb.variety} ({pb.typology})
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          {/* Evidence-Gated Chemical Lock Panel */}
-          <div
-            data-testid="evidence-gate-panel"
-            className={`p-4 rounded-xl border-[1.5px] space-y-3 ${
-              expertPlan.gateTier === 'LOCKED_SAFE_MODE'
-                ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
-                : expertPlan.gateTier === 'PROVISIONAL_HYPOTHESIS'
-                ? 'bg-[#FDF6E7] border-[#B58328] text-[#7A5512]'
-                : 'bg-[#ECFDF5] border-[#1B4332] text-[#1B4332]'
-            }`}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {expertPlan.gateTier === 'LOCKED_SAFE_MODE' ? (
-                  <Lock className="w-5 h-5 shrink-0" aria-hidden="true" />
-                ) : expertPlan.gateTier === 'PROVISIONAL_HYPOTHESIS' ? (
-                  <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
-                )}
-                <div className="text-sm font-extrabold">
-                  Evidence-Gated Chemical Lock: {expertPlan.gateTier} ({expertPlan.evidenceScore}%)
+            <CornVarietySelector
+              idPrefix="ex"
+              varietyType={expertVariety}
+              varietyCode={expertVarietyCode}
+              onChange={(next) => {
+                setExpertVariety(next.varietyType);
+                setExpertVarietyCode(next.varietyCode);
+              }}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
+              <div>
+                <label htmlFor="ex-slope" className="block text-xs font-bold text-[#141815] mb-1">
+                  Tipologi Lahan
+                </label>
+                <select
+                  id="ex-slope"
+                  value={expertSlopeKind}
+                  onChange={(e) => setExpertSlopeKind(e.target.value as ExpertSlopeKind)}
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+                >
+                  <option value="datar_irigasi">Datar Irigasi (S1)</option>
+                  <option value="kering_tadah_hujan">Kering Tadah Hujan / PMK (S2)</option>
+                  <option value="berpasir_lereng">Berpasir / Lereng (S3)</option>
+                  <option value="pasang_surut">Pasang Surut / Rawa</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="ex-p-src" className="block text-xs font-bold text-[#141815] mb-1">
+                  Sumber Fosfat Dasar
+                </label>
+                <select
+                  id="ex-p-src"
+                  value={expertPhosphate}
+                  onChange={(e) => setExpertPhosphate(e.target.value as 'SP36' | 'TSP')}
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+                >
+                  <option value="SP36">SP-36 (36% P₂O₅)</option>
+                  <option value="TSP">TSP (46% P₂O₅)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="ex-area" className="block text-xs font-bold text-[#141815] mb-1">
+                  Luas Petak (ha) &amp; Benih
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="ex-area"
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    value={expertAreaHa}
+                    onChange={(e) => setExpertAreaHa(e.target.value)}
+                    className="w-24 min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
+                  />
+                  <select
+                    value={expertSeedStatus}
+                    onChange={(e) => setExpertSeedStatus(e.target.value as SeedStatus)}
+                    aria-label="Status benih"
+                    className="flex-1 min-h-[48px] px-2.5 rounded-xl border border-[#D6D2C5] bg-white text-xs font-semibold text-[#141815]"
+                  >
+                    <option value="certified">Benih Sertifikat</option>
+                    <option value="non_certified">Turunan (75%)</option>
+                  </select>
                 </div>
               </div>
-              <div className="text-xs font-bold tabular-nums">
-                Skor Bukti Lapangan &amp; Lab: {expertPlan.evidenceScore}/100%
+            </div>
+
+            {/* BWD + PUTK Calibration Controls */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9]">
+              <div>
+                <div className="flex items-center justify-between text-xs font-bold text-[#141815] mb-1">
+                  <label htmlFor="ex-bwd">Skor BWD Daun Jagung</label>
+                  <span className="font-mono text-[#2C4A1E]">{expertBwd.toFixed(1)}</span>
+                </div>
+                <input
+                  id="ex-bwd"
+                  type="range"
+                  min={2.0}
+                  max={5.0}
+                  step={0.1}
+                  value={expertBwd}
+                  onChange={(e) => setExpertBwd(Number(e.target.value))}
+                  className="w-full accent-[#2C4A1E]"
+                />
+                <div className="flex justify-between text-[10px] text-[#57534E]">
+                  <span>2,0 (Kuning)</span>
+                  <span>3,5–4,4 (Ideal)</span>
+                  <span>5,0 (Pekat)</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs font-bold text-[#141815] mb-1">
+                  <label htmlFor="ex-ph">pH Tanah (PUTK)</label>
+                  <span className="font-mono text-[#2C4A1E]">{expertPh.toFixed(1)}</span>
+                </div>
+                <input
+                  id="ex-ph"
+                  type="range"
+                  min={4.0}
+                  max={7.5}
+                  step={0.1}
+                  value={expertPh}
+                  onChange={(e) => setExpertPh(Number(e.target.value))}
+                  className="w-full accent-[#2C4A1E]"
+                />
+                <div className="flex justify-between text-[10px] text-[#57534E]">
+                  <span>4,0 Masam</span>
+                  <span>5,5–6,5 Ideal</span>
+                  <span>7,5 Basa</span>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="ex-putk-p" className="block text-xs font-bold text-[#141815] mb-1">
+                  Status Fosfor Tanah (PUTK)
+                </label>
+                <select
+                  id="ex-putk-p"
+                  value={expertPutkP}
+                  onChange={(e) => setExpertPutkP(e.target.value as PutkStatus)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+                >
+                  <option value="rendah">Rendah (+20% P)</option>
+                  <option value="sedang">Sedang (Standar)</option>
+                  <option value="tinggi">Tinggi (Hemat -35% P)</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="ex-putk-k" className="block text-xs font-bold text-[#141815] mb-1">
+                  Status Kalium Tanah (PUTK)
+                </label>
+                <select
+                  id="ex-putk-k"
+                  value={expertPutkK}
+                  onChange={(e) => setExpertPutkK(e.target.value as PutkStatus)}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+                >
+                  <option value="rendah">Rendah (+25% K)</option>
+                  <option value="sedang">Sedang (Standar)</option>
+                  <option value="tinggi">Tinggi (Hemat -40% K)</option>
+                </select>
               </div>
             </div>
 
-            <p className="text-xs font-semibold">{expertPlan.gateSummary}</p>
-
-            {expertPlan.hypothesisLabel && (
-              <div className="text-xs font-extrabold underline">{expertPlan.hypothesisLabel}</div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
-              {EXPERT_EVIDENCE_ITEMS.map((item) => {
-                const checked = evidenceChecklist.includes(item.id);
-                return (
-                  <label
-                    key={item.id}
-                    className="min-h-[44px] p-2.5 rounded-lg bg-white border border-slate-300 text-[#0F172A] text-xs font-semibold flex items-start gap-2 cursor-pointer"
-                  >
+            {/* Weather & Manure Guard Toggles */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-white border border-[#E5E2D9] space-y-2">
+                <div className="text-xs font-bold text-[#141815]">
+                  Simulasi Gerbang Cuaca &amp; Pencucian Hara
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs font-semibold">
+                  <label className="flex items-center gap-2 cursor-pointer text-[#141815]">
                     <input
                       type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleEvidenceItem(item.id)}
-                      className="w-4 h-4 mt-0.5 accent-[#1B4332] shrink-0"
+                      checked={weatherGuard}
+                      onChange={(e) => setWeatherGuard(e.target.checked)}
+                      className="w-4 h-4 accent-[#2C4A1E]"
                     />
-                    <span>
-                      {item.label} <strong className="tabular-nums">(+{item.weight}%)</strong>
-                    </span>
+                    <span>Aktifkan Weather Gatekeeper</span>
                   </label>
-                );
-              })}
+                  <label className="flex items-center gap-2 cursor-pointer text-[#9B2226]">
+                    <input
+                      type="checkbox"
+                      checked={heavyRain}
+                      onChange={(e) => {
+                        setHeavyRain(e.target.checked);
+                        if (e.target.checked) setDrought(false);
+                      }}
+                      className="w-4 h-4 accent-[#9B2226]"
+                    />
+                    <span>Hujan Lebat &gt;120 mm</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-[#B45309]">
+                    <input
+                      type="checkbox"
+                      checked={drought}
+                      onChange={(e) => {
+                        setDrought(e.target.checked);
+                        if (e.target.checked) setHeavyRain(false);
+                      }}
+                      className="w-4 h-4 accent-[#B45309]"
+                    />
+                    <span>Kekeringan &gt;10 hari</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white border border-[#E5E2D9] space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[#141815]">
+                  <input
+                    type="checkbox"
+                    checked={expertManure}
+                    onChange={(e) => setExpertManure(e.target.checked)}
+                    className="w-4 h-4 accent-[#2C4A1E]"
+                  />
+                  <span>Kredit Mulsa Jerami / Pupuk Kandang (ton/ha)</span>
+                </label>
+                {expertManure && (
+                  <input
+                    type="number"
+                    min="0.5"
+                    max="10"
+                    step="0.5"
+                    value={expertManureTon}
+                    onChange={(e) => setExpertManureTon(e.target.value)}
+                    className="w-28 min-h-[40px] px-3 rounded-lg border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
+                  />
+                )}
+              </div>
             </div>
 
-            {expertPlan.unverifiedItems.length > 0 && (
-              <div className="pt-2.5 border-t border-black/10 text-xs space-y-1">
-                <div className="font-bold">Daftar Data yang Belum Terverifikasi:</div>
-                <ul className="list-disc list-inside opacity-90">
-                  {expertPlan.unverifiedItems.map((u) => (
-                    <li key={u}>{u}</li>
+            {/* Evidence Checklist */}
+            <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs sm:text-sm font-bold text-[#141815]">
+                  Checklist Kelengkapan Bukti Lapangan
+                </span>
+                <span
+                  className={`text-xs font-extrabold px-2.5 py-1 rounded-lg ${
+                    expertPlan.evidenceTier === 'TERVALIDASI_PRESISI'
+                      ? 'bg-[#EEF4EA] text-[#2C4A1E]'
+                      : expertPlan.evidenceTier === 'PERLU_VALIDASI'
+                        ? 'bg-[#FEF3C7] text-[#78350F]'
+                        : 'bg-[#FDECEC] text-[#9B2226]'
+                  }`}
+                >
+                  {expertPlan.confidenceLabel}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {EXPERT_EVIDENCE_ITEMS.map((ev) => {
+                  const checked = evidenceChecklist.includes(ev.id);
+                  return (
+                    <label
+                      key={ev.id}
+                      className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs ${
+                        checked
+                          ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 font-semibold text-[#2C4A1E]'
+                          : 'bg-white border-[#E5E2D9] text-[#57534E]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleEvidenceItem(ev.id)}
+                        className="w-4 h-4 accent-[#2C4A1E]"
+                      />
+                      <span className="flex-1">{ev.label}</span>
+                      <span className="font-mono text-[11px] font-bold">+{ev.weight}%</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Weather Gatekeeper Output Banner */}
+            <div
+              className={`p-4 rounded-xl border flex items-start gap-3 ${
+                expertPlan.weatherAction === 'LANJUT_APLIKASI'
+                  ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                  : expertPlan.weatherAction === 'TUNDA_HUJAN_LEBAT'
+                    ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
+                    : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F]'
+              }`}
+            >
+              {expertPlan.weatherAction === 'LANJUT_APLIKASI' ? (
+                <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <Lock className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <div className="text-xs sm:text-sm">
+                <div className="font-extrabold">
+                  Keputusan Gerbang Cuaca: {expertPlan.weatherAction.replaceAll('_', ' ')}
+                </div>
+                <p className="mt-0.5">{expertPlan.weatherAdvice}</p>
+              </div>
+            </div>
+
+            {/* Precision Output Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="p-4 rounded-xl bg-white border border-[#E5E2D9] space-y-2.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase text-[#57534E]">
+                    Kebutuhan Hara Murni (kg/ha) &amp; Target Hasil
+                  </span>
+                  <span className="text-xs font-extrabold text-[#2C4A1E]">
+                    Kelas {expertPlan.landClass} · Target {expertPlan.targetYieldTonHa.toFixed(1)} t/ha
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs tabular-nums">
+                  <div className="p-2 rounded-lg bg-[#F4F3EE]">
+                    N: <strong>{expertPlan.pureNutrientsKgHa.N} kg</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F4F3EE]">
+                    P₂O₅: <strong>{expertPlan.pureNutrientsKgHa.P2O5} kg</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F4F3EE]">
+                    K₂O: <strong>{expertPlan.pureNutrientsKgHa.K2O} kg</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F4F3EE]">
+                    MgO: <strong>{expertPlan.pureNutrientsKgHa.MgO} kg</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F4F3EE]">
+                    Sulfur: <strong>{expertPlan.pureNutrientsKgHa.S} kg</strong>
+                  </div>
+                  <div className="p-2 rounded-lg bg-[#F4F3EE]">
+                    Zn: <strong>{expertPlan.pureNutrientsKgHa.Zn} kg</strong>
+                  </div>
+                </div>
+                <div className="text-xs text-[#57534E] pt-1">
+                  <strong className="text-[#141815]">Jadwal Split ({expertPlan.splits}×):</strong>{' '}
+                  {expertPlan.splitDescription}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-2.5">
+                <div className="text-xs font-bold uppercase text-[#57534E]">
+                  Total Pupuk Petak ({expertAreaHa} ha) vs Dosis/ha
+                </div>
+                <div className="space-y-2 text-xs sm:text-sm tabular-nums text-[#141815]">
+                  {(
+                    [
+                      {
+                        label: 'Urea (46% N)',
+                        type: 'UREA' as const,
+                        blockKg: expertPlan.totalKgBlock.urea,
+                        haKg: expertPlan.singleKgHa.urea,
+                      },
+                      {
+                        label: expertPlan.singleKgHa.phosphateLabel,
+                        type: expertPhosphate as FertilizerType,
+                        blockKg: expertPlan.totalKgBlock.phosphate,
+                        haKg: expertPlan.singleKgHa.phosphate,
+                      },
+                      {
+                        label: 'KCl (60% K₂O)',
+                        type: 'KCL' as const,
+                        blockKg: expertPlan.totalKgBlock.kcl,
+                        haKg: expertPlan.singleKgHa.kcl,
+                      },
+                      {
+                        label: 'Dolomit (18% MgO)',
+                        type: 'DOLOMIT' as const,
+                        blockKg: expertPlan.totalKgBlock.dolomit,
+                        haKg: expertPlan.singleKgHa.dolomit,
+                      },
+                      {
+                        label: 'Zinc Sulfat (ZnSO₄)',
+                        type: 'ZNSO4' as const,
+                        blockKg: expertPlan.totalKgBlock.znso4,
+                        haKg: expertPlan.singleKgHa.znso4,
+                      },
+                    ]
+                  ).map((row) => (
+                    <div key={row.label} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>{row.label}</span>
+                      <div className="flex items-center gap-2">
+                        <strong>
+                          {row.blockKg} kg petak ({row.haKg} kg/ha)
+                        </strong>
+                        {onQuickLogFertilizer && row.blockKg > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onQuickLogFertilizer({
+                                fertilizerType: row.type,
+                                totalKg: row.blockKg,
+                                sourceNote: `Dari Mode Pakar (${row.label})`,
+                              })
+                            }
+                            className="min-h-[36px] px-3 py-1 rounded-lg bg-[#EEF4EA] border border-[#2C4A1E]/30 hover:bg-[#2C4A1E] hover:text-white text-[11px] font-bold text-[#2C4A1E] transition-colors shrink-0"
+                          >
+                            Catat
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {expertPlan.calibrationNotes.length > 0 && (
+              <div className="p-4 rounded-xl bg-[#EEF4EA]/80 border border-[#2C4A1E]/25 space-y-1.5 text-xs text-[#141815]">
+                <div className="font-extrabold text-[#2C4A1E]">
+                  Catatan Kalibrasi Presisi (BWD, PUTK &amp; Varietas):
+                </div>
+                <ul className="list-disc list-inside space-y-0.5">
+                  {expertPlan.calibrationNotes.map((n, i) => (
+                    <li key={i}>{n}</li>
                   ))}
                 </ul>
               </div>
             )}
+          </>
+        )}
+
+        {/* Guardrails Footer */}
+        <div className="p-3.5 rounded-xl bg-[#FEF3C7]/70 border border-[#B45309]/35 text-xs text-[#78350F] space-y-1">
+          <div className="font-extrabold flex items-center gap-1.5">
+            <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Aturan Keselamatan Agronomi Jagung</span>
           </div>
-
-          {/* Hypothesis & Active Compound Notice (Shown ONLY in Mode Pakar) */}
-          {(expertPlan.hypothesisLabel || expertScheme === 'majemuk') && (
-            <div className="p-3.5 rounded-xl bg-[#FDF6E7] border-[1.5px] border-[#B58328] text-xs font-bold text-[#7A5512] flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="min-w-0 break-words">
-                <span>
-                  {expertPlan.hypothesisLabel ??
-                    'Rekomendasi Awal / Hipotesis Kerja — Perlu Validasi Uji Tanah & Daun (LSU) per Blok'}
-                </span>
-                {expertScheme === 'majemuk' && (
-                  <span className="block font-semibold mt-0.5 text-[#0F172A]">
-                    Formulasi Majemuk Aktif: {expertPlan.npkGradeLabel}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Pure Nutrient Deterministic Output Summary (Flattened hairline section) */}
-          <div className="pt-4 border-t border-slate-200 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="text-xs font-extrabold uppercase text-[#0F172A]">
-                Hara Murni Final (kg/pokok/thn, dibulatkan 3 desimal) &amp; Pengali Aktif
-              </div>
-              <div className="text-xs font-bold text-[#1B4332]">
-                Sumber Mg Otomatis: {expertPlan.magnesiumSource}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center tabular-nums">
-              <div className="p-3 rounded-xl bg-[#F8FAFC]">
-                <div className="text-[11px] font-bold text-slate-600">N_Final</div>
-                <div className="text-lg font-extrabold text-[#1B4332]">
-                  {expertPlan.pureNutrientsFinal.N_Final.toFixed(3)}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-[#F8FAFC]">
-                <div className="text-[11px] font-bold text-slate-600">P₂O₅_Final</div>
-                <div className="text-lg font-extrabold text-[#1B4332]">
-                  {expertPlan.pureNutrientsFinal.P2O5_Final.toFixed(3)}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-[#F8FAFC]">
-                <div className="text-[11px] font-bold text-slate-600">K₂O_Final</div>
-                <div className="text-lg font-extrabold text-[#1B4332]">
-                  {expertPlan.pureNutrientsFinal.K2O_Final.toFixed(3)}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-[#F8FAFC]">
-                <div className="text-[11px] font-bold text-slate-600">MgO_Final</div>
-                <div className="text-lg font-extrabold text-[#1B4332]">
-                  {expertPlan.pureNutrientsFinal.MgO_Final.toFixed(3)}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-[#F8FAFC] col-span-2 sm:col-span-1">
-                <div className="text-[11px] font-bold text-slate-600">B₂O₃_Final</div>
-                <div className="text-lg font-extrabold text-[#1B4332]">
-                  {expertPlan.pureNutrientsFinal.B2O3_Final.toFixed(3)}
-                </div>
-              </div>
-            </div>
-
-            <div className="text-xs text-slate-700 flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
-              <span>
-                F_leach: <strong>{expertPlan.multipliers.fLeach.toFixed(2)}</strong>
-              </span>
-              <span>
-                M_LSU_N: <strong>{expertPlan.multipliers.mLsuN.toFixed(2)}</strong>
-              </span>
-              <span>
-                M_LSU_K: <strong>{expertPlan.multipliers.mLsuK.toFixed(2)}</strong>
-              </span>
-              <span>
-                Kredit Jangkos (N/K/Mg):{' '}
-                <strong>
-                  {expertPlan.multipliers.kreditN}/{expertPlan.multipliers.kreditK}/
-                  {expertPlan.multipliers.kreditMg}
-                </strong>
-              </span>
-              <span>
-                F_bibit: <strong>{expertPlan.multipliers.fBibit.toFixed(2)}</strong>
-              </span>
-            </div>
-
-            {expertScheme === 'majemuk' && (
-              <div className="text-xs font-semibold text-[#1B4332]">
-                {expertPlan.npkElementalBoronConversionInfo}
-              </div>
-            )}
-          </div>
-
-          {/* Physical Fertilizer Conversion & 3x R3 Remainder Table */}
-          <div className="space-y-1.5">
-            <div className="text-[11px] text-slate-500 sm:hidden">
-              Geser tabel ke kanan/kiri untuk melihat seluruh kolom rotasi &amp; sak.
-            </div>
-            <div className="overflow-x-auto rounded-xl border-[1.5px] border-[#CBD5E1]">
-              <table className="w-full min-w-[640px] text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                  <th className="px-4 py-3">Pupuk Fisik (Mode Pakar)</th>
-                  <th className="px-3 py-3 text-right">Dosis/Pokok/Thn</th>
-                  <th className="px-3 py-3 text-right">
-                    {expertPlan.frequency.splitsPerYear === 2 ? 'R1 (50%)' : 'R1 (35%)'}
-                  </th>
-                  <th className="px-3 py-3 text-right">
-                    {expertPlan.frequency.splitsPerYear === 2 ? 'R2 (50%)' : 'R2 (35%)'}
-                  </th>
-                  {expertPlan.frequency.splitsPerYear === 3 && (
-                    <th className="px-3 py-3 text-right">R3 (Sisa 30%)</th>
-                  )}
-                  <th className="px-3 py-3 text-right">Total Blok ({expertPlan.totalPalms} pkk)</th>
-                  <th className="px-4 py-3 text-right">Sak 50 kg (ROUNDUP)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
-                {expertPlan.physicalDoses.map((line) => (
-                  <tr key={line.key} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-bold text-[#0F172A]">{line.name}</td>
-                    <td className="px-3 py-3 text-right font-bold tabular-nums">
-                      {line.kgPerPalmYear} kg
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-[#2D6A4F] font-semibold">
-                      {line.r1KgPerPalm} kg
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-[#2D6A4F] font-semibold">
-                      {line.r2KgPerPalm} kg
-                    </td>
-                    {expertPlan.frequency.splitsPerYear === 3 && (
-                      <td className="px-3 py-3 text-right tabular-nums text-[#1B4332] font-bold">
-                        {line.r3KgPerPalm !== null ? `${line.r3KgPerPalm} kg` : '—'}
-                      </td>
-                    )}
-                    <td className="px-3 py-3 text-right tabular-nums font-semibold">
-                      {line.totalKgBlock.toLocaleString('id-ID')} kg
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums font-extrabold text-[#1B4332]">
-                      {line.totalSacks50kg} sak
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-[#F8FAFC] border-t-2 border-slate-300 text-sm font-extrabold text-[#0F172A]">
-                  <td className="px-4 py-3">TOTAL KESELURUHAN BLOK</td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {expertPlan.grandTotalKgPerPalm} kg/pkk
-                  </td>
-                  <td
-                    colSpan={expertPlan.frequency.splitsPerYear === 3 ? 3 : 2}
-                    className="px-3 py-3 text-right text-xs text-slate-600"
-                  >
-                    ROUNDUP(({expertPlan.grandTotalKgPerPalm} × {expertPlan.areaHa} ha ×{' '}
-                    {expertPlan.sph}) / 50)
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {expertPlan.grandTotalKgBlock.toLocaleString('id-ID')} kg
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-[#1B4332]">
-                    {expertPlan.grandTotalSacks50kg} sak
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-            </div>
-          </div>
-
-          {expertScheme === 'majemuk' && expertPlan.nutrientBalance && (
-            <NutrientBalanceCard balance={expertPlan.nutrientBalance} />
-          )}
-
-          {/* Pilot Block Benchmark Comparison if Selected */}
-          {expertPlan.pilotBenchmark && (
-            <div className="p-4 rounded-xl bg-white border-[1.5px] border-[#1B4332] space-y-3">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-[#1B4332]">
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
-                <span>
-                  Referensi Benchmark Target Tinggi: {expertPlan.pilotBenchmark.code} (
-                  {expertPlan.pilotBenchmark.variety} · {expertPlan.pilotBenchmark.typology} ·{' '}
-                  {expertPlan.pilotBenchmark.splitLabel})
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs tabular-nums">
-                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-1">
-                  <div className="font-bold text-[#0F172A]">
-                    Skema Pupuk Tunggal (Urea / TSP / MOP / Dolomit / Borax)
-                  </div>
-                  <div>
-                    Tahunan: {expertPlan.pilotBenchmark.single.annual.urea} /{' '}
-                    {expertPlan.pilotBenchmark.single.annual.tsp} /{' '}
-                    {expertPlan.pilotBenchmark.single.annual.mop} /{' '}
-                    {expertPlan.pilotBenchmark.single.annual.dolomit} kg ·{' '}
-                    {expertPlan.pilotBenchmark.single.annual.boraxG} g
-                  </div>
-                  <div>
-                    R1: {expertPlan.pilotBenchmark.single.r1.urea} /{' '}
-                    {expertPlan.pilotBenchmark.single.r1.tsp} /{' '}
-                    {expertPlan.pilotBenchmark.single.r1.mop} /{' '}
-                    {expertPlan.pilotBenchmark.single.r1.dolomit} kg ·{' '}
-                    {expertPlan.pilotBenchmark.single.r1.boraxG} g
-                  </div>
-                  {expertPlan.pilotBenchmark.single.r3 && (
-                    <div className="font-bold text-[#1B4332]">
-                      R3 (Sisa 30%): {expertPlan.pilotBenchmark.single.r3.urea} /{' '}
-                      {expertPlan.pilotBenchmark.single.r3.tsp} /{' '}
-                      {expertPlan.pilotBenchmark.single.r3.mop} /{' '}
-                      {expertPlan.pilotBenchmark.single.r3.dolomit} kg ·{' '}
-                      {expertPlan.pilotBenchmark.single.r3.boraxG} g
-                    </div>
-                  )}
-                </div>
-                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-1">
-                  <div className="font-bold text-[#0F172A]">
-                    Skema NPK 13-6-27-4+0,65B + Pelengkap (kg/pkk/thn)
-                  </div>
-                  <div>
-                    Tahunan: NPK {expertPlan.pilotBenchmark.compoundNpk.annual.npk13627} · Urea{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.annual.ureaAdd} · TSP{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.annual.tspAdd} · MOP{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.annual.mopAdd} · Dol{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.annual.dolomit}
-                  </div>
-                  <div>
-                    R1: NPK {expertPlan.pilotBenchmark.compoundNpk.r1.npk13627} · Urea{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.r1.ureaAdd} · TSP{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.r1.tspAdd} · MOP{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.r1.mopAdd} · Dol{' '}
-                    {expertPlan.pilotBenchmark.compoundNpk.r1.dolomit}
-                  </div>
-                  {expertPlan.pilotBenchmark.compoundNpk.r3 && (
-                    <div className="font-bold text-[#1B4332]">
-                      R3 (Sisa 30%): NPK {expertPlan.pilotBenchmark.compoundNpk.r3.npk13627} · Urea{' '}
-                      {expertPlan.pilotBenchmark.compoundNpk.r3.ureaAdd} · TSP{' '}
-                      {expertPlan.pilotBenchmark.compoundNpk.r3.tspAdd} · MOP{' '}
-                      {expertPlan.pilotBenchmark.compoundNpk.r3.mopAdd} · Dol{' '}
-                      {expertPlan.pilotBenchmark.compoundNpk.r3.dolomit}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Spatial Pilot, BMKG, PEI Phase 3 Governance & Anti-Hallucination Panel */}
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => setShowSpatialGovernance((v) => !v)}
-              className="min-h-[48px] px-4 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs font-bold text-[#0F172A] flex items-center gap-2"
-            >
-              <span>
-                Tata Kelola Spasial (KAMANG_L1/L2, BMKG SUMBAR_09/10) &amp; Status PEI Tahap 3 (0 Aktif)
-              </span>
-              {showSpatialGovernance ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
-              )}
-            </button>
-
-            {showSpatialGovernance && (
-              <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="space-y-1.5">
-                  <div className="font-bold text-[#0F172A]">Topografi Pilot &amp; Stasiun BMKG</div>
-                  {expertPlan.spatialGovernance.topographyPilots.map((tp) => (
-                    <div key={tp.code} className="text-slate-700 tabular-nums">
-                      <strong>{tp.code}</strong> ({tp.areaHa} ha, mean slope {tp.meanSlopeDeg}°):{' '}
-                      {tp.breakdown} → <strong>{tp.recommendedSplits}×/thn</strong>
-                    </div>
-                  ))}
-                  {expertPlan.spatialGovernance.bmkgStations.map((st) => (
-                    <div key={st.code} className="text-slate-700 tabular-nums">
-                      <strong>{st.code}</strong>: {st.rainfallMmYr.toLocaleString('id-ID')} mm/thn ({st.note})
-                    </div>
-                  ))}
-                </div>
-                <div className="space-y-1.5">
-                  <div className="font-bold text-[#9B2226]">
-                    Status Koefisien Losses PEI Tahap 3 (0 Aktif)
-                  </div>
-                  <div className="text-slate-700 tabular-nums">
-                    Dari {expertPlan.spatialGovernance.peiPhase3LossesGovernance.totalHypotheses}{' '}
-                    hipotesis:{' '}
-                    <strong>
-                      {expertPlan.spatialGovernance.peiPhase3LossesGovernance.provisionalContextOnly}{' '}
-                      provisional/context only
-                    </strong>
-                    ,{' '}
-                    <strong>
-                      {expertPlan.spatialGovernance.peiPhase3LossesGovernance.evidenceGapBlocked}{' '}
-                      evidence gap/blocked
-                    </strong>
-                    ,{' '}
-                    <strong className="text-[#9B2226]">
-                      {expertPlan.spatialGovernance.peiPhase3LossesGovernance.activeCoefficients}{' '}
-                      koefisien aktif
-                    </strong>
-                    .
-                  </div>
-                  <p className="text-slate-700">
-                    {expertPlan.spatialGovernance.peiPhase3LossesGovernance.rule}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <div className="p-4 rounded-xl bg-[#FDECEC] border-[1.5px] border-[#9B2226] text-[#9B2226] space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase">
-                <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Pengaman Anti-Halusinasi, Jeda Kimiawi &amp; Produk Khusus</span>
-              </div>
-              <ul className="list-disc list-inside text-xs space-y-1 text-[#0F172A]">
-                {expertPlan.guardrailNotices.map((notice, idx) => (
-                  <li key={idx}>{notice}</li>
-                ))}
-                <li>
-                  Konversi Boron Elemental ke Oksida: B₂O₃ = B_elemental × 3,22 (contoh 0,65% B ={' '}
-                  {convertElementalBoronToB2O3(0.65)}% B₂O₃).
-                </li>
-              </ul>
-            </div>
-          </div>
+          <p>{CORN_GUARDRAILS.splitNitrogenRule}</p>
+          <p>{CORN_GUARDRAILS.dolomitGapRule}</p>
+          <p>{CORN_GUARDRAILS.bwdSusulanRule}</p>
         </div>
-      )}
+      </div>
     </section>
-  );
-};
-
-const NutrientBalanceCard: React.FC<{ balance: NutrientBalanceVerification }> = ({ balance }) => {
-  const rows: Array<{
-    label: string;
-    target: number;
-    delivered: number;
-  }> = [
-    { label: 'N', target: balance.target.N, delivered: balance.delivered.N },
-    { label: 'P₂O₅', target: balance.target.P2O5, delivered: balance.delivered.P2O5 },
-    { label: 'K₂O', target: balance.target.K2O, delivered: balance.delivered.K2O },
-    { label: 'MgO', target: balance.target.MgO, delivered: balance.delivered.MgO },
-    { label: 'B₂O₃', target: balance.target.B2O3, delivered: balance.delivered.B2O3 },
-  ];
-
-  return (
-    <div className="p-3.5 sm:p-4 rounded-xl bg-emerald-50/70 border border-[#2D6A4F]/30 space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs font-extrabold uppercase text-[#1B4332]">
-          Verifikasi Kesesuaian Hara Target vs Hara Terpenuhi ({balance.unit}/thn)
-        </div>
-        <span className="text-[11px] font-semibold text-slate-600">
-          NPK Majemuk + Pelengkap Tunggal
-        </span>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[440px] text-xs text-left tabular-nums">
-          <thead>
-            <tr className="border-b border-[#2D6A4F]/20 text-slate-600 font-bold">
-              <th className="py-1.5 pr-3">Hara Murni</th>
-              {rows.map((r) => (
-                <th key={r.label} className="py-1.5 px-2 text-right">
-                  {r.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#2D6A4F]/10">
-            <tr>
-              <td className="py-1.5 pr-3 font-bold text-slate-700">Target Ditetapkan</td>
-              {rows.map((r) => (
-                <td key={r.label} className="py-1.5 px-2 text-right font-semibold">
-                  {r.target}
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <td className="py-1.5 pr-3 font-bold text-[#1B4332]">Total Terpenuhi</td>
-              {rows.map((r) => (
-                <td key={r.label} className="py-1.5 px-2 text-right font-extrabold text-[#1B4332]">
-                  {r.delivered}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {balance.boronNote && (
-        <p className="text-[11px] font-medium text-[#1B4332] break-words">{balance.boronNote}</p>
-      )}
-    </div>
   );
 };

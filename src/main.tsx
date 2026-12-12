@@ -1,8 +1,13 @@
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary.tsx';
 import { FirebaseProvider } from './firebase/FirebaseContext.tsx';
 import './index.css';
+
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  registerSW({ immediate: true });
+}
 
 // Tier 1 Google Maps Platform quota/auth failure listener
 declare global {

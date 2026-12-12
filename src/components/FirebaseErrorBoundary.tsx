@@ -31,19 +31,19 @@ export class FirebaseErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-2xl border-[1.5px] border-[#9B2226] p-6 space-y-4">
+        <div className="min-h-screen bg-[#FAFAF7] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-[#9B2226] p-6 space-y-4">
             <div className="flex items-center gap-3 text-[#9B2226]">
               <AlertTriangle className="w-6 h-6 shrink-0" aria-hidden="true" />
-              <h1 className="text-lg font-extrabold">Gangguan Koneksi / Izin Data</h1>
+              <h1 className="font-display text-lg font-extrabold">Gangguan Koneksi / Izin Data</h1>
             </div>
-            <p className="text-sm text-slate-700 leading-relaxed">{this.state.message}</p>
+            <p className="text-sm text-[#57534E] leading-relaxed">{this.state.message}</p>
             <button
               type="button"
               onClick={() => {
                 this.setState({ hasError: false, message: '' });
               }}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1B4332] text-white text-sm font-bold flex items-center gap-2"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center gap-2"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Muat Ulang Tampilan</span>

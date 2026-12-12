@@ -37,7 +37,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email.lower() == 'febri.whae29@gmail.com' ||
+        request.auth.token.email.lower() in ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com'] ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -72,25 +72,87 @@ service cloud.firestore {
 
     function isValidLabCorrection(lab) {
       return lab is map
-        && lab.keys().hasOnly(['lsuNPercent', 'lsuPPercent', 'lsuKPercent', 'lsuMgPercent', 'ssuPh'])
-        && (!('lsuNPercent' in lab) || lab.lsuNPercent == null || (lab.lsuNPercent is number && lab.lsuNPercent >= 0 && lab.lsuNPercent <= 10))
-        && (!('lsuPPercent' in lab) || lab.lsuPPercent == null || (lab.lsuPPercent is number && lab.lsuPPercent >= 0 && lab.lsuPPercent <= 5))
-        && (!('lsuKPercent' in lab) || lab.lsuKPercent == null || (lab.lsuKPercent is number && lab.lsuKPercent >= 0 && lab.lsuKPercent <= 10))
-        && (!('lsuMgPercent' in lab) || lab.lsuMgPercent == null || (lab.lsuMgPercent is number && lab.lsuMgPercent >= 0 && lab.lsuMgPercent <= 5))
-        && (!('ssuPh' in lab) || lab.ssuPh == null || (lab.ssuPh is number && lab.ssuPh >= 0 && lab.ssuPh <= 14));
+        && lab.keys().hasOnly(['earLeafNPercent', 'earLeafPPercent', 'earLeafKPercent', 'earLeafMgPercent', 'bwdScore', 'soilPh'])
+        && (!('earLeafNPercent' in lab) || lab.earLeafNPercent == null || (lab.earLeafNPercent is number && lab.earLeafNPercent >= 0 && lab.earLeafNPercent <= 10))
+        && (!('earLeafPPercent' in lab) || lab.earLeafPPercent == null || (lab.earLeafPPercent is number && lab.earLeafPPercent >= 0 && lab.earLeafPPercent <= 5))
+        && (!('earLeafKPercent' in lab) || lab.earLeafKPercent == null || (lab.earLeafKPercent is number && lab.earLeafKPercent >= 0 && lab.earLeafKPercent <= 10))
+        && (!('earLeafMgPercent' in lab) || lab.earLeafMgPercent == null || (lab.earLeafMgPercent is number && lab.earLeafMgPercent >= 0 && lab.earLeafMgPercent <= 5))
+        && (!('bwdScore' in lab) || lab.bwdScore == null || (lab.bwdScore is number && lab.bwdScore >= 1 && lab.bwdScore <= 6))
+        && (!('soilPh' in lab) || lab.soilPh == null || (lab.soilPh is number && lab.soilPh >= 0 && lab.soilPh <= 14));
+    }
+
+    function isValidWeatherSnapshot(w) {
+      return w is map
+        && w.keys().hasAll(['status', 'rainfall_7d_mm', 'dry_days_consecutive', 'updated_at'])
+        && w.keys().hasOnly([
+          'status', 'rainfall_7d_mm', 'dry_days_consecutive', 'updated_at',
+          'forecast_48h_mm', 'drying_window_label', 'forecast_days'
+        ])
+        && w.status in ['OPTIMAL', 'HEAVY_RAIN', 'DROUGHT']
+        && w.rainfall_7d_mm is number && w.rainfall_7d_mm >= 0 && w.rainfall_7d_mm <= 5000
+        && w.dry_days_consecutive is number && w.dry_days_consecutive >= 0 && w.dry_days_consecutive <= 365
+        && w.updated_at is string && w.updated_at.size() <= 64
+        && (!('forecast_48h_mm' in w) || w.forecast_48h_mm == null || (w.forecast_48h_mm is number && w.forecast_48h_mm >= 0 && w.forecast_48h_mm <= 2000))
+        && (!('drying_window_label' in w) || w.drying_window_label == null || (w.drying_window_label is string && w.drying_window_label.size() <= 160))
+        && (!('forecast_days' in w) || w.forecast_days == null || (
+          w.forecast_days is list
+          && w.forecast_days.size() <= 5
+          && (
+            w.forecast_days.size() == 0 || (
+              w.forecast_days[0] is map
+              && w.forecast_days[0].keys().hasAll(['date', 'precip_mm', 'precip_prob_pct', 'temp_max_c', 'temp_min_c'])
+              && w.forecast_days[0].keys().hasOnly(['date', 'precip_mm', 'precip_prob_pct', 'temp_max_c', 'temp_min_c'])
+              && isValidDateStr(w.forecast_days[0].date)
+              && w.forecast_days[0].precip_mm is number && w.forecast_days[0].precip_mm >= 0 && w.forecast_days[0].precip_mm <= 1000
+              && w.forecast_days[0].precip_prob_pct is number && w.forecast_days[0].precip_prob_pct >= 0 && w.forecast_days[0].precip_prob_pct <= 100
+              && w.forecast_days[0].temp_max_c is number && w.forecast_days[0].temp_max_c >= -20 && w.forecast_days[0].temp_max_c <= 60
+              && w.forecast_days[0].temp_min_c is number && w.forecast_days[0].temp_min_c >= -20 && w.forecast_days[0].temp_min_c <= 60
+            )
+          )
+        ));
+    }
+
+    function isValidSeasonArchives(archives) {
+      return archives is list
+        && archives.size() <= 25
+        && (
+          archives.size() == 0 || (
+            archives[0] is map
+            && archives[0].keys().hasAll([
+              'season_number', 'planting_date', 'closed_at', 'variety_type',
+              'final_yield_ton_ha', 'final_compliance_pct', 'final_net_margin_idr'
+            ])
+            && archives[0].keys().hasOnly([
+              'season_number', 'planting_date', 'closed_at', 'variety_type',
+              'variety_code', 'variety_name', 'final_yield_ton_ha',
+              'final_compliance_pct', 'final_net_margin_idr', 'notes'
+            ])
+            && archives[0].season_number is number && archives[0].season_number >= 1 && archives[0].season_number <= 100
+            && isValidDateStr(archives[0].planting_date)
+            && isValidDateStr(archives[0].closed_at)
+            && archives[0].variety_type in ['hibrida', 'komposit', 'jagung_manis', 'jagung_pulut']
+            && archives[0].final_yield_ton_ha is number && archives[0].final_yield_ton_ha >= 0 && archives[0].final_yield_ton_ha <= 100
+            && archives[0].final_compliance_pct is number && archives[0].final_compliance_pct >= 0 && archives[0].final_compliance_pct <= 100
+            && archives[0].final_net_margin_idr is number
+          )
+        );
     }
 
     function isValidBlock(data) {
       return data.keys().hasAll([
           'id', 'ownerUid', 'farmer_name', 'village_name', 'farmer_group_code',
-          'treatment_cohort', 'block_name', 'area_ha', 'planting_year', 'total_palms',
+          'treatment_cohort', 'block_name', 'area_ha', 'planting_date',
+          'planting_spacing', 'variety_type', 'total_plants',
           'soil_type', 'topography', 'seed_status', 'created_at', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'id', 'ownerUid', 'farmer_name', 'village_name', 'farmer_group_code',
-          'treatment_cohort', 'block_name', 'area_ha', 'planting_year', 'total_palms',
+          'treatment_cohort', 'block_name', 'area_ha', 'planting_date',
+          'planting_spacing', 'variety_type', 'variety_code', 'variety_name', 'total_plants',
           'soil_type', 'topography', 'seed_status', 'center_lat', 'center_lng',
-          'lab_correction', 'created_at', 'createdAt', 'updatedAt'
+          'lab_correction', 'active_season', 'season_archives', 'last_weather',
+          'archived', 'archived_at',
+          'created_at', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.ownerUid)
@@ -98,17 +160,26 @@ service cloud.firestore {
         && data.farmer_name is string && data.farmer_name.size() >= 1 && data.farmer_name.size() <= 120
         && data.village_name is string && data.village_name.size() >= 1 && data.village_name.size() <= 120
         && data.farmer_group_code is string && data.farmer_group_code.size() >= 1 && data.farmer_group_code.size() <= 64
-        && data.treatment_cohort in ['PERLAKUAN_PMH_UTAMA', 'DEMPLOT_PENDAMPINGAN', 'BLOK_KONTROL_SWADAYA']
+        && data.treatment_cohort in ['PERLAKUAN_BUDIDAYA_TERPADU', 'DEMPLOT_PENDAMPINGAN', 'BLOK_KONTROL_SWADAYA']
         && data.block_name is string && data.block_name.size() >= 1 && data.block_name.size() <= 120
         && data.area_ha is number && data.area_ha > 0 && data.area_ha <= 10000
-        && data.planting_year is number && data.planting_year >= 1970 && data.planting_year <= 2100
-        && data.total_palms is number && data.total_palms > 0 && data.total_palms <= 1000000
-        && data.soil_type in ['mineral_fertile', 'pmk', 'sandy', 'peat']
+        && isValidDateStr(data.planting_date)
+        && data.planting_spacing in ['70x20', '75x20', '75x25', 'jajar_legowo']
+        && data.variety_type in ['hibrida', 'komposit', 'jagung_manis', 'jagung_pulut']
+        && (!('variety_code' in data) || data.variety_code == null || (isValidId(data.variety_code) && data.variety_code.size() <= 64))
+        && (!('variety_name' in data) || data.variety_name == null || (data.variety_name is string && data.variety_name.size() <= 120))
+        && data.total_plants is number && data.total_plants > 0 && data.total_plants <= 10000000
+        && data.soil_type in ['mineral_fertile', 'pmk', 'sandy', 'tidal_swamp']
         && data.topography in ['flat', 'undulating', 'hilly']
         && data.seed_status in ['certified', 'non_certified']
         && (!('center_lat' in data) || data.center_lat == null || (data.center_lat is number && data.center_lat >= -90 && data.center_lat <= 90))
         && (!('center_lng' in data) || data.center_lng == null || (data.center_lng is number && data.center_lng >= -180 && data.center_lng <= 180))
         && (!('lab_correction' in data) || data.lab_correction == null || isValidLabCorrection(data.lab_correction))
+        && (!('active_season' in data) || data.active_season == null || (data.active_season is number && data.active_season >= 1 && data.active_season <= 100))
+        && (!('season_archives' in data) || data.season_archives == null || isValidSeasonArchives(data.season_archives))
+        && (!('last_weather' in data) || data.last_weather == null || isValidWeatherSnapshot(data.last_weather))
+        && (!('archived' in data) || data.archived == null || data.archived is bool)
+        && (!('archived_at' in data) || data.archived_at == null || isValidDateStr(data.archived_at))
         && isValidDateStr(data.created_at)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -116,27 +187,30 @@ service cloud.firestore {
 
     function isValidHarvest(data) {
       return data.keys().hasAll([
-          'id', 'block_id', 'ownerUid', 'date', 'bunches_count',
-          'total_weight_kg', 'price_per_kg_idr', 'bjr', 'gross_revenue_idr', 'createdAt'
+          'id', 'block_id', 'ownerUid', 'date', 'gross_weight_kg', 'moisture_pct',
+          'harvest_form', 'dry_shelled_14_kg', 'price_per_kg_idr', 'gross_revenue_idr', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'id', 'block_id', 'ownerUid', 'date', 'bunches_count',
-          'total_weight_kg', 'price_per_kg_idr', 'bjr', 'rotation_days',
-          'gross_revenue_idr', 'notes', 'createdAt'
+          'id', 'block_id', 'ownerUid', 'season_number', 'date', 'gross_weight_kg', 'moisture_pct',
+          'harvest_form', 'dry_shelled_14_kg', 'price_per_kg_idr', 'hst_at_harvest',
+          'gross_revenue_idr', 'notes', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.block_id)
         && isValidId(data.ownerUid)
         && (data.ownerUid == request.auth.uid || isAdmin())
+        && (!('season_number' in data) || data.season_number == null || (data.season_number is number && data.season_number >= 1 && data.season_number <= 100))
         && isValidDateStr(data.date)
-        && data.bunches_count is number && data.bunches_count > 0 && data.bunches_count <= 1000000
-        && data.total_weight_kg is number && data.total_weight_kg > 0 && data.total_weight_kg <= 10000000
+        && data.gross_weight_kg is number && data.gross_weight_kg > 0 && data.gross_weight_kg <= 10000000
+        && data.moisture_pct is number && data.moisture_pct >= 5 && data.moisture_pct <= 50
+        && data.harvest_form in ['pipilan', 'tongkol_kupas', 'tongkol_klobot']
+        && data.dry_shelled_14_kg is number && data.dry_shelled_14_kg >= 0 && data.dry_shelled_14_kg <= 10000000
         && data.price_per_kg_idr is number && data.price_per_kg_idr > 0 && data.price_per_kg_idr <= 1000000
-        && data.bjr is number && data.bjr >= 0 && data.bjr <= 200
-        && (!('rotation_days' in data) || data.rotation_days == null || (data.rotation_days is number && data.rotation_days >= 0 && data.rotation_days <= 3650))
+        && (!('hst_at_harvest' in data) || data.hst_at_harvest == null || (data.hst_at_harvest is number && data.hst_at_harvest >= 0 && data.hst_at_harvest <= 365))
         && data.gross_revenue_idr is number && data.gross_revenue_idr >= 0
         && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 500))
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidFertilization(data) {
@@ -146,16 +220,17 @@ service cloud.firestore {
           'risk_override_confirmed', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'id', 'block_id', 'ownerUid', 'date', 'fertilizer_type', 'total_kg',
+          'id', 'block_id', 'ownerUid', 'season_number', 'date', 'fertilizer_type', 'total_kg',
           'sacks_used', 'fertilizer_cost_idr', 'labor_cost_idr', 'split_phase',
-          'risk_override_confirmed', 'notes', 'createdAt'
+          'risk_override_confirmed', 'notes', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.block_id)
         && isValidId(data.ownerUid)
         && (data.ownerUid == request.auth.uid || isAdmin())
+        && (!('season_number' in data) || data.season_number == null || (data.season_number is number && data.season_number >= 1 && data.season_number <= 100))
         && isValidDateStr(data.date)
-        && data.fertilizer_type in ['UREA', 'ZA', 'RP', 'SP36', 'MOP', 'DOLOMIT', 'BORAT', 'NPK_13_6_27_4', 'NPK_15_15_6_4']
+        && data.fertilizer_type in ['UREA', 'ZA', 'SP36', 'TSP', 'KCL', 'DOLOMIT', 'ZNSO4', 'NPK_PHONSKA', 'NPK_PHONSKA_PLUS', 'NPK_15_15_15', 'NPK_16_16_16']
         && data.total_kg is number && data.total_kg > 0 && data.total_kg <= 1000000
         && data.sacks_used is number && data.sacks_used > 0 && data.sacks_used <= 100000
         && data.fertilizer_cost_idr is number && data.fertilizer_cost_idr >= 0
@@ -163,7 +238,8 @@ service cloud.firestore {
         && data.split_phase is string && data.split_phase.size() >= 1 && data.split_phase.size() <= 100
         && data.risk_override_confirmed is bool
         && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 500))
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidCashbookEntry(data) {
@@ -172,20 +248,22 @@ service cloud.firestore {
           'description', 'amount_idr', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'id', 'block_id', 'ownerUid', 'date', 'type', 'category',
-          'description', 'amount_idr', 'linked_ref_id', 'createdAt'
+          'id', 'block_id', 'ownerUid', 'season_number', 'date', 'type', 'category',
+          'description', 'amount_idr', 'linked_ref_id', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.block_id)
         && isValidId(data.ownerUid)
         && (data.ownerUid == request.auth.uid || isAdmin())
+        && (!('season_number' in data) || data.season_number == null || (data.season_number is number && data.season_number >= 1 && data.season_number <= 100))
         && isValidDateStr(data.date)
         && data.type in ['income', 'expense']
-        && data.category in ['harvest', 'fertilizer', 'fertilizer_labor', 'pesticide', 'harvest_labor', 'maintenance', 'transport']
+        && data.category in ['harvest', 'seed', 'fertilizer', 'fertilizer_labor', 'pesticide', 'harvest_labor', 'drying_shelling', 'transport', 'maintenance']
         && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
         && data.amount_idr is number && data.amount_idr >= 0
         && (!('linked_ref_id' in data) || data.linked_ref_id == null || isValidId(data.linked_ref_id))
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidDiagnostic(data) {
@@ -195,21 +273,25 @@ service cloud.firestore {
           'evidence_score', 'gate_tier', 'recheck_date', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'id', 'block_id', 'ownerUid', 'date', 'zone', 'symptom', 'spread_pattern',
-          'has_gps_photo', 'photo_coords', 'has_fertilizer_history_12m',
+          'id', 'block_id', 'ownerUid', 'season_number', 'date', 'zone', 'symptom', 'spread_pattern',
+          'has_gps_photo', 'photo_coords', 'gps_source', 'has_fertilizer_history_12m',
           'differential_checks_verified', 'evidence_score', 'gate_tier', 'recheck_date',
-          'notes', 'source_module', 'condition_code', 'condition_title', 'severity_level', 'createdAt'
+          'resolution_status', 'resolved_at', 'resolution_note',
+          'notes', 'source_module', 'condition_code', 'condition_title', 'severity_level',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && isValidId(data.block_id)
         && isValidId(data.ownerUid)
         && (data.ownerUid == request.auth.uid || isAdmin())
+        && (!('season_number' in data) || data.season_number == null || (data.season_number is number && data.season_number >= 1 && data.season_number <= 100))
         && isValidDateStr(data.date)
-        && data.zone in ['lower_old_fronds', 'middle_fronds', 'spear_young_fronds', 'trunk_base_roots']
-        && data.symptom in ['k_deficiency_orange_spots', 'mg_deficiency_ochre_yellow', 'b_deficiency_hook_leaf', 'oryctes_v_cut', 'ganoderma_bsr', 'nettle_caterpillar_ulat_api']
+        && data.zone in ['lower_old_leaves', 'middle_ear_leaves', 'whorl_young_leaves', 'stalk_base_roots', 'ear_cob_tassel']
+        && data.symptom in ['n_deficiency_v_yellow', 'p_deficiency_purple_leaf', 'k_deficiency_edge_scorch', 'mg_deficiency_striped_leaf', 'zn_deficiency_white_bud', 'faw_whorl_damage', 'bulai_downy_mildew', 'stem_ear_borer', 'leaf_blight_rust']
         && data.spread_pattern in ['single_random', 'clustered', 'uniform']
         && data.has_gps_photo is bool
         && (!('photo_coords' in data) || data.photo_coords == null || (data.photo_coords is string && data.photo_coords.size() <= 64))
+        && (!('gps_source' in data) || data.gps_source == null || data.gps_source in ['device', 'block_center'])
         && data.has_fertilizer_history_12m is bool
         && data.differential_checks_verified is list
         && data.differential_checks_verified.size() <= 10
@@ -217,12 +299,16 @@ service cloud.firestore {
         && data.evidence_score is number && data.evidence_score >= 0 && data.evidence_score <= 100
         && data.gate_tier in ['LOCKED_SAFE_MODE', 'PROVISIONAL_HYPOTHESIS', 'VERIFIED_FIELD_SCREENING']
         && isValidDateStr(data.recheck_date)
+        && (!('resolution_status' in data) || data.resolution_status == null || data.resolution_status in ['active', 'resolved'])
+        && (!('resolved_at' in data) || data.resolved_at == null || isValidDateStr(data.resolved_at))
+        && (!('resolution_note' in data) || data.resolution_note == null || (data.resolution_note is string && data.resolution_note.size() <= 500))
         && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 1000))
         && (!('source_module' in data) || data.source_module == null || data.source_module in ['hara', 'hama'])
         && (!('condition_code' in data) || data.condition_code == null || (data.condition_code is string && data.condition_code.size() <= 64))
         && (!('condition_title' in data) || data.condition_title == null || (data.condition_title is string && data.condition_title.size() <= 160))
         && (!('severity_level' in data) || data.severity_level == null || data.severity_level in ['critical', 'moderate'])
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isBlockOwnerOrAdmin(blockId) {
@@ -315,13 +401,19 @@ service cloud.firestore {
         && (
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
             'farmer_name', 'village_name', 'farmer_group_code', 'treatment_cohort',
-            'block_name', 'area_ha', 'planting_year', 'total_palms', 'soil_type',
-            'topography', 'seed_status', 'center_lat', 'center_lng', 'lab_correction', 'updatedAt'
+            'block_name', 'area_ha', 'planting_date', 'planting_spacing', 'variety_type',
+            'variety_code', 'variety_name',
+            'total_plants', 'soil_type', 'topography', 'seed_status', 'center_lat', 'center_lng',
+            'lab_correction', 'active_season', 'season_archives', 'last_weather',
+            'archived', 'archived_at', 'updatedAt'
           ])) ||
           (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
             'farmer_name', 'village_name', 'farmer_group_code', 'treatment_cohort',
-            'block_name', 'area_ha', 'planting_year', 'total_palms', 'soil_type',
-            'topography', 'seed_status', 'center_lat', 'center_lng', 'lab_correction', 'updatedAt'
+            'block_name', 'area_ha', 'planting_date', 'planting_spacing', 'variety_type',
+            'variety_code', 'variety_name',
+            'total_plants', 'soil_type', 'topography', 'seed_status', 'center_lat', 'center_lng',
+            'lab_correction', 'active_season', 'season_archives', 'last_weather',
+            'archived', 'archived_at', 'updatedAt'
           ]))
         );
       allow delete: if isVerifiedUser()
@@ -350,7 +442,12 @@ service cloud.firestore {
           && incoming().block_id == existing().block_id
           && incoming().ownerUid == existing().ownerUid
           && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly(['notes']);
+          && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'season_number', 'date', 'gross_weight_kg', 'moisture_pct', 'harvest_form',
+            'dry_shelled_14_kg', 'price_per_kg_idr', 'hst_at_harvest', 'gross_revenue_idr',
+            'notes', 'updatedAt'
+          ]);
         allow delete: if isVerifiedUser()
           && isValidId(blockId)
           && isValidId(harvestId)
@@ -379,7 +476,12 @@ service cloud.firestore {
           && incoming().block_id == existing().block_id
           && incoming().ownerUid == existing().ownerUid
           && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly(['notes']);
+          && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'season_number', 'date', 'fertilizer_type', 'total_kg', 'sacks_used',
+            'fertilizer_cost_idr', 'labor_cost_idr', 'split_phase', 'risk_override_confirmed',
+            'notes', 'updatedAt'
+          ]);
         allow delete: if isVerifiedUser()
           && isValidId(blockId)
           && isValidId(fertId)
@@ -408,7 +510,11 @@ service cloud.firestore {
           && incoming().block_id == existing().block_id
           && incoming().ownerUid == existing().ownerUid
           && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly(['description']);
+          && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'season_number', 'date', 'type', 'category', 'description', 'amount_idr',
+            'linked_ref_id', 'updatedAt'
+          ]);
         allow delete: if isVerifiedUser()
           && isValidId(blockId)
           && isValidId(entryId)
@@ -437,7 +543,14 @@ service cloud.firestore {
           && incoming().block_id == existing().block_id
           && incoming().ownerUid == existing().ownerUid
           && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly(['notes']);
+          && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'season_number', 'date', 'zone', 'symptom', 'spread_pattern',
+            'has_gps_photo', 'photo_coords', 'gps_source', 'has_fertilizer_history_12m',
+            'differential_checks_verified', 'evidence_score', 'gate_tier', 'recheck_date',
+            'resolution_status', 'resolved_at', 'resolution_note', 'notes',
+            'source_module', 'condition_code', 'condition_title', 'severity_level', 'updatedAt'
+          ]);
         allow delete: if isVerifiedUser()
           && isValidId(blockId)
           && isValidId(diagId)

@@ -1,7 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { X, Scale, Sprout, Camera, Check } from 'lucide-react';
-import type { BlockProfile, HarvestLog } from '../types/agronomy';
-import { calculateHarvestPreview, formatIdr } from '../utils/farmMetrics';
+import type { BlockProfile, HarvestForm, HarvestLog } from '../types/agronomy';
+import {
+  calculateHarvestPreview,
+  formatIdr,
+  HARVEST_FORM_LABELS,
+} from '../utils/farmMetrics';
 
 export type QuickModalMode = 'menu' | 'harvest';
 
@@ -11,8 +15,13 @@ interface QuickActionModalProps {
   blocks: BlockProfile[];
   selectedBlockId: string;
   harvests: HarvestLog[];
+  editingHarvest?: HarvestLog | null;
   onClose: () => void;
   onSaveHarvest: (harvest: Omit<HarvestLog, 'id'>) => void;
+  onUpdateHarvest?: (
+    harvestId: string,
+    updates: Omit<HarvestLog, 'id' | 'block_id' | 'season_number'>
+  ) => void;
   onGoToFertilization: () => void;
   onGoToDoctor: () => void;
 }
@@ -22,47 +31,66 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   initialMode,
   blocks,
   selectedBlockId,
-  harvests,
+  editingHarvest = null,
   onClose,
   onSaveHarvest,
+  onUpdateHarvest,
   onGoToFertilization,
   onGoToDoctor,
 }) => {
   const [mode, setMode] = useState<QuickModalMode>(initialMode);
   const [blockId, setBlockId] = useState<string>(selectedBlockId);
   const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [bunchesCount, setBunchesCount] = useState<string>('120');
-  const [totalWeightKg, setTotalWeightKg] = useState<string>('2400');
-  const [pricePerKgIdr, setPricePerKgIdr] = useState<string>('2850');
+  const [harvestForm, setHarvestForm] = useState<HarvestForm>('pipilan');
+  const [grossWeightKg, setGrossWeightKg] = useState<string>('3500');
+  const [moisturePct, setMoisturePct] = useState<string>('22');
+  const [pricePerKgIdr, setPricePerKgIdr] = useState<string>('4800');
   const [errorMsg, setErrorMsg] = useState<string>('');
 
+  const isEditing = Boolean(editingHarvest);
+
   React.useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    setErrorMsg('');
+    if (editingHarvest) {
+      setMode('harvest');
+      setBlockId(editingHarvest.block_id);
+      setDate(editingHarvest.date);
+      setHarvestForm(editingHarvest.harvest_form);
+      setGrossWeightKg(String(editingHarvest.gross_weight_kg));
+      setMoisturePct(String(editingHarvest.moisture_pct));
+      setPricePerKgIdr(String(editingHarvest.price_per_kg_idr));
+    } else {
       setMode(initialMode);
       setBlockId(selectedBlockId);
-      setErrorMsg('');
+      setDate(new Date().toISOString().slice(0, 10));
+      setHarvestForm('pipilan');
+      setGrossWeightKg('3500');
+      setMoisturePct('22');
+      setPricePerKgIdr('4800');
     }
-  }, [isOpen, initialMode, selectedBlockId]);
+  }, [isOpen, initialMode, selectedBlockId, editingHarvest]);
 
-  const blockHistory = useMemo(
-    () => harvests.filter((h) => h.block_id === blockId),
-    [harvests, blockId]
+  const activeBlock = useMemo(
+    () => blocks.find((b) => b.id === blockId) ?? blocks[0],
+    [blocks, blockId]
   );
 
-  const bunchesNum = Number(bunchesCount);
-  const weightNum = Number(totalWeightKg);
+  const weightNum = Number(grossWeightKg);
+  const moistureNum = Number(moisturePct);
   const priceNum = Number(pricePerKgIdr);
 
   const preview = useMemo(
     () =>
-      calculateHarvestPreview(
-        Number.isFinite(bunchesNum) ? bunchesNum : 0,
-        Number.isFinite(weightNum) ? weightNum : 0,
-        Number.isFinite(priceNum) ? priceNum : 0,
-        date,
-        blockHistory
-      ),
-    [bunchesNum, weightNum, priceNum, date, blockHistory]
+      calculateHarvestPreview({
+        grossWeightKg: Number.isFinite(weightNum) ? weightNum : 0,
+        moisturePct: Number.isFinite(moistureNum) ? moistureNum : 14,
+        harvestForm,
+        pricePerKgIdr: Number.isFinite(priceNum) ? priceNum : 0,
+        plantingDate: activeBlock?.planting_date,
+        harvestDate: date,
+      }),
+    [weightNum, moistureNum, harvestForm, priceNum, activeBlock?.planting_date, date]
   );
 
   if (!isOpen) return null;
@@ -70,37 +98,46 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   const handleSubmitHarvest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!blockId) {
-      setErrorMsg('Pilih blok kebun terlebih dahulu.');
+      setErrorMsg('Pilih petak lahan jagung terlebih dahulu.');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       setErrorMsg('Format tanggal panen tidak valid.');
       return;
     }
-    const roundedBunches = Math.round(bunchesNum);
-    if (!Number.isFinite(bunchesNum) || roundedBunches < 1 || roundedBunches > 1000000) {
-      setErrorMsg('Jumlah janjang wajib antara 1 sampai 1.000.000 janjang.');
+    if (!Number.isFinite(weightNum) || weightNum < 1 || weightNum > 10000000) {
+      setErrorMsg('Bobot panen (kg) wajib antara 1 sampai 10.000.000 kg.');
       return;
     }
-    if (!Number.isFinite(weightNum) || weightNum < 0.5 || weightNum > 10000000) {
-      setErrorMsg('Berat TBS (kg) wajib antara 0,5 sampai 10.000.000 kg.');
+    if (!Number.isFinite(moistureNum) || moistureNum < 8 || moistureNum > 45) {
+      setErrorMsg('Kadar air biji (%) wajib berada di antara 8% sampai 45%.');
       return;
     }
     const roundedPrice = Math.round(priceNum);
     if (!Number.isFinite(priceNum) || roundedPrice < 1 || roundedPrice > 1000000) {
-      setErrorMsg('Harga jual TBS (Rp/kg) wajib antara Rp 1 sampai Rp 1.000.000/kg.');
+      setErrorMsg('Harga jual jagung (Rp/kg) wajib antara Rp 1 sampai Rp 1.000.000/kg.');
       return;
     }
-    onSaveHarvest({
-      block_id: blockId,
+
+    const payload = {
       date,
-      bunches_count: roundedBunches,
-      total_weight_kg: weightNum,
+      gross_weight_kg: weightNum,
+      moisture_pct: moistureNum,
+      harvest_form: harvestForm,
+      dry_shelled_14_kg: preview.dryShelled14Kg,
       price_per_kg_idr: roundedPrice,
-      bjr: preview.bjr,
-      rotation_days: preview.rotationDays,
+      hst_at_harvest: preview.hstAtHarvest,
       gross_revenue_idr: preview.grossRevenueIdr,
-    });
+    };
+
+    if (editingHarvest && onUpdateHarvest) {
+      onUpdateHarvest(editingHarvest.id, payload);
+    } else {
+      onSaveHarvest({
+        block_id: blockId,
+        ...payload,
+      });
+    }
     onClose();
   };
 
@@ -109,37 +146,41 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-modal-title"
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
+      className="fixed inset-0 z-50 bg-[#141815]/60 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
     >
-      <div className="bg-white w-full md:max-w-lg rounded-t-3xl md:rounded-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
-        <div className="md:hidden w-10 h-1 bg-slate-300 rounded-full mx-auto mt-2.5" aria-hidden="true" />
-        <div className="px-5 py-3.5 md:py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 id="quick-modal-title" className="text-lg font-bold text-[#0F172A]">
-            {mode === 'menu' ? 'Aksi Cepat Lapangan' : 'Catat Panen Cepat (<30 Detik)'}
+      <div className="bg-[#FAFAF7] w-full md:max-w-lg rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] overflow-hidden max-h-[92dvh] flex flex-col">
+        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+        <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] bg-white flex items-center justify-between shrink-0">
+          <h2 id="quick-modal-title" className="font-display text-lg font-bold text-[#141815]">
+            {mode === 'menu'
+              ? 'Aksi Cepat Lapangan Jagung'
+              : isEditing
+                ? 'Edit Catatan Panen Jagung'
+                : 'Catat Panen Jagung (<30 Detik)'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup jendela aksi cepat"
-            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#57534E] hover:bg-[#F4F3EE] shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto">
+        <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto">
           {mode === 'menu' ? (
             <div className="space-y-3">
               <button
                 type="button"
                 onClick={() => setMode('harvest')}
-                className="w-full min-h-[56px] p-4 rounded-xl border-[1.5px] border-[#1B4332] bg-[#1B4332] text-white flex items-center gap-3 text-left"
+                className="w-full min-h-[56px] p-4 rounded-xl border border-[#2C4A1E] bg-[#2C4A1E] hover:bg-[#3D632B] text-white flex items-center gap-3 text-left transition-colors"
               >
                 <Scale className="w-6 h-6 shrink-0" aria-hidden="true" />
                 <div>
-                  <div className="font-bold text-base">Catat Panen TBS (&lt;30 Detik)</div>
-                  <div className="text-xs text-emerald-100">
-                    Hitung otomatis BJR, rotasi panen, dan masuk ke Buku Kas
+                  <div className="font-bold text-base">Catat Panen Jagung (&lt;30 Detik)</div>
+                  <div className="text-xs text-[#EEF4EA]">
+                    Konversi otomatis setara Pipilan Kering 14% KA, hitung HST, &amp; masuk Buku Kas
                   </div>
                 </div>
               </button>
@@ -150,13 +191,13 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   onClose();
                   onGoToFertilization();
                 }}
-                className="w-full min-h-[56px] p-4 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F172A] flex items-center gap-3 text-left"
+                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-[#141815] flex items-center gap-3 text-left transition-colors"
               >
-                <Sprout className="w-6 h-6 text-[#2D6A4F] shrink-0" aria-hidden="true" />
+                <Sprout className="w-6 h-6 text-[#3D632B] shrink-0" aria-hidden="true" />
                 <div>
-                  <div className="font-bold text-base">Catat Pemupukan Blok</div>
-                  <div className="text-xs text-slate-600">
-                    Dilengkapi penjaga jeda minimal 14 hari inkompatibilitas pupuk
+                  <div className="font-bold text-base">Catat Pemupukan Dasar / Susulan</div>
+                  <div className="text-xs text-[#57534E]">
+                    Dilengkapi penjaga jeda Dolomit–Urea (21 hari) &amp; Dolomit–SP36 (14 hari)
                   </div>
                 </div>
               </button>
@@ -167,13 +208,13 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   onClose();
                   onGoToDoctor();
                 }}
-                className="w-full min-h-[56px] p-4 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F172A] flex items-center gap-3 text-left"
+                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-[#141815] flex items-center gap-3 text-left transition-colors"
               >
-                <Camera className="w-6 h-6 text-[#B58328] shrink-0" aria-hidden="true" />
+                <Camera className="w-6 h-6 text-[#B45309] shrink-0" aria-hidden="true" />
                 <div>
-                  <div className="font-bold text-base">Foto & Skrining Gejala OPT</div>
-                  <div className="text-xs text-slate-600">
-                    Buka Dokter Sawit v1.9 dengan gembok skor bukti 0–100%
+                  <div className="font-bold text-base">Skrining FAW, Bulai &amp; Hara</div>
+                  <div className="text-xs text-[#57534E]">
+                    Buka Dokter Jagung dengan gerbang bukti lapangan &amp; rotasi IRAC/FRAC
                   </div>
                 </div>
               </button>
@@ -181,14 +222,15 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
           ) : (
             <form onSubmit={handleSubmitHarvest} className="space-y-4">
               <div>
-                <label htmlFor="harvest-block" className="block text-sm font-semibold text-[#0F172A] mb-1">
-                  Pilih Blok Kebun
+                <label htmlFor="harvest-block" className="block text-sm font-semibold text-[#141815] mb-1">
+                  Pilih Petak Lahan Jagung
                 </label>
                 <select
                   id="harvest-block"
                   value={blockId}
+                  disabled={isEditing}
                   onChange={(e) => setBlockId(e.target.value)}
-                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-medium"
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white disabled:bg-[#F4F3EE] disabled:text-[#57534E] text-sm font-medium text-[#141815]"
                 >
                   {blocks.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -198,9 +240,9 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 [&>div]:min-w-0">
                 <div>
-                  <label htmlFor="harvest-date" className="block text-sm font-semibold text-[#0F172A] mb-1">
+                  <label htmlFor="harvest-date" className="block text-sm font-semibold text-[#141815] mb-1">
                     Tanggal Panen
                   </label>
                   <input
@@ -209,80 +251,97 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-medium tabular-nums"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-medium text-[#141815] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label htmlFor="harvest-bunches" className="block text-sm font-semibold text-[#0F172A] mb-1">
-                    Jumlah Janjang
+                  <label htmlFor="harvest-form" className="block text-sm font-semibold text-[#141815] mb-1">
+                    Bentuk Hasil Panen
                   </label>
-                  <input
-                    id="harvest-bunches"
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={bunchesCount}
-                    onChange={(e) => setBunchesCount(e.target.value)}
-                    required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold tabular-nums"
-                  />
+                  <select
+                    id="harvest-form"
+                    value={harvestForm}
+                    onChange={(e) => setHarvestForm(e.target.value as HarvestForm)}
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+                  >
+                    {(Object.keys(HARVEST_FORM_LABELS) as HarvestForm[]).map((key) => (
+                      <option key={key} value={key}>
+                        {HARVEST_FORM_LABELS[key]}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label htmlFor="harvest-weight" className="block text-sm font-semibold text-[#0F172A] mb-1">
-                    Berat TBS (kg)
+                  <label htmlFor="harvest-weight" className="block text-sm font-semibold text-[#141815] mb-1">
+                    Bobot Jual / Basah (kg)
                   </label>
                   <input
                     id="harvest-weight"
                     type="number"
                     min={1}
                     step="0.5"
-                    value={totalWeightKg}
-                    onChange={(e) => setTotalWeightKg(e.target.value)}
+                    value={grossWeightKg}
+                    onChange={(e) => setGrossWeightKg(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold tabular-nums"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label htmlFor="harvest-price" className="block text-sm font-semibold text-[#0F172A] mb-1">
+                  <label htmlFor="harvest-moisture" className="block text-sm font-semibold text-[#141815] mb-1">
+                    Kadar Air (%)
+                  </label>
+                  <input
+                    id="harvest-moisture"
+                    type="number"
+                    min={8}
+                    max={45}
+                    step="0.5"
+                    value={moisturePct}
+                    onChange={(e) => setMoisturePct(e.target.value)}
+                    required
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815] tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="harvest-price" className="block text-sm font-semibold text-[#141815] mb-1">
                     Harga Jual (Rp/kg)
                   </label>
                   <input
                     id="harvest-price"
                     type="number"
                     min={1}
-                    step={10}
+                    step={50}
                     value={pricePerKgIdr}
                     onChange={(e) => setPricePerKgIdr(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold tabular-nums"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815] tabular-nums"
                   />
                 </div>
               </div>
 
-              {/* Live Preview Box */}
-              <div className="p-4 rounded-xl bg-[#F8FAFC] border-[1.5px] border-[#CBD5E1] space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                  Pratinjau Otomatis Sebelum Simpan
+              <div className="p-4 rounded-xl bg-[#FEF3C7]/70 border border-[#B45309]/40 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#78350F]">
+                  Konversi Otomatis Standar SNI 14% KA
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 [&>div]:min-w-0">
                   <div>
-                    <div className="text-xs text-slate-600">BJR</div>
-                    <div className="text-base font-bold text-[#1B4332] tabular-nums">
-                      {preview.bjr.toFixed(2)} kg
+                    <div className="text-xs text-[#57534E]">Setara Pipilan 14%</div>
+                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#2C4A1E] tabular-nums break-words">
+                      {preview.dryShelled14Kg.toLocaleString('id-ID')} kg
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-600">Rotasi Panen</div>
-                    <div className="text-base font-bold text-[#0F172A] tabular-nums">
-                      {preview.rotationDays !== null ? `${preview.rotationDays} hari` : 'Panen awal'}
+                    <div className="text-xs text-[#57534E]">Umur Panen</div>
+                    <div className="font-mono text-sm sm:text-base font-bold text-[#141815] tabular-nums">
+                      {preview.hstAtHarvest !== null ? `${preview.hstAtHarvest} HST` : '—'}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-xs text-slate-600">Pendapatan Kotor</div>
-                    <div className="text-base font-bold text-[#2D6A4F] tabular-nums">
+                  <div className="col-span-2 sm:col-span-1">
+                    <div className="text-xs text-[#57534E]">Pendapatan Kotor</div>
+                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#3D632B] tabular-nums break-words">
                       {formatIdr(preview.grossRevenueIdr)}
                     </div>
                   </div>
@@ -299,16 +358,18 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-[48px] px-4 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#57534E] hover:bg-[#F4F3EE]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-bold flex items-center justify-center gap-2"
+                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" aria-hidden="true" />
-                  <span>Simpan Panen & Masuk Kas</span>
+                  <span>
+                    {isEditing ? 'Simpan Perubahan Panen' : 'Simpan Panen & Masuk Kas'}
+                  </span>
                 </button>
               </div>
             </form>

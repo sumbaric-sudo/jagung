@@ -1,0 +1,277 @@
+import React, { useMemo, useState } from 'react';
+import { Check, Copy, Download, Printer, X } from 'lucide-react';
+import type {
+  BlockMetrics,
+  BlockProfile,
+  CashbookEntry,
+  HarvestLog,
+} from '../../types/agronomy';
+import type { FarmEconomicsResult } from '../../utils/economicsEngine';
+import { formatIdr } from '../../utils/farmMetrics';
+import {
+  buildFarmerSeasonCsv,
+  buildWhatsAppSeasonSummary,
+} from '../../utils/reportExport';
+
+interface SeasonReportActionsProps {
+  block: BlockProfile;
+  seasonNumber: number;
+  hstDays: number;
+  phaseLabel: string;
+  metrics: BlockMetrics;
+  economics: FarmEconomicsResult;
+  seasonHarvests: HarvestLog[];
+  seasonCashbook: CashbookEntry[];
+}
+
+export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
+  block,
+  seasonNumber,
+  hstDays,
+  phaseLabel,
+  metrics,
+  economics,
+  seasonHarvests,
+  seasonCashbook,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const [fallbackText, setFallbackText] = useState<string | null>(null);
+
+  const summaryText = useMemo(
+    () =>
+      buildWhatsAppSeasonSummary({
+        block,
+        seasonNumber,
+        hstDays,
+        phaseLabel,
+        metrics,
+        economics,
+      }),
+    [block, seasonNumber, hstDays, phaseLabel, metrics, economics]
+  );
+
+  const handleCopySummary = async () => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(summaryText);
+        setCopied(true);
+        setFallbackText(null);
+        setTimeout(() => setCopied(false), 3000);
+        return;
+      }
+      setFallbackText(summaryText);
+    } catch {
+      setFallbackText(summaryText);
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    const csv = buildFarmerSeasonCsv(block, seasonNumber, seasonHarvests, seasonCashbook);
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const safeName = block.block_name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `laporan_${safeName || 'petak'}_mt${seasonNumber}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrint = () => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  };
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  return (
+    <>
+      <div className="no-print bg-white rounded-2xl border border-[#E5E2D9] px-4 sm:px-5 py-3.5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-[#141815]">
+              Laporan &amp; Ekspor Musim Tanam {seasonNumber}
+            </div>
+            <div className="text-xs text-[#57534E]">
+              Cetak PDF untuk arsip kelompok tani, salin ringkasan WhatsApp, atau unduh buku kas CSV.
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Printer className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+              <span>Cetak / PDF</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                  <span className="text-[#2C4A1E]">Ringkasan Tersalin</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                  <span>Salin Ringkasan WA</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Unduh CSV</span>
+            </button>
+          </div>
+        </div>
+
+        {fallbackText && (
+          <div className="rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#141815]">
+                Salin teks ringkasan berikut ke WhatsApp:
+              </span>
+              <button
+                type="button"
+                onClick={() => setFallbackText(null)}
+                aria-label="Tutup pratinjau ringkasan"
+                className="p-1 text-[#57534E] hover:text-[#141815]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <textarea
+              readOnly
+              rows={8}
+              value={fallbackText}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-lg border border-[#D6D2C5] bg-white p-2.5 text-xs font-mono text-[#141815]"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Dedicated Print-Only Formal Season Report */}
+      <article className="hidden print:block bg-white text-[#141815] p-2 space-y-4">
+        <div className="border-b-2 border-[#141815] pb-3 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-extrabold">LAPORAN AGRONOMI &amp; BUKU KAS USAHA TANI JAGUNG</h1>
+            <p className="text-xs text-[#57534E] mt-0.5">
+              Buku Pintar Jagung · Musim Tanam {seasonNumber} · Dicetak {todayStr}
+            </p>
+          </div>
+          <div className="text-right text-xs">
+            <div className="font-bold">{block.block_name}</div>
+            <div>
+              {block.farmer_name} · {block.village_name}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-xs border border-[#D6D2C5] rounded-lg p-3">
+          <div>
+            <span className="text-[#57534E]">Luas &amp; Varietas:</span>{' '}
+            <strong>
+              {block.area_ha} ha · {block.variety_name || block.variety_type}
+            </strong>
+          </div>
+          <div>
+            <span className="text-[#57534E]">Fase &amp; Umur Tanaman:</span>{' '}
+            <strong>
+              {hstDays} HST ({phaseLabel})
+            </strong>
+          </div>
+          <div>
+            <span className="text-[#57534E]">Kepatuhan Hara N-P-K:</span>{' '}
+            <strong>
+              {metrics.compliancePct}% (N {metrics.complianceBreakdown.nPct}% · P{' '}
+              {metrics.complianceBreakdown.pPct}% · K {metrics.complianceBreakdown.kPct}%)
+            </strong>
+          </div>
+          <div>
+            <span className="text-[#57534E]">Hasil Setara KA 14%:</span>{' '}
+            <strong>
+              {metrics.seasonalDryGrainKg.toLocaleString('id-ID')} kg ({metrics.yieldTonHa.toFixed(2)} ton/ha)
+            </strong>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2 text-xs">
+          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
+            <div className="text-[#57534E]">Pemasukan</div>
+            <div className="font-bold font-mono mt-0.5">{formatIdr(metrics.totalIncomeIdr)}</div>
+          </div>
+          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
+            <div className="text-[#57534E]">Pengeluaran</div>
+            <div className="font-bold font-mono mt-0.5">{formatIdr(metrics.totalExpenseIdr)}</div>
+          </div>
+          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
+            <div className="text-[#57534E]">Margin Bersih</div>
+            <div className="font-bold font-mono mt-0.5">{formatIdr(metrics.netMarginIdr)}</div>
+          </div>
+          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
+            <div className="text-[#57534E]">HPP / R/C Ratio</div>
+            <div className="font-bold font-mono mt-0.5">
+              {formatIdr(economics.hppPerKgDryIdr)}/kg · R/C {economics.rcRatio.toFixed(2)}
+            </div>
+          </div>
+        </div>
+
+        <div className="text-xs space-y-1.5">
+          <h2 className="font-bold uppercase text-[#141815]">
+            Ringkasan Catatan Panen ({seasonHarvests.length} kali)
+          </h2>
+          {seasonHarvests.length === 0 ? (
+            <p className="text-[#57534E]">Belum ada catatan panen pada musim ini.</p>
+          ) : (
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-y border-[#141815] text-left">
+                  <th className="py-1.5 pr-2">Tanggal</th>
+                  <th className="py-1.5 px-2 text-right">Bruto (kg)</th>
+                  <th className="py-1.5 px-2 text-right">KA (%)</th>
+                  <th className="py-1.5 px-2 text-right">Pipilan 14% (kg)</th>
+                  <th className="py-1.5 pl-2 text-right">Nilai Jual</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E2D9]">
+                {seasonHarvests.map((h) => (
+                  <tr key={h.id}>
+                    <td className="py-1 pr-2 font-mono">{h.date}</td>
+                    <td className="py-1 px-2 text-right font-mono">
+                      {h.gross_weight_kg.toLocaleString('id-ID')}
+                    </td>
+                    <td className="py-1 px-2 text-right font-mono">{h.moisture_pct}%</td>
+                    <td className="py-1 px-2 text-right font-mono">
+                      {h.dry_shelled_14_kg.toLocaleString('id-ID')}
+                    </td>
+                    <td className="py-1 pl-2 text-right font-mono">
+                      {formatIdr(h.gross_revenue_idr)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </article>
+    </>
+  );
+};

@@ -1,133 +1,133 @@
+import {
+  EXPERT_CORN_NUTRIENT_MATRIX,
+  getVarietyCatalogItem,
+  PLANTING_SPACING_PRESETS,
+  VARIETY_SPECS,
+} from '../data/fertilizerKnowledge';
 import type {
-  AgeGroupCode,
   BlockProfile,
+  CornFertilizationPlan,
+  CornPhaseCode,
   FertilizationLog,
   FertilizerDoseItem,
   FertilizerType,
   IncompatibilityWarning,
   LabCorrection,
   LandClass,
-  SeedStatus,
-  SmartPmhPlan,
   SoilType,
   Topography,
 } from '../types/agronomy';
 
 export const FERTILIZER_LABELS: Record<FertilizerType, string> = {
   UREA: 'Urea (46% N)',
-  ZA: 'ZA (21% N)',
-  RP: 'Rock Phosphate / RP (28% P₂O₅)',
+  ZA: 'ZA (21% N + 24% S)',
   SP36: 'SP-36 (36% P₂O₅)',
-  MOP: 'MOP / KCl (60% K₂O)',
+  TSP: 'TSP (46% P₂O₅)',
+  KCL: 'KCl / MOP (60% K₂O)',
   DOLOMIT: 'Dolomit (18% MgO)',
-  BORAT: 'Borat / HGFB (46% B₂O₃)',
-  NPK_13_6_27_4: 'NPK 13-6-27-4',
-  NPK_15_15_6_4: 'NPK 15-15-6-4',
+  ZNSO4: 'Zinc Sulfat / ZnSO₄ (22% Zn)',
+  NPK_PHONSKA: 'NPK Phonska Subsidi (15-10-12+10%S)',
+  NPK_PHONSKA_PLUS: 'NPK Phonska Plus Non-Subsidi (15-15-15+9%S+0,2%Zn)',
+  NPK_15_15_15: 'NPK 15-15-15 (Komersial Seimbang)',
+  NPK_16_16_16: 'NPK 16-16-16 (Mutiara / Larut Cepat)',
 };
 
 export const ESTIMATED_PRICE_PER_KG_IDR: Record<FertilizerType, number> = {
-  UREA: 6200,
-  ZA: 4600,
-  RP: 4200,
-  SP36: 5800,
-  MOP: 7400,
-  DOLOMIT: 1800,
-  BORAT: 22000,
-  NPK_13_6_27_4: 8400,
-  NPK_15_15_6_4: 8200,
+  UREA: 2250,
+  ZA: 4300,
+  SP36: 5400,
+  TSP: 7200,
+  KCL: 7600,
+  DOLOMIT: 1600,
+  ZNSO4: 18500,
+  NPK_PHONSKA: 2300,
+  NPK_PHONSKA_PLUS: 10500,
+  NPK_15_15_15: 8800,
+  NPK_16_16_16: 14500,
+};
+
+export const FERTILIZER_NUTRIENT_CONTENT: Record<
+  FertilizerType,
+  { N: number; P2O5: number; K2O: number; S: number; MgO: number; Zn: number }
+> = {
+  UREA: { N: 0.46, P2O5: 0, K2O: 0, S: 0, MgO: 0, Zn: 0 },
+  ZA: { N: 0.21, P2O5: 0, K2O: 0, S: 0.24, MgO: 0, Zn: 0 },
+  SP36: { N: 0, P2O5: 0.36, K2O: 0, S: 0, MgO: 0, Zn: 0 },
+  TSP: { N: 0, P2O5: 0.46, K2O: 0, S: 0, MgO: 0, Zn: 0 },
+  KCL: { N: 0, P2O5: 0, K2O: 0.6, S: 0, MgO: 0, Zn: 0 },
+  DOLOMIT: { N: 0, P2O5: 0, K2O: 0, S: 0, MgO: 0.18, Zn: 0 },
+  ZNSO4: { N: 0, P2O5: 0, K2O: 0, S: 0.11, MgO: 0, Zn: 0.22 },
+  NPK_PHONSKA: { N: 0.15, P2O5: 0.1, K2O: 0.12, S: 0.1, MgO: 0, Zn: 0 },
+  NPK_PHONSKA_PLUS: { N: 0.15, P2O5: 0.15, K2O: 0.15, S: 0.09, MgO: 0, Zn: 0.002 },
+  NPK_15_15_15: { N: 0.15, P2O5: 0.15, K2O: 0.15, S: 0, MgO: 0, Zn: 0 },
+  NPK_16_16_16: { N: 0.16, P2O5: 0.16, K2O: 0.16, S: 0, MgO: 0, Zn: 0 },
 };
 
 export function getSackWeightKg(type: FertilizerType): number {
-  return type === 'BORAT' ? 25 : 50;
+  if (type === 'ZNSO4' || type === 'NPK_PHONSKA_PLUS') return 25;
+  return 50;
 }
 
 export function classifyLand(soilType: SoilType, topography: Topography): LandClass {
-  if (soilType === 'peat') return 'GAMBUT';
+  if (soilType === 'tidal_swamp') return 'PASANG_SURUT';
   if (soilType === 'sandy' || topography === 'hilly') return 'S3';
   if (soilType === 'mineral_fertile' && topography === 'flat') return 'S1';
   return 'S2';
 }
 
-export function getAgeGroup(
-  plantingYear: number,
-  currentYear: number = 2026
+export function calculateCornHst(
+  plantingDate: string,
+  referenceDate: string = new Date().toISOString().slice(0, 10)
+): number {
+  const start = Date.parse(`${plantingDate}T00:00:00Z`);
+  const ref = Date.parse(`${referenceDate}T00:00:00Z`);
+  if (Number.isNaN(start) || Number.isNaN(ref)) return 0;
+  return Math.max(0, Math.round((ref - start) / (1000 * 60 * 60 * 24)));
+}
+
+export function getCornPhase(
+  plantingDate: string,
+  referenceDate?: string
 ): {
-  ageYears: number;
-  ageGroup: AgeGroupCode;
-  ageLabel: string;
-  doseMultiplier: number;
-  yieldMultiplier: number;
+  hstDays: number;
+  phaseCode: CornPhaseCode;
+  phaseLabel: string;
 } {
-  const ageYears = Math.max(0, currentYear - plantingYear);
-  if (ageYears <= 1) {
+  const hstDays = calculateCornHst(plantingDate, referenceDate);
+  if (hstDays === 0) {
     return {
-      ageYears,
-      ageGroup: 'TBM_1',
-      ageLabel: 'TBM 1 (≤1 thn)',
-      doseMultiplier: 0.35,
-      yieldMultiplier: 0,
+      hstDays,
+      phaseCode: 'PRA_TANAM',
+      phaseLabel: 'Pra-Tanam / Saat Tanam (0 HST)',
     };
   }
-  if (ageYears === 2) {
+  if (hstDays <= 20) {
     return {
-      ageYears,
-      ageGroup: 'TBM_2',
-      ageLabel: 'TBM 2 (2 thn)',
-      doseMultiplier: 0.5,
-      yieldMultiplier: 0,
+      hstDays,
+      phaseCode: 'V1_V5',
+      phaseLabel: `Vegetatif Awal (${hstDays} HST · V1–V5)`,
     };
   }
-  if (ageYears === 3) {
+  if (hstDays <= 50) {
     return {
-      ageYears,
-      ageGroup: 'TBM_3',
-      ageLabel: 'TBM 3 (3 thn)',
-      doseMultiplier: 0.68,
-      yieldMultiplier: 0.35,
+      hstDays,
+      phaseCode: 'V6_VT',
+      phaseLabel: `Vegetatif Cepat–Malai (${hstDays} HST · V6–VT)`,
     };
   }
-  if (ageYears <= 8) {
+  if (hstDays <= 75) {
     return {
-      ageYears,
-      ageGroup: 'TM_MUDA',
-      ageLabel: 'TM Muda (4–8 thn)',
-      doseMultiplier: 0.85,
-      yieldMultiplier: 0.8,
-    };
-  }
-  if (ageYears <= 15) {
-    return {
-      ageYears,
-      ageGroup: 'TM_PRIMA',
-      ageLabel: 'TM Prima (9–15 thn)',
-      doseMultiplier: 1.0,
-      yieldMultiplier: 1.0,
+      hstDays,
+      phaseCode: 'R1_R3',
+      phaseLabel: `Silking–Isi Biji (${hstDays} HST · R1–R3)`,
     };
   }
   return {
-    ageYears,
-    ageGroup: 'TM_TUA',
-    ageLabel: 'TM Tua (≥16 thn)',
-    doseMultiplier: 0.9,
-    yieldMultiplier: 0.85,
+    hstDays,
+    phaseCode: 'R4_R6',
+    phaseLabel: `Pemasakan–Panen (${hstDays} HST · R4–R6)`,
   };
 }
-
-interface BaseLandMatrix {
-  UREA: number;
-  RP: number;
-  MOP: number;
-  DOLOMIT: number;
-  BORAT: number;
-  targetYieldTonHaYr: number;
-}
-
-const TM_PRIMA_BASE_MATRIX: Record<LandClass, BaseLandMatrix> = {
-  S1: { UREA: 2.25, RP: 1.25, MOP: 2.5, DOLOMIT: 1.25, BORAT: 0.1, targetYieldTonHaYr: 30.0 },
-  S2: { UREA: 2.5, RP: 1.5, MOP: 2.75, DOLOMIT: 1.5, BORAT: 0.1, targetYieldTonHaYr: 26.0 },
-  S3: { UREA: 2.75, RP: 1.75, MOP: 3.0, DOLOMIT: 1.75, BORAT: 0.12, targetYieldTonHaYr: 22.0 },
-  GAMBUT: { UREA: 1.75, RP: 1.5, MOP: 3.5, DOLOMIT: 1.5, BORAT: 0.15, targetYieldTonHaYr: 23.0 },
-};
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -137,38 +137,63 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-export function calculateSmartPmhPlan(
+export function calculateCornFertilizationPlan(
   block: Pick<
     BlockProfile,
-    'area_ha' | 'planting_year' | 'total_palms' | 'soil_type' | 'topography' | 'seed_status' | 'lab_correction'
+    | 'area_ha'
+    | 'planting_date'
+    | 'planting_spacing'
+    | 'variety_type'
+    | 'variety_code'
+    | 'total_plants'
+    | 'soil_type'
+    | 'topography'
+    | 'seed_status'
+    | 'lab_correction'
   >,
-  options: { currentYear?: number; applyLabCorrection?: boolean } = {}
-): SmartPmhPlan {
-  const currentYear = options.currentYear ?? 2026;
+  options: { referenceDate?: string; applyLabCorrection?: boolean } = {}
+): CornFertilizationPlan {
   const applyLab = options.applyLabCorrection ?? false;
-
   const landClass = classifyLand(block.soil_type, block.topography);
-  const sph = block.area_ha > 0 ? Math.round(block.total_palms / block.area_ha) : 0;
-  const ageMeta = getAgeGroup(block.planting_year, currentYear);
-  const base = TM_PRIMA_BASE_MATRIX[landClass];
+  const spacingMeta = PLANTING_SPACING_PRESETS[block.planting_spacing] ?? PLANTING_SPACING_PRESETS['75x20'];
+  const populationPerHa =
+    block.area_ha > 0 && block.total_plants > 0
+      ? Math.round(block.total_plants / block.area_ha)
+      : spacingMeta.plantsPerHa;
 
-  const seedCalibration: number = block.seed_status === 'non_certified' ? 0.75 : 1.0;
+  const phaseMeta = getCornPhase(block.planting_date, options.referenceDate);
+  const baseMatrix = EXPERT_CORN_NUTRIENT_MATRIX[landClass];
+  const varietySpec = VARIETY_SPECS[block.variety_type] ?? VARIETY_SPECS.hibrida;
+  const catalogVariety = block.variety_code
+    ? getVarietyCatalogItem(block.variety_code, block.variety_type)
+    : null;
+
+  const seedCalibration = block.seed_status === 'non_certified' ? 0.75 : 1.0;
   const isHypotheticalBlanket = block.seed_status === 'non_certified';
+  const doseMult = catalogVariety ? catalogVariety.doseMultiplier : varietySpec.doseMultiplier;
+  const combinedScale = seedCalibration * doseMult;
 
-  const splitsPerYear: 2 | 3 =
-    block.soil_type === 'sandy' || block.soil_type === 'peat' || block.topography === 'hilly' ? 3 : 2;
+  const splitsPerSeason: 2 | 3 =
+    (block.variety_type === 'komposit' || block.variety_type === 'jagung_pulut') &&
+    block.soil_type === 'mineral_fertile' &&
+    block.topography === 'flat'
+      ? 2
+      : 3;
 
   const splitReason =
-    splitsPerYear === 3
-      ? 'Tanah berpasir / gambut / berbukit: aplikasi dipecah 3×/tahun untuk menekan pencucian hara (leaching).'
-      : 'Tanah mineral datar/bergelombang: aplikasi dibagi 2×/tahun (Semester 1 & Semester 2).';
+    splitsPerSeason === 3
+      ? 'Aplikasi 3× (Dasar 0–7 HST, Susulan I 21–25 HST, Susulan II 35–42 HST) mengoptimalkan serapan N di fase pengisian tongkol dan menekan pencucian hara.'
+      : 'Komposit / Pulut pada lahan datar subur dapat dipupuk 2× (Dasar 0–7 HST & Susulan I 25–30 HST) dengan biaya tenaga kerja lebih hemat.';
 
   const scheduleLabels =
-    splitsPerYear === 3
-      ? ['Aplikasi 1 (Awal Musim Hujan)', 'Aplikasi 2 (Pertengahan Tahun)', 'Aplikasi 3 (Akhir Musim Hujan)']
-      : ['Semester 1 (Jan–Jun)', 'Semester 2 (Jul–Des)'];
+    splitsPerSeason === 3
+      ? [
+          'Dasar (0–7 HST)',
+          'Susulan I (21–25 HST)',
+          'Susulan II (35–42 HST / Cek BWD)',
+        ]
+      : ['Dasar (0–7 HST)', 'Susulan Utama (25–30 HST)'];
 
-  // Lab LSU #17 & SSU correction factors (only when applyLab && lab_correction present)
   const lab: LabCorrection | undefined = applyLab ? block.lab_correction : undefined;
   const antagonismAlerts: string[] = [];
   const labAdjustmentNotes: string[] = [];
@@ -179,89 +204,116 @@ export function calculateSmartPmhPlan(
   let mgFactor = 1.0;
 
   if (lab) {
-    if (lab.lsuNPercent !== undefined && lab.lsuNPercent < 2.5) {
-      nFactor = 1.1;
-      labAdjustmentNotes.push(`LSU N (${lab.lsuNPercent}%) di bawah ambang 2.5%: dosis Urea dinaikkan +10%.`);
+    if (lab.bwdScore !== undefined && lab.bwdScore < 3.5) {
+      nFactor = 1.15;
+      labAdjustmentNotes.push(`Skor BWD rendah (${lab.bwdScore} < 3,5): dosis Urea dinaikkan +15% pada susulan.`);
+    } else if (lab.bwdScore !== undefined && lab.bwdScore >= 4.5) {
+      nFactor = 0.85;
+      labAdjustmentNotes.push(`Skor BWD hijau pekat (${lab.bwdScore} ≥ 4,5): hemat dosis Urea susulan -15% untuk mencegah tanaman rebah.`);
     }
-    if (lab.lsuPPercent !== undefined && lab.lsuPPercent < 0.15) {
-      pFactor = 1.1;
-      labAdjustmentNotes.push(`LSU P (${lab.lsuPPercent}%) di bawah ambang 0.15%: dosis RP dinaikkan +10%.`);
+    if (lab.earLeafNPercent !== undefined && lab.earLeafNPercent < 2.8) {
+      nFactor = Math.max(nFactor, 1.12);
+      labAdjustmentNotes.push(`Daun Tongkol N (${lab.earLeafNPercent}% < 2,8%): kalibrasi Urea +12%.`);
     }
-    if (lab.lsuKPercent !== undefined && lab.lsuKPercent < 1.0) {
+    if (lab.earLeafPPercent !== undefined && lab.earLeafPPercent < 0.25) {
+      pFactor = 1.15;
+      labAdjustmentNotes.push(`Daun Tongkol P (${lab.earLeafPPercent}% < 0,25%): kalibrasi SP-36 +15%.`);
+    }
+    if (lab.earLeafKPercent !== undefined && lab.earLeafKPercent < 1.8) {
       kFactor = 1.15;
-      labAdjustmentNotes.push(`LSU K (${lab.lsuKPercent}%) di bawah ambang 1.0%: dosis MOP dinaikkan +15%.`);
+      labAdjustmentNotes.push(`Daun Tongkol K (${lab.earLeafKPercent}% < 1,8%): kalibrasi KCl +15%.`);
     }
-    if (lab.lsuMgPercent !== undefined && lab.lsuMgPercent < 0.25) {
+    if (lab.earLeafMgPercent !== undefined && lab.earLeafMgPercent < 0.2) {
       mgFactor = 1.2;
-      labAdjustmentNotes.push(`LSU Mg (${lab.lsuMgPercent}%) di bawah ambang 0.25%: dosis Dolomit dinaikkan +20%.`);
+      labAdjustmentNotes.push(`Daun Tongkol Mg (${lab.earLeafMgPercent}% < 0,20%): kalibrasi Dolomit +20%.`);
     }
-    if (lab.ssuPh !== undefined && lab.ssuPh < 4.5) {
-      mgFactor = Math.max(mgFactor, 1.15);
-      labAdjustmentNotes.push(`SSU pH tanah masam (${lab.ssuPh} < 4.5): penyesuaian Dolomit minimal +15%.`);
+    if (lab.soilPh !== undefined && lab.soilPh < 5.2) {
+      mgFactor = Math.max(mgFactor, 1.35);
+      labAdjustmentNotes.push(`PUTK pH tanah masam (${lab.soilPh} < 5,2): tingkatkan Dolomit +35% di awal olah tanah.`);
     }
-
-    // Antagonisme K-Mg check
     if (
-      lab.lsuKPercent !== undefined &&
-      lab.lsuMgPercent !== undefined &&
-      lab.lsuMgPercent > 0 &&
-      (lab.lsuKPercent / lab.lsuMgPercent > 5.0 || (lab.lsuKPercent > 1.25 && lab.lsuMgPercent < 0.24))
+      lab.earLeafKPercent !== undefined &&
+      lab.earLeafMgPercent !== undefined &&
+      lab.earLeafMgPercent > 0 &&
+      lab.earLeafKPercent / lab.earLeafMgPercent > 11
     ) {
-      const ratio = round2(lab.lsuKPercent / lab.lsuMgPercent);
+      const ratio = round2(lab.earLeafKPercent / lab.earLeafMgPercent);
       antagonismAlerts.push(
-        `Antagonisme Hara K–Mg Terdeteksi (Rasio K/Mg = ${ratio}:1): Kadar Kalium tinggi menekan serapan Magnesium. Prioritaskan Dolomit terlebih dahulu dan tahan penambahan MOP berlebih.`
+        `Antagonisme K–Mg Daun Tongkol (Rasio ${ratio}:1): Kalium terlalu dominan menekan serapan Magnesium. Prioritaskan Dolomit dan hindari tambahan KCl berlebih.`
       );
     }
   }
 
+  // Convert pure nutrient kg/ha into straight fertilizers
+  const ureaHa = round1((baseMatrix.N / 0.46) * combinedScale * nFactor);
+  const sp36Ha = round1((baseMatrix.P2O5 / 0.36) * combinedScale * pFactor);
+  const kclHa = round1((baseMatrix.K2O / 0.6) * combinedScale * kFactor);
+  const dolomitHa = round1((baseMatrix.MgO / 0.18) * combinedScale * mgFactor);
+  const znso4Ha = round1((baseMatrix.Zn / 0.22) * combinedScale);
+
   const rawDoses: Array<{
-    type: 'UREA' | 'RP' | 'MOP' | 'DOLOMIT' | 'BORAT';
+    type: FertilizerDoseItem['type'];
     name: string;
-    baseKg: number;
-    labMult: number;
+    kgPerHaSeason: number;
+    effectiveSplits: number;
   }> = [
-    { type: 'UREA', name: 'Urea (46% N)', baseKg: base.UREA, labMult: nFactor },
-    { type: 'RP', name: 'Rock Phosphate (28% P₂O₅)', baseKg: base.RP, labMult: pFactor },
-    { type: 'MOP', name: 'MOP / KCl (60% K₂O)', baseKg: base.MOP, labMult: kFactor },
-    { type: 'DOLOMIT', name: 'Dolomit (18% MgO)', baseKg: base.DOLOMIT, labMult: mgFactor },
-    { type: 'BORAT', name: 'Borat / HGFB (46% B₂O₃)', baseKg: base.BORAT, labMult: 1.0 },
+    { type: 'UREA', name: 'Urea (46% N)', kgPerHaSeason: ureaHa, effectiveSplits: splitsPerSeason },
+    { type: 'SP36', name: 'SP-36 (36% P₂O₅)', kgPerHaSeason: sp36Ha, effectiveSplits: 1 },
+    { type: 'KCL', name: 'KCl / MOP (60% K₂O)', kgPerHaSeason: kclHa, effectiveSplits: 2 },
+    { type: 'DOLOMIT', name: 'Dolomit (18% MgO)', kgPerHaSeason: dolomitHa, effectiveSplits: 1 },
+    { type: 'ZNSO4', name: 'Zinc Sulfat / ZnSO₄ (22% Zn)', kgPerHaSeason: znso4Ha, effectiveSplits: 1 },
   ];
 
+  const area = Math.max(0.1, block.area_ha);
   const doses: FertilizerDoseItem[] = rawDoses.map((item) => {
-    const kgPerPalmPerYear = round2(item.baseKg * ageMeta.doseMultiplier * seedCalibration * item.labMult);
-    const kgPerApplication = round2(kgPerPalmPerYear / splitsPerYear);
-    const totalKgYear = round1(kgPerPalmPerYear * block.total_palms);
+    const kgPerBlockSeason = round1(item.kgPerHaSeason * area);
+    const kgPerApplication = round1(kgPerBlockSeason / item.effectiveSplits);
     const sackWeightKg = getSackWeightKg(item.type);
-    const totalSacksYear = totalKgYear > 0 ? Math.ceil(totalKgYear / sackWeightKg) : 0;
-    const sacksPerApplication = totalKgYear > 0 ? Math.ceil(totalKgYear / splitsPerYear / sackWeightKg) : 0;
+    const totalSacksSeason = kgPerBlockSeason > 0 ? Math.ceil(kgPerBlockSeason / sackWeightKg) : 0;
+    const sacksPerApplication = kgPerApplication > 0 ? Math.ceil(kgPerApplication / sackWeightKg) : 0;
     return {
       type: item.type,
       name: item.name,
-      kgPerPalmPerYear,
+      kgPerHaSeason: item.kgPerHaSeason,
+      kgPerBlockSeason,
       kgPerApplication,
-      totalKgYear,
-      totalSacksYear,
+      totalSacksSeason,
       sacksPerApplication,
       sackWeightKg,
       estimatedUnitCostIdr: ESTIMATED_PRICE_PER_KG_IDR[item.type],
     };
   });
 
-  const targetYieldTonHaYr = round1(base.targetYieldTonHaYr * ageMeta.yieldMultiplier * seedCalibration);
+  // Target grain yield scaled by seed status & variety
+  const varietyYieldRatio =
+    block.variety_type === 'komposit'
+      ? 0.68
+      : block.variety_type === 'jagung_pulut'
+        ? 0.78
+        : block.variety_type === 'jagung_manis'
+          ? 0.85
+          : 1.0;
+  const targetDryGrainTonHa = round1(baseMatrix.targetDryGrainTonHa * varietyYieldRatio * seedCalibration);
+  const targetNutrientsBlock = {
+    N: round2(ureaHa * area * 0.46),
+    P2O5: round2(sp36Ha * area * 0.36),
+    K2O: round2(kclHa * area * 0.6),
+  };
 
   return {
     landClass,
-    sph,
-    ageYears: ageMeta.ageYears,
-    ageGroup: ageMeta.ageGroup,
-    ageLabel: ageMeta.ageLabel,
-    targetYieldTonHaYr,
+    populationPerHa,
+    hstDays: phaseMeta.hstDays,
+    phaseCode: phaseMeta.phaseCode,
+    phaseLabel: phaseMeta.phaseLabel,
+    targetDryGrainTonHa,
     calibrationFactor: seedCalibration,
     isHypotheticalBlanket,
-    splitsPerYear,
+    splitsPerSeason,
     splitReason,
     scheduleLabels,
     doses,
+    targetNutrientsBlock,
     antagonismAlerts,
     labAdjustmentNotes,
   };
@@ -279,10 +331,16 @@ export function checkFertilizerIncompatibility(
   newDate: string,
   existingBlockLogs: FertilizationLog[]
 ): IncompatibilityWarning {
-  const isAmmoniumSource = (t: FertilizerType) => t === 'UREA' || t === 'ZA';
+  const isAmmoniumOrNpk = (t: FertilizerType) =>
+    t === 'UREA' ||
+    t === 'ZA' ||
+    t === 'NPK_PHONSKA' ||
+    t === 'NPK_PHONSKA_PLUS' ||
+    t === 'NPK_15_15_15' ||
+    t === 'NPK_16_16_16';
   const isDolomit = (t: FertilizerType) => t === 'DOLOMIT';
-  const isPhosphateForDolomit = (t: FertilizerType) => t === 'RP' || t === 'SP36';
-  const isBorat = (t: FertilizerType) => t === 'BORAT';
+  const isPhosphateForDolomit = (t: FertilizerType) => t === 'SP36' || t === 'TSP';
+  const isZn = (t: FertilizerType) => t === 'ZNSO4';
 
   const conflictingLogs: IncompatibilityWarning['conflictingLogs'] = [];
   const noPhysicalMixNotices: string[] = [];
@@ -290,11 +348,11 @@ export function checkFertilizerIncompatibility(
   for (const log of existingBlockLogs) {
     const daysApart = diffDaysInclusive(newDate, log.date);
 
-    // 21-day HIGH_BLOCK: DOLOMIT vs UREA / ZA
+    // 21-day HIGH_BLOCK: DOLOMIT vs UREA / ZA / NPK
     if (
       daysApart < 21 &&
-      ((isAmmoniumSource(newType) && isDolomit(log.fertilizer_type)) ||
-        (isDolomit(newType) && isAmmoniumSource(log.fertilizer_type)))
+      ((isAmmoniumOrNpk(newType) && isDolomit(log.fertilizer_type)) ||
+        (isDolomit(newType) && isAmmoniumOrNpk(log.fertilizer_type)))
     ) {
       conflictingLogs.push({
         logId: log.id,
@@ -303,18 +361,14 @@ export function checkFertilizerIncompatibility(
         daysApart,
         riskLevel: 'HIGH_BLOCK',
         minGapDays: 21,
-        reason: `HIGH_BLOCK · Risiko volatilisasi amonia (NH₃): ${FERTILIZER_LABELS[newType]} & ${FERTILIZER_LABELS[log.fertilizer_type]} hanya berjarak ${daysApart} hari (wajib jeda minimal 21 hari).`,
+        reason: `BAHAYA VOLATILISASI NH₃ · ${FERTILIZER_LABELS[newType]} & ${FERTILIZER_LABELS[log.fertilizer_type]} hanya berjarak ${daysApart} hari (wajib jeda minimal 21 hari agar Nitrogen tidak menguap).`,
       });
     } else if (
-      // 14-day MEDIUM_WARN: DOLOMIT vs RP / SP36
+      // 14-day MEDIUM_WARN: DOLOMIT vs SP36 / TSP
       daysApart < 14 &&
       ((isPhosphateForDolomit(newType) && isDolomit(log.fertilizer_type)) ||
         (isDolomit(newType) && isPhosphateForDolomit(log.fertilizer_type)))
     ) {
-      const targetMsg =
-        newType === 'RP' || log.fertilizer_type === 'RP'
-          ? 'kenaikan pH lokal Dolomit menghambat pelarutan Rock Phosphate'
-          : 'risiko fiksasi fosfat (P tidak terserap)';
       conflictingLogs.push({
         logId: log.id,
         date: log.date,
@@ -322,28 +376,26 @@ export function checkFertilizerIncompatibility(
         daysApart,
         riskLevel: 'MEDIUM_WARN',
         minGapDays: 14,
-        reason: `MEDIUM_WARN · Risiko fiksasi fosfat / ${targetMsg}: ${FERTILIZER_LABELS[newType]} & ${FERTILIZER_LABELS[log.fertilizer_type]} berjarak ${daysApart} hari (wajib jeda minimal 14 hari).`,
+        reason: `PERINGATAN FIKSASI FOSFAT · ${FERTILIZER_LABELS[newType]} & ${FERTILIZER_LABELS[log.fertilizer_type]} berjarak ${daysApart} hari (jeda aman ≥14 hari agar P tidak terikat Kalsium).`,
       });
     } else if (
-      // 0-day NO_PHYSICAL_MIX: BORATE_46 vs UREA
       daysApart === 0 &&
-      ((newType === 'UREA' && isBorat(log.fertilizer_type)) ||
-        (isBorat(newType) && log.fertilizer_type === 'UREA'))
+      ((newType === 'UREA' && isZn(log.fertilizer_type)) ||
+        (isZn(newType) && log.fertilizer_type === 'UREA'))
     ) {
       noPhysicalMixNotices.push(
-        `NO_PHYSICAL_MIX (0 hari): ${FERTILIZER_LABELS[newType]} & ${FERTILIZER_LABELS[log.fertilizer_type]} boleh ditabur di hari yang sama di piringan secara terpisah, tetapi DILARANG dicampur kering dalam satu wadah (higroskopis/menggumpal).`
+        `NO_PHYSICAL_MIX (0 hari): ${FERTILIZER_LABELS[newType]} & ${FERTILIZER_LABELS[log.fertilizer_type]} boleh diaplikasikan di lubang tugal berbeda, tetapi DILARANG dicampur kering dalam satu ember karena cepat mencair/menggumpal.`
       );
     }
   }
 
-  // Always remind NO_PHYSICAL_MIX if Urea or Borat is chosen
   if (newType === 'UREA') {
     noPhysicalMixNotices.push(
-      'Larangan Campur Kering (NO_PHYSICAL_MIX): Urea DILARANG dicampur kering dalam satu wadah dengan Borate 46 maupun Samhumat Basic Compound (pH 8,8).'
+      'Larangan Campur Kering: Jangan mencampur Urea + KCl/ZnSO₄ berjam-jam sebelum tabur; campuran higroskopis cepat meleleh. Tabur segera atau pisahkan lubang tugal.'
     );
-  } else if (newType === 'BORAT') {
+  } else if (newType === 'ZNSO4') {
     noPhysicalMixNotices.push(
-      'Larangan Campur Kering (NO_PHYSICAL_MIX): Borate 46 boleh ditabur hari yang sama di piringan dengan Urea, tetapi DILARANG dicampur kering dalam satu wadah.'
+      'Aplikasi ZnSO₄: Aplikasikan saat pemupukan Dasar (0–7 HST) terpisah dari kapur/Dolomit agar Seng tidak mengendap pada pH tinggi.'
     );
   }
 
@@ -352,16 +404,16 @@ export function checkFertilizerIncompatibility(
   )
     ? 'HIGH_BLOCK'
     : conflictingLogs.length > 0
-    ? 'MEDIUM_WARN'
-    : noPhysicalMixNotices.length > 0
-    ? 'NO_PHYSICAL_MIX'
-    : 'NONE';
+      ? 'MEDIUM_WARN'
+      : noPhysicalMixNotices.length > 0
+        ? 'NO_PHYSICAL_MIX'
+        : 'NONE';
 
   const requiredMinGapDays = conflictingLogs.some((c) => c.minGapDays === 21)
     ? 21
     : conflictingLogs.some((c) => c.minGapDays === 14)
-    ? 14
-    : undefined;
+      ? 14
+      : undefined;
 
   if (conflictingLogs.length === 0) {
     return {
@@ -390,9 +442,6 @@ export type SingleNutrientGroup = 'N' | 'P2O5';
 export type SingleFertilizerOptionId =
   | 'UREA_46'
   | 'ZA_21'
-  | 'RP_28'
-  | 'RP_27'
-  | 'RP_26'
   | 'SP36_36'
   | 'TSP_46';
 
@@ -416,47 +465,17 @@ export const SINGLE_FERTILIZER_OPTIONS: Record<SingleFertilizerOptionId, SingleF
     nutrientName: 'Nitrogen (N)',
     gradePercent: 46,
     fraction: 0.46,
-    agronomicNote: 'Nitrogen cepat larut; hindari tabur saat kemarau ekstrem & jaga jeda ≥21 hari dari Dolomit.',
+    agronomicNote: 'Sumber Nitrogen utama jagung; tugal/timbun agar tidak menguap & jaga jeda ≥21 hari dari Dolomit.',
   },
   ZA_21: {
     id: 'ZA_21',
-    label: 'ZA (21% N)',
+    label: 'ZA (21% N + 24% S)',
     shortLabel: 'ZA 21%',
     nutrientGroup: 'N',
     nutrientName: 'Nitrogen (N)',
     gradePercent: 21,
     fraction: 0.21,
-    agronomicNote: 'Sumber Nitrogen sekaligus Sulfur (±24% S); jaga jeda ≥21 hari dari Dolomit.',
-  },
-  RP_28: {
-    id: 'RP_28',
-    label: 'Rock Phosphate / RP (28% P₂O₅)',
-    shortLabel: 'RP 28%',
-    nutrientGroup: 'P2O5',
-    nutrientName: 'Fosfat (P₂O₅)',
-    gradePercent: 28,
-    fraction: 0.28,
-    agronomicNote: 'Sumber P standar PPKS (lepas lambat) untuk tanah mineral masam/gambut; jeda ≥14 hari dari Dolomit.',
-  },
-  RP_27: {
-    id: 'RP_27',
-    label: 'Rock Phosphate / RP (27% P₂O₅)',
-    shortLabel: 'RP 27%',
-    nutrientGroup: 'P2O5',
-    nutrientName: 'Fosfat (P₂O₅)',
-    gradePercent: 27,
-    fraction: 0.27,
-    agronomicNote: 'Alternatif Rock Phosphate kadar 27% P₂O₅; butuh +3,7% bobot lebih banyak dibanding RP 28% & jeda ≥14 hari dari Dolomit.',
-  },
-  RP_26: {
-    id: 'RP_26',
-    label: 'Rock Phosphate / RP (26% P₂O₅)',
-    shortLabel: 'RP 26%',
-    nutrientGroup: 'P2O5',
-    nutrientName: 'Fosfat (P₂O₅)',
-    gradePercent: 26,
-    fraction: 0.26,
-    agronomicNote: 'Alternatif Rock Phosphate kadar 26% P₂O₅; butuh +7,7% bobot lebih banyak dibanding RP 28% & jeda ≥14 hari dari Dolomit.',
+    agronomicNote: 'Sangat baik jika daun muda jagung menguning (kurang Sulfur); butuh bobot ~2,19× Urea.',
   },
   SP36_36: {
     id: 'SP36_36',
@@ -466,7 +485,7 @@ export const SINGLE_FERTILIZER_OPTIONS: Record<SingleFertilizerOptionId, SingleF
     nutrientName: 'Fosfat (P₂O₅)',
     gradePercent: 36,
     fraction: 0.36,
-    agronomicNote: 'Fosfat cepat larut (36% P₂O₅); hemat bobot karung & tetap wajib jeda ≥14 hari dari Dolomit.',
+    agronomicNote: 'Sumber Fosfat standar pemupukan Dasar (0–7 HST) jagung; jeda ≥14 hari dari Dolomit.',
   },
   TSP_46: {
     id: 'TSP_46',
@@ -476,7 +495,7 @@ export const SINGLE_FERTILIZER_OPTIONS: Record<SingleFertilizerOptionId, SingleF
     nutrientName: 'Fosfat (P₂O₅)',
     gradePercent: 46,
     fraction: 0.46,
-    agronomicNote: 'Triple Super Phosphate (46% P₂O₅) paling pekat & cepat tersedia; sangat efisien menggantikan RP 26–28% maupun SP-36.',
+    agronomicNote: 'Fosfat pekat (46% P₂O₅) cepat larut; menghemat jumlah karung saat SP-36 kosong.',
   },
 };
 
@@ -519,7 +538,7 @@ export function convertSingleFertilizerByOption(
       targetSacks: 0,
       sackWeightKg: 50,
       equivalenceRatio: 0,
-      agronomicNote: `${source.label} mengandung ${source.nutrientName}, tidak dapat menggantikan ${target.label} (${target.nutrientName}). Pilih pupuk pengganti dengan unsur hara utama yang sama.`,
+      agronomicNote: `${source.label} mengandung ${source.nutrientName}, tidak dapat menggantikan ${target.label} (${target.nutrientName}).`,
     };
   }
 
@@ -544,47 +563,14 @@ export function convertSingleFertilizerByOption(
   };
 }
 
-export type SingleSubstitutionPair = 'UREA_TO_ZA' | 'ZA_TO_UREA' | 'RP_TO_SP36' | 'SP36_TO_RP';
-
-export interface SingleSubstitutionResult {
-  pair: SingleSubstitutionPair;
-  sourceLabel: string;
-  targetLabel: string;
-  nutrientName: string;
-  pureNutrientKg: number;
-  targetKg: number;
-  targetSacks: number;
-  sackWeightKg: number;
-}
-
-export function convertSingleFertilizer(
-  pair: SingleSubstitutionPair,
-  sourceKg: number
-): SingleSubstitutionResult {
-  const pairMap: Record<SingleSubstitutionPair, [SingleFertilizerOptionId, SingleFertilizerOptionId]> = {
-    UREA_TO_ZA: ['UREA_46', 'ZA_21'],
-    ZA_TO_UREA: ['ZA_21', 'UREA_46'],
-    RP_TO_SP36: ['RP_28', 'SP36_36'],
-    SP36_TO_RP: ['SP36_36', 'RP_28'],
-  };
-  const [src, tgt] = pairMap[pair];
-  const res = convertSingleFertilizerByOption(src, tgt, sourceKg);
-  return {
-    pair,
-    sourceLabel: res.sourceLabel,
-    targetLabel: res.targetLabel,
-    nutrientName: res.nutrientName,
-    pureNutrientKg: res.pureNutrientKg,
-    targetKg: res.targetKg,
-    targetSacks: res.targetSacks,
-    sackWeightKg: res.sackWeightKg,
-  };
-}
-
-export type NpkFormulaCode = 'NPK_13_6_27_4' | 'NPK_16_16_16' | 'NPK_15_15_6_4';
+export type NpkFormulaCode =
+  | 'NPK_PHONSKA_15_10_12'
+  | 'NPK_PHONSKA_PLUS_15_15_15'
+  | 'NPK_15_15_15'
+  | 'NPK_16_16_16';
 
 export interface NpkPathwayEvaluation {
-  suitability: 'optimal' | 'partial_substitution' | 'mismatch_warning';
+  suitability: 'optimal' | 'partial_substitution';
   badgeLabel: string;
   pathwayTitle: string;
   summary: string;
@@ -594,54 +580,89 @@ export interface NpkPathwayEvaluation {
 export interface NpkConversionResult {
   formula: NpkFormulaCode;
   formulaLabel: string;
-  limitingNutrient: 'N' | 'P₂O₅' | 'K₂O' | 'MgO';
+  subsidyStatus: 'SUBSIDI' | 'NON_SUBSIDI';
+  subsidyNote: string;
+  sackWeightKg: number;
+  limitingNutrient: 'N' | 'P₂O₅' | 'K₂O';
   npkKg: number;
   npkSacks: number;
-  requiredNutrientsKg: { N: number; P2O5: number; K2O: number; MgO: number };
-  suppliedByNpkKg: { N: number; P2O5: number; K2O: number; MgO: number; B2O3: number };
-  coveragePct: { N: number; P2O5: number; K2O: number; MgO: number };
+  requiredNutrientsKg: { N: number; P2O5: number; K2O: number };
+  suppliedByNpkKg: { N: number; P2O5: number; K2O: number; S: number; Zn: number };
+  coveragePct: { N: number; P2O5: number; K2O: number };
   topUpSingleKg: {
     UREA: number;
-    RP: number;
-    MOP: number;
-    DOLOMIT: number;
+    SP36: number;
+    KCL: number;
   };
   topUpSacks: {
     UREA: number;
-    RP: number;
-    MOP: number;
-    DOLOMIT: number;
+    SP36: number;
+    KCL: number;
   };
   evaluation: NpkPathwayEvaluation;
 }
 
-const NPK_GRADE_FRACTIONS: Record<
+const NPK_CORN_FRACTIONS: Record<
   NpkFormulaCode,
-  { label: string; N: number; P2O5: number; K2O: number; MgO: number; B_elemental: number }
+  {
+    label: string;
+    subsidyStatus: 'SUBSIDI' | 'NON_SUBSIDI';
+    subsidyNote: string;
+    sackWeightKg: number;
+    N: number;
+    P2O5: number;
+    K2O: number;
+    S: number;
+    Zn: number;
+  }
 > = {
-  NPK_13_6_27_4: {
-    label: 'NPK 13-6-27-4 + 0,65% B',
-    N: 0.13,
-    P2O5: 0.06,
-    K2O: 0.27,
-    MgO: 0.04,
-    B_elemental: 0.0065,
+  NPK_PHONSKA_15_10_12: {
+    label: 'NPK Phonska Subsidi (15-10-12 + 10% S)',
+    subsidyStatus: 'SUBSIDI',
+    subsidyNote:
+      'PUPUK BERSUBSIDI PEMERINTAH (e-RDKK): granul merah muda kemasan 50 kg dengan kadar resmi 15% N · 10% P₂O₅ · 12% K₂O · 10% Sulfur.',
+    sackWeightKg: 50,
+    N: 0.15,
+    P2O5: 0.1,
+    K2O: 0.12,
+    S: 0.1,
+    Zn: 0,
+  },
+  NPK_PHONSKA_PLUS_15_15_15: {
+    label: 'NPK Phonska Plus Non-Subsidi (15-15-15 + 9% S + 0,2% Zn)',
+    subsidyStatus: 'NON_SUBSIDI',
+    subsidyNote:
+      'NON-SUBSIDI (kemasan 25 kg granul putih): formula 15% N · 15% P₂O₅ · 15% K₂O · 9% S + 2.000 ppm (0,2%) Zink.',
+    sackWeightKg: 25,
+    N: 0.15,
+    P2O5: 0.15,
+    K2O: 0.15,
+    S: 0.09,
+    Zn: 0.002,
+  },
+  NPK_15_15_15: {
+    label: 'NPK 15-15-15 Komersial (Non-Subsidi)',
+    subsidyStatus: 'NON_SUBSIDI',
+    subsidyNote:
+      'NON-SUBSIDI (kemasan 50 kg): 15% N · 15% P₂O₅ · 15% K₂O, tanpa jaminan Sulfur/Zink terstandar.',
+    sackWeightKg: 50,
+    N: 0.15,
+    P2O5: 0.15,
+    K2O: 0.15,
+    S: 0,
+    Zn: 0,
   },
   NPK_16_16_16: {
-    label: 'NPK 16-16-16',
+    label: 'NPK 16-16-16 Mutiara (Non-Subsidi)',
+    subsidyStatus: 'NON_SUBSIDI',
+    subsidyNote:
+      'NON-SUBSIDI (kemasan 50 kg): 16% N · 16% P₂O₅ · 16% K₂O larut cepat, umumnya tanpa Sulfur signifikan.',
+    sackWeightKg: 50,
     N: 0.16,
     P2O5: 0.16,
     K2O: 0.16,
-    MgO: 0,
-    B_elemental: 0,
-  },
-  NPK_15_15_6_4: {
-    label: 'NPK 15-15-6-4',
-    N: 0.15,
-    P2O5: 0.15,
-    K2O: 0.06,
-    MgO: 0.04,
-    B_elemental: 0,
+    S: 0,
+    Zn: 0,
   },
 };
 
@@ -650,150 +671,93 @@ function calcCoveragePct(supplied: number, required: number): number {
   return Math.min(100, Math.round((supplied / required) * 100));
 }
 
-function buildNpkEvaluation(
-  formula: NpkFormulaCode,
-  isTbm: boolean,
-  coveragePct: { N: number; P2O5: number; K2O: number; MgO: number },
-  limitingNutrient: 'N' | 'P₂O₅' | 'K₂O' | 'MgO'
-): NpkPathwayEvaluation {
-  if (formula === 'NPK_13_6_27_4') {
-    if (isTbm) {
-      return {
-        suitability: 'partial_substitution',
-        badgeLabel: 'Formula Sawit TM',
-        pathwayTitle: 'Jalur Substitusi NPK 13-6-27-4 + 0,65% B pada Blok TBM',
-        summary: `Formula 13-6-27-4 dirancang untuk fase TM (tinggi Kalium 27%). Pada blok TBM, pembatas utama jatuh di ${limitingNutrient} dan baru menutup ${coveragePct.P2O5}% kebutuhan P₂O₅ serta ${coveragePct.N}% N.`,
-        recommendation:
-          'Untuk TBM (umur 0–3 tahun), pertimbangkan NPK khusus TBM (seperti NPK 15-15-6-4 atau 12-12-17-2 + TE) agar suplai P₂O₅ dan N lebih efisien.',
-      };
-    }
-    return {
-      suitability: 'optimal',
-      badgeLabel: 'Optimal Sawit TM',
-      pathwayTitle: 'Formula Standar Sawit Menghasilkan (TM)',
-      summary: `NPK 13-6-27-4 + 0,65% B cocok dengan rasio hara TM: menyuplai ${coveragePct.K2O}% K₂O, ${coveragePct.P2O5}% P₂O₅, ${coveragePct.MgO}% MgO, ${coveragePct.N}% N, serta tambahan Boron (0,65% B ≈ 2,09% B₂O₃).`,
-      recommendation:
-        'Jangkar hara pembatas terkecil memastikan tidak ada unsur yang overdosis; cukup lengkapi sisa hara dengan pupuk tunggal top-up di samping.',
-    };
-  }
-
-  if (formula === 'NPK_16_16_16') {
-    return {
-      suitability: 'partial_substitution',
-      badgeLabel: 'Substitusi Kios TM',
-      pathwayTitle: 'Jalur Substitusi NPK 16-16-16 Pengganti NPK 13-6-27-4 + 0,65% B',
-      summary: `Saat NPK 13-6-27-4 + 0,65% B kosong di kios, NPK 16-16-16 dikunci oleh unsur pembatas ${limitingNutrient} agar tidak overdosis (${coveragePct.P2O5}% P₂O₅, ${coveragePct.N}% N, ${coveragePct.K2O}% K₂O). Karena MgO dan Boron bernilai 0%, kebutuhan MgO (0%) & B₂O₃ tidak ikut tersuplai.`,
-      recommendation:
-        'Layak dipakai sebagai substitusi darurat/kios dengan syarat WAJIB melengkapi 100% kebutuhan Dolomit (18% MgO), Borat/HGFB, serta sisa MOP & Urea (jaga jeda ≥21 hari antara Dolomit dan Urea/NPK).',
-    };
-  }
-
-  // NPK_15_15_6_4
-  if (isTbm) {
-    return {
-      suitability: 'optimal',
-      badgeLabel: 'Sesuai untuk TBM',
-      pathwayTitle: 'Jalur Tepat Guna: NPK 15-15-6-4 untuk Tanaman Belum Menghasilkan (TBM)',
-      summary: `NPK 15-15-6-4 memang diformulasikan untuk TBM (tinggi N 15% & P₂O₅ 15%, rendah K₂O 6%). Pada blok ini menyuplai ${coveragePct.N}% N, ${coveragePct.P2O5}% P₂O₅, ${coveragePct.K2O}% K₂O, dan ${coveragePct.MgO}% MgO.`,
-      recommendation:
-        'Gunakan NPK 15-15-6-4 pada fase TBM (0–3 tahun) dan lengkapi sisa hara dengan top-up tunggal sesuai hasil perhitungan.',
-    };
-  }
-
-  return {
-    suitability: 'mismatch_warning',
-    badgeLabel: 'Evaluasi TM: Kurang Efisien',
-    pathwayTitle: 'Evaluasi Jalur Substitusi NPK 15-15-6-4 pada Blok TM',
-    summary: `Jalur substitusi NPK 15-15-6-4 untuk menggantikan NPK 13-6-27-4 + 0,65% B pada sawit TM tidak selaras kebutuhan hara tandan: kadar P₂O₅ (15%) terlalu tinggi sementara K₂O (6%) sangat rendah. Pembatas ${limitingNutrient} mengunci dosis sehingga NPK hanya menutup ${coveragePct.K2O}% kebutuhan Kalium (K₂O).`,
-    recommendation:
-      'Tidak disarankan sebagai pengganti utama NPK 13-6-27-4 + 0,65% B di kebun TM karena Anda tetap harus membeli hampir seluruh MOP, Urea, Dolomit, & Borat terpisah. Untuk TM gunakan NPK 13-6-27-4 + 0,65% B atau opsi substitusi NPK 16-16-16; alokasikan NPK 15-15-6-4 ke blok TBM.',
-  };
-}
-
-/**
- * Converts a single-fertilizer plan (Urea, RP, MOP, Dolomit kg) into compound NPK
- * using the limiting nutrient anchor method so NO nutrient exceeds its target dose (zero overdose),
- * and outputs the exact remaining single-fertilizer top-up required.
- */
 export function convertToCompoundNpk(
-  singlePlanKg: { ureaKg: number; rpKg: number; mopKg: number; dolomitKg: number },
-  formula: NpkFormulaCode,
-  options: { isTbm?: boolean } = {}
+  singlePlanKg: { ureaKg: number; sp36Kg: number; kclKg: number },
+  formula: NpkFormulaCode
 ): NpkConversionResult {
-  const grade = NPK_GRADE_FRACTIONS[formula];
+  const grade = NPK_CORN_FRACTIONS[formula];
 
   const reqN = Math.max(0, (Number(singlePlanKg.ureaKg) || 0) * 0.46);
-  const reqP = Math.max(0, (Number(singlePlanKg.rpKg) || 0) * 0.28);
-  const reqK = Math.max(0, (Number(singlePlanKg.mopKg) || 0) * 0.6);
-  const reqMg = Math.max(0, (Number(singlePlanKg.dolomitKg) || 0) * 0.18);
+  const reqP = Math.max(0, (Number(singlePlanKg.sp36Kg) || 0) * 0.36);
+  const reqK = Math.max(0, (Number(singlePlanKg.kclKg) || 0) * 0.6);
 
-  const candidates: Array<{ nutrient: 'N' | 'P₂O₅' | 'K₂O' | 'MgO'; maxNpkKg: number }> = [
+  const candidates: Array<{ nutrient: 'N' | 'P₂O₅' | 'K₂O'; maxNpkKg: number }> = [
     { nutrient: 'N' as const, maxNpkKg: grade.N > 0 ? reqN / grade.N : Infinity },
     { nutrient: 'P₂O₅' as const, maxNpkKg: grade.P2O5 > 0 ? reqP / grade.P2O5 : Infinity },
     { nutrient: 'K₂O' as const, maxNpkKg: grade.K2O > 0 ? reqK / grade.K2O : Infinity },
-    { nutrient: 'MgO' as const, maxNpkKg: grade.MgO > 0 ? reqMg / grade.MgO : Infinity },
   ].filter((c) => Number.isFinite(c.maxNpkKg));
 
   candidates.sort((a, b) => a.maxNpkKg - b.maxNpkKg);
-  const limiting = candidates[0] ?? { nutrient: 'N' as const, maxNpkKg: 0 };
+  const limiting = candidates[0] ?? { nutrient: 'P₂O₅' as const, maxNpkKg: 0 };
   const npkKg = round1(limiting.maxNpkKg);
-  const npkSacks = npkKg > 0 ? Math.ceil(npkKg / 50) : 0;
+  const npkSacks = npkKg > 0 ? Math.ceil(npkKg / grade.sackWeightKg) : 0;
 
   const supN = round2(npkKg * grade.N);
   const supP = round2(npkKg * grade.P2O5);
   const supK = round2(npkKg * grade.K2O);
-  const supMg = round2(npkKg * grade.MgO);
-  const supB2O3 = round2(npkKg * grade.B_elemental * 3.22);
+  const supS = round2(npkKg * grade.S);
+  const supZn = round2(npkKg * grade.Zn);
 
   const remN = Math.max(0, reqN - supN);
   const remP = Math.max(0, reqP - supP);
   const remK = Math.max(0, reqK - supK);
-  const remMg = Math.max(0, reqMg - supMg);
 
   const topUpUrea = round1(remN / 0.46);
-  const topUpRp = round1(remP / 0.28);
-  const topUpMop = round1(remK / 0.6);
-  const topUpDolomit = round1(remMg / 0.18);
+  const topUpSp36 = round1(remP / 0.36);
+  const topUpKcl = round1(remK / 0.6);
 
   const coveragePct = {
     N: calcCoveragePct(supN, reqN),
     P2O5: calcCoveragePct(supP, reqP),
     K2O: calcCoveragePct(supK, reqK),
-    MgO: calcCoveragePct(supMg, reqMg),
   };
+
+  const evaluation: NpkPathwayEvaluation =
+    formula === 'NPK_PHONSKA_15_10_12'
+      ? {
+          suitability: 'optimal',
+          badgeLabel: 'Pupuk Subsidi · Rekomendasi Utama',
+          pathwayTitle: 'NPK Phonska Bersubsidi 15-10-12 + 10% S (Standar Kementan)',
+          summary: `Dikunci pada unsur pembatas ${limiting.nutrient} agar bebas overdosis: menyuplai ${coveragePct.N}% N, ${coveragePct.P2O5}% P₂O₅, ${coveragePct.K2O}% K₂O serta +${supS} kg Sulfur.`,
+          recommendation:
+            'Aplikasikan seluruh NPK Phonska + sisa SP-36 & KCl pada Dasar (0–7 HST) & Susulan I (21–25 HST); lengkapi sisa Urea pada Susulan I & II.',
+        }
+      : formula === 'NPK_PHONSKA_PLUS_15_15_15'
+        ? {
+            suitability: 'optimal',
+            badgeLabel: 'Non-Subsidi + Sulfur & Zink (25 kg/sak)',
+            pathwayTitle: 'NPK Phonska Plus 15-15-15 + 9% S + 0,2% Zn',
+            summary: `Dikunci pada unsur pembatas ${limiting.nutrient}: menyuplai ${coveragePct.N}% N, ${coveragePct.P2O5}% P₂O₅, ${coveragePct.K2O}% K₂O, +${supS} kg S, dan +${supZn} kg Zink murni.`,
+            recommendation:
+              'Sangat baik untuk lahan kekurangan Seng (Zn) atau saat kuota Phonska subsidi habis. Kandungan Zn 0,2% menekan kebutuhan tambahan ZnSO₄ terpisah.',
+          }
+        : {
+            suitability: 'partial_substitution',
+            badgeLabel: 'Substitusi Kios Non-Subsidi',
+            pathwayTitle: `Jalur Konversi ${grade.label} untuk Lahan Jagung`,
+            summary: `Dosis dikunci oleh unsur pembatas ${limiting.nutrient} sehingga tidak terjadi kelebihan P atau K (${coveragePct.N}% N, ${coveragePct.P2O5}% P₂O₅, ${coveragePct.K2O}% K₂O).`,
+            recommendation:
+              'Karena formula 15-15-15 / 16-16-16 komersial tidak menjamin kadar Sulfur & Zn, pantau pucuk daun muda (gunakan ZA atau ZnSO₄ bila gejala kuning muncul).',
+          };
 
   return {
     formula,
     formulaLabel: grade.label,
+    subsidyStatus: grade.subsidyStatus,
+    subsidyNote: grade.subsidyNote,
+    sackWeightKg: grade.sackWeightKg,
     limitingNutrient: limiting.nutrient,
     npkKg,
     npkSacks,
-    requiredNutrientsKg: {
-      N: round2(reqN),
-      P2O5: round2(reqP),
-      K2O: round2(reqK),
-      MgO: round2(reqMg),
-    },
-    suppliedByNpkKg: {
-      N: supN,
-      P2O5: supP,
-      K2O: supK,
-      MgO: supMg,
-      B2O3: supB2O3,
-    },
+    requiredNutrientsKg: { N: round2(reqN), P2O5: round2(reqP), K2O: round2(reqK) },
+    suppliedByNpkKg: { N: supN, P2O5: supP, K2O: supK, S: supS, Zn: supZn },
     coveragePct,
-    topUpSingleKg: {
-      UREA: topUpUrea,
-      RP: topUpRp,
-      MOP: topUpMop,
-      DOLOMIT: topUpDolomit,
-    },
+    topUpSingleKg: { UREA: topUpUrea, SP36: topUpSp36, KCL: topUpKcl },
     topUpSacks: {
       UREA: topUpUrea > 0 ? Math.ceil(topUpUrea / 50) : 0,
-      RP: topUpRp > 0 ? Math.ceil(topUpRp / 50) : 0,
-      MOP: topUpMop > 0 ? Math.ceil(topUpMop / 50) : 0,
-      DOLOMIT: topUpDolomit > 0 ? Math.ceil(topUpDolomit / 50) : 0,
+      SP36: topUpSp36 > 0 ? Math.ceil(topUpSp36 / 50) : 0,
+      KCL: topUpKcl > 0 ? Math.ceil(topUpKcl / 50) : 0,
     },
-    evaluation: buildNpkEvaluation(formula, Boolean(options.isTbm), coveragePct, limiting.nutrient),
+    evaluation,
   };
 }

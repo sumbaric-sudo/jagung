@@ -1,5 +1,22 @@
-import React, { useMemo, useState } from 'react';
-import { Download, AlertOctagon, RotateCcw, Lock, RefreshCw } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Download,
+  AlertOctagon,
+  RotateCcw,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+  KeyRound,
+  UserCheck,
+  UserX,
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Printer,
+  Copy,
+  Check,
+  X,
+} from 'lucide-react';
 import type {
   BlockProfile,
   CashbookEntry,
@@ -8,12 +25,29 @@ import type {
   HarvestLog,
   TreatmentCohort,
 } from '../types/agronomy';
+import { getVarietyCatalogItem } from '../data/fertilizerKnowledge';
+import {
+  fetchAdminDirectoryUsers,
+  grantCoAdminInFirestore,
+  revokeCoAdminInFirestore,
+  type AdminDirectoryUser,
+} from '../firebase/firestoreSync';
 import {
   aggregateResearchMetrics,
   COHORT_LABELS,
-  generateResearchCsv,
+  formatIdr,
+  type ResearchBlockRow,
   type ResearchFilter,
 } from '../utils/farmMetrics';
+import {
+  aggregateVarietyPerformance,
+  aggregateVillagePerformance,
+  buildResearchWhatsAppSummary,
+  filterAndSortResearchRows,
+  type ResearchSortKey,
+} from '../utils/researchAnalyticsEngine';
+import { VarietyPerformanceCard } from './peneliti/VarietyPerformanceCard';
+import { PlotRadarMapCard } from './peneliti/PlotRadarMapCard';
 
 interface ResearcherDashboardViewProps {
   blocks: BlockProfile[];
@@ -22,9 +56,96 @@ interface ResearcherDashboardViewProps {
   cashbook: CashbookEntry[];
   diagnostics: DiagnosticReport[];
   refreshing?: boolean;
+  researcherToken?: string | null;
+  currentUserUid?: string;
+  isFirebaseAdmin?: boolean;
   onRefreshData?: () => void;
   onInspectBlock: (blockId: string) => void;
   onLockResearcher?: () => void;
+  onNotify?: (message: string) => void;
+}
+
+function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function buildFilteredResearchCsv(rows: ResearchBlockRow[]): string {
+  const headers = [
+    'block_id',
+    'farmer_name',
+    'village_name',
+    'farmer_group_code',
+    'treatment_cohort',
+    'block_name',
+    'active_season',
+    'area_ha',
+    'planting_date',
+    'hst_days',
+    'phase_label',
+    'variety_type',
+    'variety_code',
+    'variety_name',
+    'planting_spacing',
+    'soil_type',
+    'topography',
+    'land_class',
+    'seed_status',
+    'yield_dry_14_ton_ha',
+    'target_yield_ton_ha',
+    'avg_moisture_pct',
+    'compliance_pct',
+    'compliance_n_pct',
+    'compliance_p_pct',
+    'compliance_k_pct',
+    'total_income_idr',
+    'total_expense_idr',
+    'net_margin_idr',
+    'hpp_per_kg_dry_idr',
+    'health_status',
+  ];
+
+  const lines = rows.map(({ block, hstDays, phaseLabel, landClass, metrics }) => {
+    const cultivar = getVarietyCatalogItem(block.variety_code, block.variety_type);
+    return [
+      block.id,
+      block.farmer_name,
+      block.village_name,
+      block.farmer_group_code,
+      block.treatment_cohort,
+      block.block_name,
+      metrics.activeSeasonNumber,
+      block.area_ha,
+      block.planting_date,
+      hstDays,
+      phaseLabel,
+      block.variety_type,
+      block.variety_code ?? cultivar.code,
+      block.variety_name ?? cultivar.name,
+      block.planting_spacing,
+      block.soil_type,
+      block.topography,
+      landClass,
+      block.seed_status,
+      metrics.yieldTonHa,
+      metrics.targetYieldTonHa,
+      metrics.avgMoisturePct,
+      metrics.compliancePct,
+      metrics.complianceBreakdown.nPct,
+      metrics.complianceBreakdown.pPct,
+      metrics.complianceBreakdown.kPct,
+      metrics.totalIncomeIdr,
+      metrics.totalExpenseIdr,
+      metrics.netMarginIdr,
+      metrics.hppPerKgDryIdr,
+      metrics.healthStatus,
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+
+  return [headers.join(','), ...lines].join('\n');
 }
 
 export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = ({
@@ -34,22 +155,146 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   cashbook,
   diagnostics,
   refreshing = false,
+  researcherToken = null,
+  currentUserUid = '',
+  isFirebaseAdmin = false,
   onRefreshData,
   onInspectBlock,
   onLockResearcher,
+  onNotify,
 }) => {
   const [villageFilter, setVillageFilter] = useState<string>('ALL');
   const [groupCodeFilter, setGroupCodeFilter] = useState<string>('ALL');
   const [cohortFilter, setCohortFilter] = useState<'ALL' | TreatmentCohort>('ALL');
+  const [includeArchived, setIncludeArchived] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [healthFilter, setHealthFilter] = useState<'ALL' | 'HIJAU' | 'KUNING' | 'MERAH'>('ALL');
+  const [sortBy, setSortBy] = useState<ResearchSortKey>('yield_desc');
+  const [waCopied, setWaCopied] = useState(false);
+  const [waFallbackText, setWaFallbackText] = useState<string | null>(null);
 
-  const villageOptions = useMemo(
-    () => Array.from(new Set(blocks.map((b) => b.village_name))).sort(),
+  // Security & Co-Admin Management state
+  const [showSecurityPanel, setShowSecurityPanel] = useState(false);
+  const [authServerMode, setAuthServerMode] = useState<'env' | 'claimed' | 'unconfigured'>('claimed');
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmNewPwd, setConfirmNewPwd] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const [directoryUsers, setDirectoryUsers] = useState<AdminDirectoryUser[]>([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState('');
+  const [adminMutatingUid, setAdminMutatingUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showSecurityPanel) return;
+    fetch('/api/researcher-auth/status')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.mode) setAuthServerMode(data.mode);
+      })
+      .catch(() => {});
+
+    if (isFirebaseAdmin) {
+      setDirectoryLoading(true);
+      setDirectoryError('');
+      fetchAdminDirectoryUsers()
+        .then((users) => setDirectoryUsers(users))
+        .catch((err) => {
+          setDirectoryError(
+            err instanceof Error ? err.message : 'Gagal memuat daftar pengguna cloud.'
+          );
+        })
+        .finally(() => setDirectoryLoading(false));
+    }
+  }, [showSecurityPanel, isFirebaseAdmin]);
+
+  const handleChangeResearcherPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdFeedback(null);
+    if (!researcherToken) {
+      setPwdFeedback({ type: 'err', text: 'Sesi peneliti tidak memiliki token aktif.' });
+      return;
+    }
+    if (newPwd.trim().length < 6) {
+      setPwdFeedback({ type: 'err', text: 'Password baru minimal 6 karakter.' });
+      return;
+    }
+    if (newPwd !== confirmNewPwd) {
+      setPwdFeedback({ type: 'err', text: 'Konfirmasi password baru tidak cocok.' });
+      return;
+    }
+    setPwdSaving(true);
+    try {
+      const res = await fetch('/api/researcher-auth/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${researcherToken}`,
+        },
+        body: JSON.stringify({ currentPassword: currentPwd, newPassword: newPwd }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwdFeedback({ type: 'err', text: data?.error || 'Gagal mengganti password peneliti.' });
+        return;
+      }
+      setCurrentPwd('');
+      setNewPwd('');
+      setConfirmNewPwd('');
+      setPwdFeedback({
+        type: 'ok',
+        text: 'Password peneliti berhasil diperbarui & tersimpan permanen di server.',
+      });
+      onNotify?.('Password peneliti berhasil diperbarui.');
+    } catch {
+      setPwdFeedback({ type: 'err', text: 'Gagal menghubungi server autentikasi.' });
+    } finally {
+      setPwdSaving(false);
+    }
+  };
+
+  const handleToggleCoAdmin = async (target: AdminDirectoryUser, grant: boolean) => {
+    setAdminMutatingUid(target.uid);
+    setDirectoryError('');
+    try {
+      if (grant) {
+        await grantCoAdminInFirestore(target.uid, target.email, currentUserUid || 'owner');
+        onNotify?.(`Akses Co-Admin diberikan kepada ${target.displayName}.`);
+      } else {
+        await revokeCoAdminInFirestore(target.uid);
+        onNotify?.(`Akses Co-Admin dicabut dari ${target.displayName}.`);
+      }
+      const updated = await fetchAdminDirectoryUsers();
+      setDirectoryUsers(updated);
+    } catch (err) {
+      setDirectoryError(
+        err instanceof Error ? err.message : 'Gagal memperbarui izin Co-Admin di Firestore.'
+      );
+    } finally {
+      setAdminMutatingUid(null);
+    }
+  };
+
+  const archivedCount = useMemo(
+    () => blocks.filter((b) => Boolean(b.archived)).length,
     [blocks]
   );
 
+  const scopedBlocks = useMemo(
+    () => (includeArchived ? blocks : blocks.filter((b) => !b.archived)),
+    [blocks, includeArchived]
+  );
+
+  const villageOptions = useMemo(
+    () => Array.from(new Set(scopedBlocks.map((b) => b.village_name))).sort(),
+    [scopedBlocks]
+  );
+
   const groupCodeOptions = useMemo(
-    () => Array.from(new Set(blocks.map((b) => b.farmer_group_code))).sort(),
-    [blocks]
+    () => Array.from(new Set(scopedBlocks.map((b) => b.farmer_group_code))).sort(),
+    [scopedBlocks]
   );
 
   const filter: ResearchFilter = {
@@ -61,45 +306,194 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   const agg = useMemo(
     () =>
       aggregateResearchMetrics(
-        blocks,
+        scopedBlocks,
         harvests,
         fertilizations,
         cashbook,
         diagnostics,
         filter
       ),
-    [blocks, harvests, fertilizations, cashbook, diagnostics, villageFilter, groupCodeFilter, cohortFilter]
+    [scopedBlocks, harvests, fertilizations, cashbook, diagnostics, villageFilter, groupCodeFilter, cohortFilter]
   );
 
+  const varietyStats = useMemo(() => aggregateVarietyPerformance(agg.rows), [agg.rows]);
+  const villageStats = useMemo(() => aggregateVillagePerformance(agg.rows), [agg.rows]);
+  const displayedRows = useMemo(
+    () =>
+      filterAndSortResearchRows(agg.rows, {
+        searchQuery,
+        healthStatus: healthFilter,
+        sortBy,
+      }),
+    [agg.rows, searchQuery, healthFilter, sortBy]
+  );
+
+  const scopeLabel = useMemo(() => {
+    const parts: string[] = [];
+    if (villageFilter !== 'ALL') parts.push(villageFilter);
+    if (groupCodeFilter !== 'ALL') parts.push(groupCodeFilter);
+    if (cohortFilter !== 'ALL') parts.push(COHORT_LABELS[cohortFilter]);
+    return parts.length > 0 ? parts.join(' · ') : 'Semua Wilayah & Perlakuan';
+  }, [villageFilter, groupCodeFilter, cohortFilter]);
+
   const handleDownloadCsv = () => {
-    const csvContent = generateResearchCsv(agg.rows);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const csvContent = buildFilteredResearchCsv(displayedRows);
+    const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `dataset_penelitian_sawit_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      'download',
+      `dataset_penelitian_jagung_${new Date().toISOString().slice(0, 10)}.csv`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyResearchWa = async () => {
+    const summary = buildResearchWhatsAppSummary(agg, varietyStats, scopeLabel);
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(summary);
+        setWaCopied(true);
+        setWaFallbackText(null);
+        setTimeout(() => setWaCopied(false), 3000);
+        return;
+      }
+      setWaFallbackText(summary);
+    } catch {
+      setWaFallbackText(summary);
+    }
+  };
+
+  const handlePrintResearch = () => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  };
+
   const handleResetFilters = () => {
     setVillageFilter('ALL');
     setGroupCodeFilter('ALL');
     setCohortFilter('ALL');
+    setSearchQuery('');
+    setHealthFilter('ALL');
+    setSortBy('yield_desc');
   };
 
   return (
     <div className="space-y-6">
-      {/* Header & CSV Download CTA */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Dedicated Print-Only Research Report */}
+      <article className="hidden print:block bg-white text-[#141815] p-2 space-y-4">
+        <div className="border-b-2 border-[#141815] pb-2 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-lg font-extrabold">
+              LAPORAN MONITORING PENELITIAN &amp; PENGABDIAN JAGUNG
+            </h1>
+            <p className="text-xs text-[#57534E]">
+              Buku Pintar Jagung · Cakupan: {scopeLabel} · Dicetak {new Date().toISOString().slice(0, 10)}
+            </p>
+          </div>
+          <div className="text-right text-xs font-mono">
+            <div>{agg.totalFarmers} petak ({agg.totalAreaHa} ha)</div>
+            <div>OPT Kritis: {agg.criticalOptCasesCount} kasus</div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2 text-xs">
+          <div className="border border-[#D6D2C5] rounded-lg p-2">
+            <div className="text-[#57534E]">Rata-rata Pipilan 14%</div>
+            <div className="font-bold font-mono">{agg.avgYieldTonHa.toFixed(2)} t/ha</div>
+          </div>
+          <div className="border border-[#D6D2C5] rounded-lg p-2">
+            <div className="text-[#57534E]">Rata-rata Kadar Air</div>
+            <div className="font-bold font-mono">
+              {agg.avgMoisturePct > 0 ? `${agg.avgMoisturePct.toFixed(1)}%` : '—'}
+            </div>
+          </div>
+          <div className="border border-[#D6D2C5] rounded-lg p-2">
+            <div className="text-[#57534E]">Kepatuhan Hara N-P-K</div>
+            <div className="font-bold font-mono">{agg.avgCompliancePct}%</div>
+          </div>
+          <div className="border border-[#D6D2C5] rounded-lg p-2">
+            <div className="text-[#57534E]">Kasus OPT Kritis</div>
+            <div className="font-bold font-mono">{agg.criticalOptCasesCount} kasus</div>
+          </div>
+        </div>
+
+        {varietyStats.length > 0 && (
+          <div className="space-y-1">
+            <h2 className="text-xs font-bold uppercase">Ringkasan Kinerja Varietas</h2>
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-y border-[#141815] text-left">
+                  <th className="py-1 pr-2">Varietas</th>
+                  <th className="py-1 px-2 text-right">Petak / Ha</th>
+                  <th className="py-1 px-2 text-right">Hasil 14%</th>
+                  <th className="py-1 px-2 text-right">Kepatuhan</th>
+                  <th className="py-1 pl-2 text-right">Margin / Ha</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E2D9]">
+                {varietyStats.map((v) => (
+                  <tr key={v.varietyKey}>
+                    <td className="py-1 pr-2 font-semibold">{v.varietyName}</td>
+                    <td className="py-1 px-2 text-right font-mono">
+                      {v.plotCount} · {v.totalAreaHa} ha
+                    </td>
+                    <td className="py-1 px-2 text-right font-mono">{v.avgYieldTonHa.toFixed(2)} t/ha</td>
+                    <td className="py-1 px-2 text-right font-mono">{v.avgCompliancePct}%</td>
+                    <td className="py-1 pl-2 text-right font-mono">{formatIdr(v.avgNetMarginPerHaIdr)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <h2 className="text-xs font-bold uppercase">
+            Daftar Evaluasi Petak ({displayedRows.length} petak)
+          </h2>
+          <table className="w-full border-collapse text-[11px]">
+            <thead>
+              <tr className="border-y border-[#141815] text-left">
+                <th className="py-1 pr-2">Petani / Petak</th>
+                <th className="py-1 px-1.5">Desa</th>
+                <th className="py-1 px-1.5">Varietas</th>
+                <th className="py-1 px-1.5 text-right">Hasil 14%</th>
+                <th className="py-1 px-1.5 text-right">Kepatuhan</th>
+                <th className="py-1 pl-1.5">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5E2D9]">
+              {displayedRows.map(({ block, metrics, healthLabel }) => (
+                <tr key={block.id}>
+                  <td className="py-1 pr-2 font-semibold">
+                    {block.farmer_name} ({block.block_name})
+                  </td>
+                  <td className="py-1 px-1.5">{block.village_name}</td>
+                  <td className="py-1 px-1.5">{block.variety_name || block.variety_type}</td>
+                  <td className="py-1 px-1.5 text-right font-mono">{metrics.yieldTonHa.toFixed(1)} t/ha</td>
+                  <td className="py-1 px-1.5 text-right font-mono">{metrics.compliancePct}%</td>
+                  <td className="py-1 pl-1.5">{metrics.healthStatus} · {healthLabel}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      {/* Header & CSV/PDF/WA Export CTA */}
+      <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-[#0F172A] tracking-tight">
-            Dasbor Monitoring Penelitian &amp; Pengabdian
+          <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#141815] tracking-tight">
+            Dasbor Monitoring Penelitian &amp; Pengabdian Jagung
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            Evaluasi kepatuhan pemupukan Smart PMH, produktivitas TBS, BJR, dan peringatan dini OPT lintas kelompok binaan
+          <p className="text-sm text-[#57534E] mt-0.5">
+            Evaluasi kepatuhan pemupukan Balitsereal, produktivitas Pipilan 14% KA, kadar air panen, dan peringatan dini OPT lintas kelompok binaan
           </p>
         </div>
 
@@ -109,51 +503,103 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
               type="button"
               onClick={onRefreshData}
               disabled={refreshing}
-              className="flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F172A] text-sm font-bold flex items-center justify-center gap-2 whitespace-normal sm:whitespace-nowrap text-center disabled:opacity-60"
+              className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-[#141815] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
             >
               <RefreshCw
                 className={`w-4 h-4 shrink-0 ${refreshing ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
-              <span>{refreshing ? 'Memuat...' : 'Muat Ulang Data Petani'}</span>
+              <span>{refreshing ? 'Memuat...' : 'Muat Ulang'}</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={handlePrintResearch}
+            disabled={agg.rows.length === 0}
+            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] disabled:opacity-50 text-[#141815] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <Printer className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <span>Cetak / PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyResearchWa}
+            disabled={agg.rows.length === 0}
+            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] disabled:opacity-50 text-[#141815] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            {waCopied ? (
+              <>
+                <Check className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                <span className="text-[#2C4A1E]">Tersalin</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                <span>Rekap WA</span>
+              </>
+            )}
+          </button>
           {onLockResearcher && (
             <button
               type="button"
               onClick={onLockResearcher}
-              className="flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-xl border-[1.5px] border-[#9B2226]/40 bg-[#FDECEC] hover:bg-red-100 text-[#9B2226] text-sm font-bold flex items-center justify-center gap-2 whitespace-normal sm:whitespace-nowrap text-center"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#9B2226]/35 bg-[#FDECEC] hover:bg-[#FDECEC]/80 text-[#9B2226] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Kunci Mode Peneliti</span>
+              <span>Kunci</span>
             </button>
           )}
           <button
             type="button"
             onClick={handleDownloadCsv}
-            disabled={agg.rows.length === 0}
-            className="w-full sm:w-auto min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2 whitespace-normal sm:whitespace-nowrap text-center"
+            disabled={displayedRows.length === 0}
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Unduh Dataset Penelitian (.CSV)</span>
+            <span>Unduh Dataset (.CSV)</span>
           </button>
         </div>
       </div>
 
+      {waFallbackText && (
+        <div className="no-print rounded-2xl border border-[#D6D2C5] bg-white p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#141815]">
+              Salin rekap riset berikut untuk WhatsApp:
+            </span>
+            <button
+              type="button"
+              onClick={() => setWaFallbackText(null)}
+              aria-label="Tutup pratinjau rekap WA"
+              className="p-1 text-[#57534E] hover:text-[#141815]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <textarea
+            readOnly
+            rows={8}
+            value={waFallbackText}
+            onFocus={(e) => e.currentTarget.select()}
+            className="w-full rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] p-2.5 text-xs font-mono text-[#141815]"
+          />
+        </div>
+      )}
+
       {/* Filter Bar */}
       <section
         aria-label="Filter Variabel Penelitian"
-        className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+        className="no-print bg-white rounded-2xl border border-[#E5E2D9] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end [&>div]:min-w-0"
       >
         <div>
-          <label htmlFor="res-village" className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor="res-village" className="block text-xs font-bold text-[#141815] mb-1">
             Filter Desa
           </label>
           <select
             id="res-village"
             value={villageFilter}
             onChange={(e) => setVillageFilter(e.target.value)}
-            className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
           >
             <option value="ALL">Semua Desa ({villageOptions.length})</option>
             {villageOptions.map((v) => (
@@ -165,14 +611,14 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </div>
 
         <div>
-          <label htmlFor="res-group" className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor="res-group" className="block text-xs font-bold text-[#141815] mb-1">
             Filter Kode Kelompok Tani
           </label>
           <select
             id="res-group"
             value={groupCodeFilter}
             onChange={(e) => setGroupCodeFilter(e.target.value)}
-            className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
           >
             <option value="ALL">Semua Kode Kelompok ({groupCodeOptions.length})</option>
             {groupCodeOptions.map((g) => (
@@ -184,136 +630,164 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </div>
 
         <div>
-          <label htmlFor="res-cohort" className="block text-xs font-bold text-slate-700 mb-1">
+          <label htmlFor="res-cohort" className="block text-xs font-bold text-[#141815] mb-1">
             Filter Kelompok Perlakuan
           </label>
           <select
             id="res-cohort"
             value={cohortFilter}
             onChange={(e) => setCohortFilter(e.target.value as 'ALL' | TreatmentCohort)}
-            className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
           >
             <option value="ALL">Semua Kelompok Perlakuan</option>
-            <option value="PERLAKUAN_PMH_UTAMA">Perlakuan PMH Utama</option>
-            <option value="DEMPLOT_PENDAMPINGAN">Demplot Pendampingan</option>
-            <option value="BLOK_KONTROL_SWADAYA">Blok Kontrol Swadaya</option>
+            <option value="PERLAKUAN_BUDIDAYA_TERPADU">
+              {COHORT_LABELS.PERLAKUAN_BUDIDAYA_TERPADU}
+            </option>
+            <option value="DEMPLOT_PENDAMPINGAN">
+              {COHORT_LABELS.DEMPLOT_PENDAMPINGAN}
+            </option>
+            <option value="BLOK_KONTROL_SWADAYA">
+              {COHORT_LABELS.BLOK_KONTROL_SWADAYA}
+            </option>
           </select>
         </div>
 
         <button
           type="button"
           onClick={handleResetFilters}
-          className="min-h-[48px] px-4 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-sm font-bold text-[#0F172A] flex items-center justify-center gap-2"
+          className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#E5E2D9]/60 text-sm font-bold text-[#141815] flex items-center justify-center gap-2"
         >
           <RotateCcw className="w-4 h-4" aria-hidden="true" />
           <span>Reset Filter</span>
         </button>
+
+        {archivedCount > 0 && (
+          <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-[#E5E2D9] flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2.5 text-xs font-bold text-[#57534E] cursor-pointer select-none min-h-[36px]">
+              <input
+                type="checkbox"
+                checked={includeArchived}
+                onChange={(e) => setIncludeArchived(e.target.checked)}
+                className="w-4 h-4 accent-[#2C4A1E] rounded"
+              />
+              <span>
+                Sertakan Petak Diarsipkan ({archivedCount} petak) dalam agregasi &amp; ekspor CSV
+              </span>
+            </label>
+          </div>
+        )}
       </section>
 
       {/* Program Aggregation KPI Cards */}
-      <section aria-label="Kartu Agregasi Program Pengabdian" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-          <div className="text-xs font-bold text-slate-600 uppercase">
+      <section
+        aria-label="Kartu Agregasi Program Pengabdian"
+        className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0"
+      >
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
             Petani Binaan &amp; Luas Lahan
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1B4332] tabular-nums">
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#2C4A1E] tabular-nums break-words">
               {agg.totalFarmers}
             </span>
-            <span className="text-sm font-semibold text-slate-600">petani/blok</span>
+            <span className="text-sm font-semibold text-[#57534E]">petani/petak</span>
           </div>
-          <div className="mt-2 text-xs text-slate-600 tabular-nums">
-            Total luas terpantau: <strong className="text-[#0F172A]">{agg.totalAreaHa} ha</strong>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-          <div className="text-xs font-bold text-slate-600 uppercase">
-            Rata-rata Produktivitas &amp; BJR
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#0F172A] tabular-nums">
-              {agg.avgProductivityTonHaYr.toFixed(1)}
-            </span>
-            <span className="text-sm font-semibold text-slate-600">ton/ha/thn</span>
-          </div>
-          <div className="mt-2 text-xs text-slate-600 tabular-nums">
-            BJR rata-rata tertimbang: <strong className="text-[#0F172A]">{agg.avgWeightedBjr.toFixed(2)} kg</strong>
+          <div className="mt-2 text-xs text-[#57534E] tabular-nums">
+            Total luas terpantau: <strong className="text-[#141815]">{agg.totalAreaHa} ha</strong>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-          <div className="text-xs font-bold text-slate-600 uppercase">
-            Kepatuhan Pemupukan PMH
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+            Rata-rata Pipilan 14% KA
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#2D6A4F] tabular-nums">
-              {agg.avgFertilizerCompliancePct}%
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#141815] tabular-nums break-words">
+              {agg.avgYieldTonHa.toFixed(1)}
             </span>
-            <span className="text-sm font-semibold text-slate-600">realisasi sak</span>
+            <span className="text-sm font-semibold text-[#57534E]">ton/ha</span>
           </div>
-          <div className="mt-3 w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+          <div className="mt-2 text-xs text-[#57534E] tabular-nums">
+            Kadar air panen rata-rata:{' '}
+            <strong className="text-[#141815]">
+              {agg.avgMoisturePct > 0 ? `${agg.avgMoisturePct.toFixed(1)}%` : '—'}
+            </strong>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+            Kepatuhan Pemupukan
+          </div>
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#3D632B] tabular-nums break-words">
+              {agg.avgCompliancePct}%
+            </span>
+            <span className="text-sm font-semibold text-[#57534E]">realisasi dosis</span>
+          </div>
+          <div className="mt-3 w-full h-2.5 bg-[#E5E2D9] rounded-md overflow-hidden">
             <div
-              className="h-full bg-[#2D6A4F] rounded-full"
-              style={{ width: `${agg.avgFertilizerCompliancePct}%` }}
+              className="h-full bg-[#3D632B] rounded-md"
+              style={{ width: `${agg.avgCompliancePct}%` }}
             />
           </div>
         </div>
 
         <div
-          className={`rounded-2xl border-[1.5px] p-5 ${
+          className={`rounded-2xl border p-4 sm:p-5 ${
             agg.criticalOptCasesCount > 0
               ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
-              : 'bg-white border-[#CBD5E1] text-[#1B4332]'
+              : 'bg-white border-[#E5E2D9] text-[#2C4A1E]'
           }`}
         >
-          <div className="text-xs font-bold uppercase">Peringatan Dini OPT Kritis</div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tabular-nums">
+          <div className="text-xs font-bold uppercase tracking-wide">Peringatan Dini OPT Kritis</div>
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+            <span className="font-mono text-2xl xl:text-3xl font-extrabold tabular-nums break-words">
               {agg.criticalOptCasesCount}
             </span>
-            <span className="text-sm font-semibold">kasus terverifikasi</span>
+            <span className="text-sm font-semibold">kasus terdeteksi</span>
           </div>
           <div className="mt-2 text-xs font-medium">
             {agg.criticalOptCasesCount > 0
-              ? 'Ganoderma / Ulat Api lintas desa memerlukan pendampingan PHT'
-              : 'Tidak ada kasus OPT kritis terverifikasi pada filter aktif'}
+              ? 'FAW / Bulai / Penggerek / Tikus lintas desa memerlukan tindakan PHT'
+              : 'Tidak ada kasus OPT kritis pada filter aktif'}
           </div>
         </div>
       </section>
 
       {/* Cohort Comparison Strip */}
-      <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5 space-y-3">
-        <h2 className="text-base font-bold text-[#0F172A]">
+      <section className="no-print bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 space-y-3">
+        <h2 className="font-display text-base font-bold text-[#141815]">
           Perbandingan Kinerja per Kelompok Perlakuan Riset
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 [&>div]:min-w-0">
           {agg.cohortSummaries.map((cs) => (
-            <div
-              key={cs.cohort}
-              className="p-4 rounded-xl bg-[#F8FAFC] space-y-2"
-            >
-              <div className="text-sm font-extrabold text-[#1B4332]">{cs.label}</div>
-              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+            <div key={cs.cohort} className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-2">
+              <div className="text-sm font-extrabold text-[#2C4A1E] break-words">{cs.label}</div>
+              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums [&>div]:min-w-0">
                 <div>
-                  <span className="text-slate-600 block">Blok / Luas</span>
-                  <strong className="text-sm text-[#0F172A]">
-                    {cs.blockCount} blok ({cs.totalAreaHa} ha)
+                  <span className="text-[#57534E] block">Petak / Luas</span>
+                  <strong className="text-sm text-[#141815] break-words">
+                    {cs.blockCount} petak ({cs.totalAreaHa} ha)
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-600 block">Produktivitas</span>
-                  <strong className="text-sm text-[#0F172A]">
-                    {cs.avgProductivityTonHaYr.toFixed(1)} t/ha/thn
+                  <span className="text-[#57534E] block">Hasil Pipilan 14%</span>
+                  <strong className="text-sm text-[#141815] break-words">
+                    {cs.avgYieldTonHa.toFixed(1)} t/ha
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-600 block">BJR Tertimbang</span>
-                  <strong className="text-sm text-[#0F172A]">{cs.avgWeightedBjr.toFixed(2)} kg</strong>
+                  <span className="text-[#57534E] block">Kadar Air / Margin</span>
+                  <strong className="text-sm text-[#141815] break-words">
+                    {cs.avgMoisturePct > 0 ? `${cs.avgMoisturePct.toFixed(1)}%` : '—'} ·{' '}
+                    {formatIdr(cs.avgNetMarginPerHaIdr)}/ha
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-600 block">Kepatuhan Pupuk</span>
-                  <strong className="text-sm text-[#2D6A4F]">{cs.avgCompliancePct}%</strong>
+                  <span className="text-[#57534E] block">Kepatuhan Pupuk</span>
+                  <strong className="text-sm text-[#3D632B]">{cs.avgCompliancePct}%</strong>
                 </div>
               </div>
             </div>
@@ -321,36 +795,41 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </div>
       </section>
 
-      {/* Critical OPT Early Warning List (when any) */}
+      <div className="no-print space-y-6">
+        <VarietyPerformanceCard varieties={varietyStats} villages={villageStats} />
+        <PlotRadarMapCard rows={agg.rows} onInspectBlock={onInspectBlock} />
+      </div>
+
+      {/* Critical OPT Early Warning List */}
       {agg.criticalOptReports.length > 0 && (
-        <section className="rounded-2xl border-[1.5px] border-[#9B2226] bg-[#FDECEC] p-5 space-y-3">
+        <section className="no-print rounded-2xl border border-[#9B2226] bg-[#FDECEC] p-4 sm:p-5 space-y-3">
           <div className="flex items-center gap-2 text-[#9B2226]">
             <AlertOctagon className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <h2 className="text-base font-extrabold">
-              Daftar Kasus OPT Kritis Terverifikasi (Lintas Desa)
+            <h2 className="font-display text-base font-extrabold">
+              Daftar Kasus OPT Kritis Terlaporkan (Lintas Desa)
             </h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 [&>div]:min-w-0">
             {agg.criticalOptReports.map(({ report, block, symptomTitle }) => (
               <div
                 key={report.id}
-                className="p-4 rounded-xl bg-white border border-[#9B2226] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-4 rounded-xl bg-white border border-[#9B2226]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div>
-                  <div className="text-sm font-extrabold text-[#9B2226]">{symptomTitle}</div>
-                  <div className="text-xs font-semibold text-[#0F172A] mt-0.5">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-extrabold text-[#9B2226] break-words">{symptomTitle}</div>
+                  <div className="text-xs font-semibold text-[#141815] mt-0.5 break-words">
                     {block.farmer_name} · {block.village_name} ({block.farmer_group_code})
                   </div>
-                  <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                  <div className="text-xs text-[#57534E] mt-0.5 tabular-nums">
                     Skor Bukti {report.evidence_score}% · Cek ulang: {report.recheck_date}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onInspectBlock(block.id)}
-                  className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#9B2226] text-white text-xs font-bold whitespace-nowrap shrink-0"
+                  className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#9B2226] text-white text-xs font-bold whitespace-nowrap shrink-0 w-full sm:w-auto"
                 >
-                  Tinjau Blok
+                  Tinjau Petak
                 </button>
               </div>
             ))}
@@ -359,28 +838,88 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       )}
 
       {/* Farmer Comparison Table */}
-      <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[#0F172A]">
-            Tabel Evaluasi &amp; Perbandingan Antar-Petani Binaan
-          </h2>
-          <span className="text-xs font-semibold text-slate-600 tabular-nums">
-            Menampilkan {agg.rows.length} dari {blocks.length} blok
-          </span>
+      <section className="no-print bg-white rounded-2xl border border-[#E5E2D9] overflow-hidden">
+        <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-[#141815]">
+              Tabel Evaluasi &amp; Perbandingan Antar-Petani Binaan
+            </h2>
+            <span className="text-xs font-semibold text-[#57534E] tabular-nums">
+              Menampilkan {displayedRows.length} dari {scopedBlocks.length} petak
+              {!includeArchived && archivedCount > 0 ? ` (${archivedCount} diarsipkan)` : ''}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="relative">
+              <Search
+                className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <label htmlFor="res-table-search" className="sr-only">
+                Cari petani, petak, desa, atau varietas
+              </label>
+              <input
+                id="res-table-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari petani, petak, atau varietas..."
+                className="w-full min-h-[42px] pl-9 pr-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] text-xs sm:text-sm text-[#141815]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="res-table-health" className="sr-only">
+                Filter status kesehatan petak
+              </label>
+              <select
+                id="res-table-health"
+                value={healthFilter}
+                onChange={(e) =>
+                  setHealthFilter(e.target.value as 'ALL' | 'HIJAU' | 'KUNING' | 'MERAH')
+                }
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+              >
+                <option value="ALL">Semua Status Kesehatan</option>
+                <option value="HIJAU">HIJAU · Optimal</option>
+                <option value="KUNING">KUNING · Perlu Perhatian</option>
+                <option value="MERAH">MERAH · Kritis / OPT</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="res-table-sort" className="sr-only">
+                Urutkan daftar petak
+              </label>
+              <select
+                id="res-table-sort"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as ResearchSortKey)}
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+              >
+                <option value="yield_desc">Urutkan: Hasil 14% Tertinggi</option>
+                <option value="compliance_asc">Urutkan: Kepatuhan Terendah (Prioritas)</option>
+                <option value="hst_desc">Urutkan: Umur Tanaman (HST) Tertua</option>
+                <option value="hpp_asc">Urutkan: HPP/kg Paling Efisien</option>
+                <option value="name_asc">Urutkan: Nama Petani (A–Z)</option>
+              </select>
+            </div>
+          </div>
         </div>
 
-        {agg.rows.length === 0 ? (
+        {displayedRows.length === 0 ? (
           <div className="p-8 text-center space-y-3">
-            <div className="text-sm font-semibold text-slate-700">
-              {blocks.length === 0
-                ? 'Belum ada data kebun petani yang terdaftar di cloud saat ini.'
-                : 'Tidak ada petani binaan yang sesuai dengan kombinasi filter saat ini.'}
+            <div className="text-sm font-semibold text-[#57534E]">
+              {scopedBlocks.length === 0
+                ? 'Belum ada data petak jagung petani aktif yang terdaftar di cloud saat ini.'
+                : 'Tidak ada petani binaan yang sesuai dengan kombinasi filter & pencarian saat ini.'}
             </div>
-            {blocks.length > 0 && (
+            {scopedBlocks.length > 0 && (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="min-h-[48px] px-4 py-2 rounded-xl bg-[#1B4332] text-white text-sm font-bold"
+                className="min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] text-white text-sm font-bold"
               >
                 Tampilkan Semua Data
               </button>
@@ -388,85 +927,319 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           </div>
         ) : (
           <>
-            <div className="px-4 py-2 text-[11px] font-medium text-slate-500 bg-slate-50 border-b border-slate-200 sm:hidden">
+            <div className="px-4 py-2 text-[11px] font-medium text-[#57534E] bg-[#F4F3EE] border-b border-[#E5E2D9] sm:hidden">
               Geser tabel ke samping untuk melihat seluruh kolom &rarr;
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[920px] text-left border-collapse">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                  <th className="px-4 py-3">Nama Petani</th>
-                  <th className="px-4 py-3">Desa</th>
-                  <th className="px-4 py-3">Kode Kelompok</th>
-                  <th className="px-4 py-3">Perlakuan Riset</th>
-                  <th className="px-3 py-3 text-center">Lahan</th>
-                  <th className="px-4 py-3 text-right">Target PMH</th>
-                  <th className="px-4 py-3 text-right">Realisasi</th>
-                  <th className="px-4 py-3 text-right">BJR</th>
-                  <th className="px-4 py-3 text-right">Kepatuhan</th>
-                  <th className="px-4 py-3">Status Kesehatan</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 text-sm">
-                {agg.rows.map(({ block, metrics }) => (
-                  <tr key={block.id} className="hover:bg-slate-50/75">
-                    <td className="px-4 py-3.5 font-bold text-[#0F172A] whitespace-nowrap">
-                      {block.farmer_name}
-                      <div className="text-xs font-normal text-slate-500">{block.block_name}</div>
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
-                      {block.village_name}
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#0F172A] whitespace-nowrap">
-                      {block.farmer_group_code}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs font-semibold text-slate-700 whitespace-nowrap">
-                      {COHORT_LABELS[block.treatment_cohort]}
-                    </td>
-                    <td className="px-3 py-3.5 text-center font-bold text-[#1B4332] whitespace-nowrap">
-                      {metrics.landClass}
-                    </td>
-                    <td className="px-4 py-3.5 text-right tabular-nums whitespace-nowrap">
-                      {metrics.targetYieldTonHaYr.toFixed(1)} t/ha
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-bold tabular-nums whitespace-nowrap">
-                      {metrics.annualizedProductivityTonHaYr.toFixed(1)} t/ha
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
-                      {metrics.weightedAvgBjr.toFixed(2)} kg
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-extrabold text-[#2D6A4F] tabular-nums whitespace-nowrap">
-                      {metrics.fertilizerCompliancePct}%
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
-                      <span
-                        className={`text-xs font-extrabold ${
-                          metrics.healthStatus === 'HIJAU'
-                            ? 'text-[#1B4332]'
-                            : metrics.healthStatus === 'KUNING'
-                            ? 'text-[#B58328]'
-                            : 'text-[#9B2226]'
-                        }`}
-                      >
-                        {metrics.healthStatus} · {metrics.healthLabel}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onInspectBlock(block.id)}
-                        className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] hover:bg-slate-100 text-xs font-bold text-[#0F172A]"
-                      >
-                        Buka Blok
-                      </button>
-                    </td>
+              <table className="w-full min-w-[1040px] text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#F4F3EE] border-b border-[#E5E2D9] text-xs font-bold text-[#57534E] uppercase">
+                    <th className="px-4 py-3">Nama Petani / Petak</th>
+                    <th className="px-4 py-3">Desa</th>
+                    <th className="px-4 py-3">Kode Kelompok</th>
+                    <th className="px-4 py-3">Perlakuan</th>
+                    <th className="px-3 py-3 text-center">Lahan</th>
+                    <th className="px-4 py-3">Varietas &amp; HST</th>
+                    <th className="px-4 py-3 text-right">Target Pipilan</th>
+                    <th className="px-4 py-3 text-right">Realisasi</th>
+                    <th className="px-4 py-3 text-right">Kadar Air</th>
+                    <th className="px-4 py-3 text-right">Kepatuhan</th>
+                    <th className="px-4 py-3">Status Kesehatan</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#E5E2D9] text-sm">
+                  {displayedRows.map(({ block, hstDays, landClass, metrics, healthLabel }) => {
+                    const cultivar = getVarietyCatalogItem(block.variety_code, block.variety_type);
+                    const cultivarDisplay = block.variety_name || cultivar.name;
+                    return (
+                      <tr key={block.id} className="hover:bg-[#FAFAF7]">
+                        <td className="px-4 py-3.5 font-bold text-[#141815] whitespace-nowrap">
+                          {block.farmer_name}
+                          {block.archived && (
+                            <span className="ml-1.5 text-[10px] font-bold uppercase text-[#B45309]">
+                              (Arsip)
+                            </span>
+                          )}
+                          <div className="text-xs font-normal text-[#57534E]">
+                            {block.block_name} · <span className="font-semibold text-[#2C4A1E]">MT {metrics.activeSeasonNumber}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-[#57534E] whitespace-nowrap">
+                          {block.village_name}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#141815] whitespace-nowrap">
+                          {block.farmer_group_code}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs font-semibold text-[#57534E] whitespace-nowrap">
+                          {COHORT_LABELS[block.treatment_cohort]}
+                        </td>
+                        <td className="px-3 py-3.5 text-center font-bold text-[#2C4A1E] whitespace-nowrap">
+                          {landClass}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs font-semibold text-[#141815] whitespace-nowrap tabular-nums">
+                          {cultivarDisplay}
+                          <div className="text-[11px] font-bold text-[#3D632B]">{hstDays} HST</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums whitespace-nowrap text-[#141815]">
+                          {metrics.targetYieldTonHa.toFixed(1)} t/ha
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-bold tabular-nums whitespace-nowrap text-[#141815]">
+                          {metrics.yieldTonHa.toFixed(1)} t/ha
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums whitespace-nowrap text-[#141815]">
+                          {metrics.avgMoisturePct > 0 ? `${metrics.avgMoisturePct.toFixed(1)}%` : '—'}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-extrabold text-[#3D632B] tabular-nums whitespace-nowrap">
+                          <div>{metrics.compliancePct}%</div>
+                          <div className="text-[10px] font-semibold text-[#57534E]">
+                            N {metrics.complianceBreakdown.nPct}% · P {metrics.complianceBreakdown.pPct}% · K {metrics.complianceBreakdown.kPct}%
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span
+                            className={`text-xs font-extrabold ${
+                              metrics.healthStatus === 'HIJAU'
+                                ? 'text-[#2C4A1E]'
+                                : metrics.healthStatus === 'KUNING'
+                                  ? 'text-[#B45309]'
+                                  : 'text-[#9B2226]'
+                            }`}
+                          >
+                            {metrics.healthStatus} · {healthLabel}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => onInspectBlock(block.id)}
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815]"
+                          >
+                            Buka Petak
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </>
+        )}
+      </section>
+
+      {/* Keamanan Password & Manajemen Akses Co-Peneliti */}
+      <section className="no-print bg-white rounded-2xl border border-[#E5E2D9] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowSecurityPanel((v) => !v)}
+          aria-expanded={showSecurityPanel}
+          className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 bg-[#FAFAF7] hover:bg-[#F4F3EE] text-left transition-colors min-w-0"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <ShieldCheck className="w-5 h-5 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm sm:text-base font-extrabold text-[#141815]">
+                Keamanan &amp; Manajemen Akses Co-Peneliti
+              </div>
+              <div className="text-xs text-[#57534E] break-words">
+                Ubah password peneliti permanen di server dan kelola izin Co-Admin cloud (/admins)
+              </div>
+            </div>
+          </div>
+          {showSecurityPanel ? (
+            <ChevronUp className="w-5 h-5 text-[#57534E] shrink-0" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-5 h-5 text-[#57534E] shrink-0" aria-hidden="true" />
+          )}
+        </button>
+
+        {showSecurityPanel && (
+          <div className="p-4 sm:p-5 border-t border-[#E5E2D9] grid grid-cols-1 lg:grid-cols-2 gap-6 [&>div]:min-w-0">
+            {/* Password Change Card */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815]">
+                <KeyRound className="w-4 h-4 text-[#2C4A1E]" aria-hidden="true" />
+                <span>Ubah Password Peneliti / Owner</span>
+              </div>
+
+              {authServerMode === 'env' ? (
+                <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 text-xs text-[#78350F] leading-relaxed">
+                  Password peneliti saat ini dikunci oleh variabel lingkungan server (<span className="font-mono">RESEARCHER_PASSWORD</span>). Ubah langsung melalui pengaturan environment server.
+                </div>
+              ) : (
+                <form onSubmit={handleChangeResearcherPassword} className="space-y-3">
+                  <div>
+                    <label htmlFor="res-pwd-cur" className="block text-xs font-bold text-[#141815] mb-1">
+                      Password Saat Ini
+                    </label>
+                    <input
+                      id="res-pwd-cur"
+                      type="password"
+                      value={currentPwd}
+                      onChange={(e) => setCurrentPwd(e.target.value)}
+                      required
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label htmlFor="res-pwd-new" className="block text-xs font-bold text-[#141815] mb-1">
+                        Password Baru (min. 6)
+                      </label>
+                      <input
+                        id="res-pwd-new"
+                        type="password"
+                        value={newPwd}
+                        onChange={(e) => setNewPwd(e.target.value)}
+                        required
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="res-pwd-conf" className="block text-xs font-bold text-[#141815] mb-1">
+                        Konfirmasi Password Baru
+                      </label>
+                      <input
+                        id="res-pwd-conf"
+                        type="password"
+                        value={confirmNewPwd}
+                        onChange={(e) => setConfirmNewPwd(e.target.value)}
+                        required
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm"
+                      />
+                    </div>
+                  </div>
+                  {pwdFeedback && (
+                    <div
+                      role="alert"
+                      className={`p-3 rounded-xl text-xs font-semibold border ${
+                        pwdFeedback.type === 'ok'
+                          ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                          : 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
+                      }`}
+                    >
+                      {pwdFeedback.text}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={pwdSaving || !researcherToken}
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-50 text-white text-xs sm:text-sm font-bold"
+                  >
+                    {pwdSaving ? 'Menyimpan...' : 'Simpan Password Baru'}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* Co-Admin Access Manager */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815]">
+                  <UserCheck className="w-4 h-4 text-[#2C4A1E]" aria-hidden="true" />
+                  <span>Manajemen Akses Co-Admin Cloud</span>
+                </div>
+                {isFirebaseAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDirectoryLoading(true);
+                      fetchAdminDirectoryUsers()
+                        .then((users) => setDirectoryUsers(users))
+                        .catch((err) =>
+                          setDirectoryError(
+                            err instanceof Error ? err.message : 'Gagal memuat daftar pengguna.'
+                          )
+                        )
+                        .finally(() => setDirectoryLoading(false));
+                    }}
+                    className="text-xs font-bold text-[#2C4A1E] underline"
+                  >
+                    Segarkan Daftar
+                  </button>
+                )}
+              </div>
+
+              {!isFirebaseAdmin ? (
+                <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] text-xs text-[#57534E] leading-relaxed">
+                  Hanya Owner Utama atau Co-Admin yang terdaftar di Firestore (<span className="font-mono">/admins</span>) yang dapat memberikan atau mencabut hak akses Co-Admin cloud kepada akun Google lain.
+                </div>
+              ) : directoryLoading ? (
+                <div className="p-4 rounded-xl bg-[#F4F3EE] text-xs text-[#57534E]">
+                  Memuat daftar pengguna terdaftar dari cloud...
+                </div>
+              ) : directoryError ? (
+                <div className="p-3 rounded-xl bg-[#FDECEC] border border-[#9B2226] text-xs font-semibold text-[#9B2226]">
+                  {directoryError}
+                </div>
+              ) : directoryUsers.length === 0 ? (
+                <div className="p-4 rounded-xl bg-[#F4F3EE] text-xs text-[#57534E]">
+                  Belum ada akun Google lain yang tercatat pada koleksi pengguna cloud.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E5E2D9] border border-[#E5E2D9] rounded-xl max-h-72 overflow-y-auto">
+                  {directoryUsers.map((u) => {
+                    const isSelf = Boolean(currentUserUid && u.uid === currentUserUid);
+                    const lockedAdmin = u.isBootstrapped || isSelf;
+                    return (
+                      <div
+                        key={u.uid}
+                        className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-[#141815] truncate">
+                            {u.displayName}{' '}
+                            {u.isBootstrapped && (
+                              <span className="text-[10px] font-extrabold text-[#2C4A1E]">
+                                (Owner Utama)
+                              </span>
+                            )}
+                            {isSelf && !u.isBootstrapped && (
+                              <span className="text-[10px] font-bold text-[#57534E]">(Anda)</span>
+                            )}
+                          </div>
+                          <div className="text-[#57534E] font-mono text-[11px] truncate">
+                            {u.email || u.uid}
+                          </div>
+                        </div>
+
+                        {u.isAdmin ? (
+                          <button
+                            type="button"
+                            disabled={lockedAdmin || adminMutatingUid === u.uid}
+                            onClick={() => void handleToggleCoAdmin(u, false)}
+                            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#9B2226]/40 bg-[#FDECEC] hover:bg-[#FDECEC]/80 disabled:opacity-45 text-[#9B2226] font-bold flex items-center gap-1 shrink-0"
+                          >
+                            <UserX className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>
+                              {lockedAdmin
+                                ? 'Admin Permanen'
+                                : adminMutatingUid === u.uid
+                                  ? 'Memproses...'
+                                  : 'Cabut Co-Admin'}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={adminMutatingUid === u.uid}
+                            onClick={() => void handleToggleCoAdmin(u, true)}
+                            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#2C4A1E] bg-[#EEF4EA] hover:bg-[#2C4A1E] hover:text-white disabled:opacity-45 text-[#2C4A1E] font-bold flex items-center gap-1 shrink-0 transition-colors"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>
+                              {adminMutatingUid === u.uid ? 'Memproses...' : 'Jadikan Co-Admin'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         )}
       </section>
     </div>

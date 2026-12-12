@@ -33,7 +33,7 @@ interface GardenLocationPickerProps {
 
 type LocationOptionMode = 'none' | 'map' | 'manual';
 
-const DEFAULT_PALM_BELT_CENTER: GardenCoordinates = { lat: 0.5071, lng: 101.4478 };
+const DEFAULT_MAIZE_BELT_CENTER: GardenCoordinates = { lat: -7.54, lng: 111.65 };
 const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
 function roundCoord(value: number): number {
@@ -155,7 +155,7 @@ const InteractiveGardenMap: React.FC<InteractiveGardenMapProps> = ({
 
   if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
     return (
-      <div className="p-4 rounded-xl bg-[#FDF6E7] border border-[#B58328] text-xs text-[#7A5512] flex items-start gap-2">
+      <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 text-xs text-[#78350F] flex items-start gap-2">
         <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
         <div>
           Peta Google Maps gagal dimuat. Anda tetap dapat memasukkan koordinat lintang/bujur secara langsung atau memakai GPS perangkat.
@@ -165,16 +165,16 @@ const InteractiveGardenMap: React.FC<InteractiveGardenMapProps> = ({
   }
 
   return (
-    <div className="relative h-64 sm:h-72 w-full rounded-xl overflow-hidden border-[1.5px] border-[#CBD5E1] bg-slate-100">
+    <div className="relative h-64 sm:h-72 w-full rounded-xl overflow-hidden border border-[#D6D2C5] bg-[#F4F3EE]">
       {status === APILoadingStatus.LOADING && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100/90 text-xs font-semibold text-slate-600 gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-[#1B4332]" aria-hidden="true" />
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#F4F3EE]/90 text-xs font-semibold text-[#57534E] gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-[#2C4A1E]" aria-hidden="true" />
           <span>Memuat Google Maps...</span>
         </div>
       )}
       <GoogleMap
-        defaultCenter={coords ?? DEFAULT_PALM_BELT_CENTER}
-        defaultZoom={coords ? 15 : 6}
+        defaultCenter={coords ?? DEFAULT_MAIZE_BELT_CENTER}
+        defaultZoom={coords ? 15 : 5}
         mapId="DEMO_MAP_ID"
         mapTypeId={mapTypeId}
         gestureHandling="greedy"
@@ -191,9 +191,9 @@ const InteractiveGardenMap: React.FC<InteractiveGardenMapProps> = ({
             position={coords}
             draggable
             onDragEnd={handleMarkerDragEnd}
-            title="Lokasi Kebun Sawit (geser untuk menyesuaikan)"
+            title="Lokasi Lahan Jagung (geser untuk menyesuaikan)"
           >
-            <Pin background="#1B4332" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
+            <Pin background="#2C4A1E" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
           </AdvancedMarker>
         )}
       </GoogleMap>
@@ -310,19 +310,19 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
   const showMapSurface = activeOption === 'map' || activeOption === 'manual';
 
   return (
-    <div className="p-3.5 sm:p-4 rounded-xl bg-[#F8FAFC] border-[1.5px] border-slate-200 space-y-3">
+    <div className="p-3.5 sm:p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-xs font-extrabold uppercase tracking-wide text-[#1B4332]">
-            Lokasi &amp; Koordinat Kebun / Lahan
+          <div className="text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
+            Lokasi &amp; Koordinat Lahan Jagung
           </div>
-          <p className="text-xs text-slate-600 mt-0.5 break-words">
+          <p className="text-xs text-[#57534E] mt-0.5 break-words">
             {helperText ||
-              'Pilih titik lokasi kebun menggunakan GPS, Google Maps, atau masukkan koordinat lahan langsung.'}
+              'Pilih titik lokasi petak jagung menggunakan GPS, Google Maps, atau masukkan koordinat lahan langsung.'}
           </p>
         </div>
         {coords && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-[#2D6A4F]/30 text-xs font-bold text-[#1B4332] tabular-nums self-start sm:self-center shrink-0">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF4EA] border border-[#3D632B]/30 text-xs font-bold text-[#2C4A1E] font-mono tabular-nums self-start sm:self-center max-w-full min-w-0 break-all">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
               {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
@@ -337,7 +337,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           type="button"
           onClick={handleGetGps}
           disabled={gpsLoading}
-          className="min-h-[44px] px-3 py-2 rounded-xl border-[1.5px] border-slate-300 bg-white hover:bg-emerald-50 text-xs font-bold text-[#1B4332] flex items-center justify-center gap-1.5 text-center disabled:opacity-60"
+          className="min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#EEF4EA] text-xs font-bold text-[#2C4A1E] flex items-center justify-center gap-1.5 text-center disabled:opacity-60"
         >
           {gpsLoading ? (
             <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -351,10 +351,10 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           type="button"
           onClick={() => setActiveOption((prev) => (prev === 'map' ? 'none' : 'map'))}
           aria-pressed={activeOption === 'map'}
-          className={`min-h-[44px] px-3 py-2 rounded-xl border-[1.5px] text-xs font-bold flex items-center justify-center gap-1.5 text-center transition-colors ${
+          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 text-center transition-colors ${
             activeOption === 'map'
-              ? 'bg-[#1B4332] border-[#1B4332] text-white'
-              : 'bg-white border-[#1B4332]/50 text-[#1B4332] hover:bg-emerald-50'
+              ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+              : 'bg-white border-[#2C4A1E]/40 text-[#2C4A1E] hover:bg-[#EEF4EA]'
           }`}
         >
           <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -365,10 +365,10 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           type="button"
           onClick={() => setActiveOption((prev) => (prev === 'manual' ? 'none' : 'manual'))}
           aria-pressed={activeOption === 'manual'}
-          className={`min-h-[44px] px-3 py-2 rounded-xl border-[1.5px] text-xs font-bold flex items-center justify-center gap-1.5 text-center transition-colors ${
+          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 text-center transition-colors ${
             activeOption === 'manual'
-              ? 'bg-[#1B4332] border-[#1B4332] text-white'
-              : 'bg-white border-[#1B4332]/50 text-[#1B4332] hover:bg-emerald-50'
+              ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+              : 'bg-white border-[#2C4A1E]/40 text-[#2C4A1E] hover:bg-[#EEF4EA]'
           }`}
         >
           <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -378,19 +378,19 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
 
       {/* Option 3: Direct Coordinate Input */}
       {activeOption === 'manual' && (
-        <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-3">
+        <div className="p-3.5 rounded-xl bg-white border border-[#E5E2D9] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#0F172A]">
+            <span className="text-xs font-bold text-[#141815]">
               Masukkan Koordinat Kebun/Lahan (Desimal)
             </span>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-[#57534E]">
               Lokasi peta otomatis mengikuti angka yang dimasukkan
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="coord-lat" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="coord-lat" className="block text-xs font-bold text-[#141815] mb-1">
                 Latitude (Lintang)
               </label>
               <input
@@ -400,11 +400,11 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
                 value={latInput}
                 onChange={(e) => handlePasteQuickCoord(e.target.value)}
                 placeholder="Contoh: 0.46342"
-                className="w-full min-h-[44px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-mono font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-mono font-semibold text-[#141815] tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="coord-lng" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="coord-lng" className="block text-xs font-bold text-[#141815] mb-1">
                 Longitude (Bujur)
               </label>
               <input
@@ -414,7 +414,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
                 value={lngInput}
                 onChange={(e) => handleCoordTextChange(latInput, e.target.value)}
                 placeholder="Contoh: 100.81574"
-                className="w-full min-h-[44px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-mono font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-mono font-semibold text-[#141815] tabular-nums"
               />
             </div>
           </div>
@@ -431,21 +431,21 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
       {showMapSurface && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="text-slate-700 font-medium flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#1B4332] shrink-0" aria-hidden="true" />
+            <div className="text-[#57534E] font-medium flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#2C4A1E] shrink-0" aria-hidden="true" />
               <span>
                 Ketuk area kebun pada peta atau geser pin hijau untuk menetapkan lokasi tepat.
               </span>
             </div>
 
-            <div className="inline-flex bg-white border border-slate-300 rounded-lg p-0.5 shrink-0">
+            <div className="inline-flex bg-white border border-[#D6D2C5] rounded-lg p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setMapTypeId('hybrid')}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 ${
                   mapTypeId === 'hybrid'
-                    ? 'bg-[#1B4332] text-white'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-[#2C4A1E] text-white'
+                    : 'text-[#57534E] hover:bg-[#F4F3EE]'
                 }`}
               >
                 <Satellite className="w-3 h-3" aria-hidden="true" />
@@ -456,8 +456,8 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
                 onClick={() => setMapTypeId('roadmap')}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-bold ${
                   mapTypeId === 'roadmap'
-                    ? 'bg-[#1B4332] text-white'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-[#2C4A1E] text-white'
+                    : 'text-[#57534E] hover:bg-[#F4F3EE]'
                 }`}
               >
                 Peta Jalan
@@ -480,7 +480,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
               />
             </APIProvider>
           ) : (
-            <div className="p-4 rounded-xl bg-[#FDF6E7] border border-[#B58328] text-xs text-[#7A5512]">
+            <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 text-xs text-[#78350F]">
               Kunci Google Maps belum aktif di environment ini. Gunakan opsi <strong>Ambil Koordinat GPS</strong> atau <strong>Masukkan Koordinat Kebun/Lahan</strong> di atas.
             </div>
           )}
@@ -488,7 +488,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
       )}
 
       {statusNotice && (
-        <div className="text-xs font-medium text-slate-700 break-words">
+        <div className="text-xs font-medium text-[#57534E] break-words">
           {statusNotice}
         </div>
       )}

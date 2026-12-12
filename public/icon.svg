@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2C4A1E" />
+      <stop offset="100%" stop-color="#1E3514" />
+    </linearGradient>
+    <linearGradient id="cobGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="55%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#84CC16" />
+      <stop offset="100%" stop-color="#4D7C0F" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full rounded emblem base -->
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="url(#bgGrad)" />
+  <rect x="24" y="24" width="464" height="464" rx="88" fill="none" stroke="#F59E0B" stroke-opacity="0.32" stroke-width="6" />
+
+  <!-- Subtle radial highlight -->
+  <circle cx="256" cy="236" r="168" fill="#FEF3C7" fill-opacity="0.06" />
+
+  <!-- Corn Cob Body -->
+  <path d="M256 98 C298 98 326 144 326 228 C326 306 296 364 256 364 C216 364 186 306 186 228 C186 144 214 98 256 98 Z" fill="url(#cobGrad)" />
+
+  <!-- Kernel Grid Texture -->
+  <g fill="#FEF9C3" fill-opacity="0.58">
+    <rect x="214" y="142" width="22" height="18" rx="7" />
+    <rect x="245" y="138" width="22" height="18" rx="7" />
+    <rect x="276" y="142" width="22" height="18" rx="7" />
+
+    <rect x="206" y="172" width="24" height="20" rx="7" />
+    <rect x="244" y="170" width="24" height="20" rx="7" />
+    <rect x="282" y="172" width="24" height="20" rx="7" />
+
+    <rect x="204" y="204" width="24" height="20" rx="7" />
+    <rect x="244" y="204" width="24" height="20" rx="7" />
+    <rect x="284" y="204" width="24" height="20" rx="7" />
+
+    <rect x="206" y="236" width="24" height="20" rx="7" />
+    <rect x="244" y="236" width="24" height="20" rx="7" />
+    <rect x="282" y="236" width="24" height="20" rx="7" />
+
+    <rect x="212" y="268" width="22" height="19" rx="7" />
+    <rect x="245" y="268" width="22" height="19" rx="7" />
+    <rect x="278" y="268" width="22" height="19" rx="7" />
+  </g>
+
+  <!-- Left Husk Leaf -->
+  <path d="M254 398 C194 388 134 334 118 242 C156 266 196 312 238 352 C246 364 252 380 254 398 Z" fill="url(#leafGrad)" />
+  <!-- Right Husk Leaf -->
+  <path d="M258 398 C318 388 378 334 394 242 C356 266 316 312 274 352 C266 364 260 380 258 398 Z" fill="url(#leafGrad)" />
+  <!-- Front Base Husk -->
+  <path d="M180 338 C206 376 232 404 256 418 C280 404 306 376 332 338 C306 356 282 364 256 364 C230 364 206 356 180 338 Z" fill="#65A30D" />
+  <!-- Stem -->
+  <rect x="246" y="402" width="20" height="28" rx="8" fill="#4D7C0F" />
+</svg>

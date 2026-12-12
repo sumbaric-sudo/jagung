@@ -1,24 +1,43 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-canvas: #F8FAFC;
+  --color-canvas: #FAFAF7;
   --color-surface: #FFFFFF;
-  --color-forest: #1B4332;
-  --color-emerald-action: #2D6A4F;
-  --color-amber-alert: #B58328;
-  --color-amber-bg: #FDF6E7;
+  --color-note: #F4F3EE;
+  --color-hairline: #E5E2D9;
+  --color-forest: #2C4A1E;
+  --color-emerald-action: #3D632B;
+  --color-maize-gold: #B45309;
+  --color-maize-bg: #FEF3C7;
+  --color-amber-alert: #B45309;
+  --color-amber-bg: #FEF3C7;
   --color-crimson-danger: #9B2226;
   --color-crimson-bg: #FDECEC;
-  --color-ink: #0F172A;
+  --color-ink: #141815;
+  --color-muted: #57534E;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: #FAFAF7;
+    color: #141815;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
   }
 
   h1, h2 {
@@ -28,6 +47,15 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Prevent iOS Safari automatic zoom when tapping form fields (<16px) */
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
 }
 
 /* Custom sunlight-readable focus ring */
@@ -36,7 +64,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #1B4332;
+  outline: 2px solid #2C4A1E;
   outline-offset: 2px;
 }
 
@@ -46,3 +74,38 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #141815 !important;
+  }
+
+  aside,
+  header,
+  nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  table,
+  tr,
+  article,
+  section {
+    break-inside: avoid;
+  }
+}
+

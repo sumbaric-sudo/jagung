@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
+  Archive,
+  ArchiveRestore,
   CheckCircle2,
   CloudRain,
   Compass,
@@ -9,13 +12,25 @@ import {
   ShieldCheck,
   Sprout,
   Sun,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
-import type { BlockProfileUpdates, UserCoordinates } from '../store/useFarmStore';
+import {
+  getVarietyCatalogItem,
+  PLANTING_SPACING_PRESETS,
+} from '../data/fertilizerKnowledge';
+import type {
+  BlockProfileUpdates,
+  StartNewSeasonInput,
+  UserCoordinates,
+  WeatherForecastExtras,
+} from '../store/useFarmStore';
 import type {
   BlockProfile,
+  PlantingSpacingId,
   SeedStatus,
+  SeedVarietyType,
   SoilType,
   Topography,
   TreatmentCohort,
@@ -23,12 +38,25 @@ import type {
   WeatherState,
   WeatherWindowStatus,
 } from '../types/agronomy';
+import { formatIdr, getActiveSeasonNumber } from '../utils/farmMetrics';
+import { fetchOpenMeteoWeather } from '../utils/weatherService';
 import { GardenLocationPicker } from './GardenLocationPicker';
+import { PWAInstallButton } from './PWAInstallButton';
+import { CornVarietySelector } from './pupuk/CornVarietySelector';
+
+export interface BlockRecordCountSummary {
+  harvests: number;
+  fertilizations: number;
+  cashbook: number;
+  diagnostics: number;
+}
 
 interface ProfileSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   blocks: BlockProfile[];
+  archivedBlocks?: BlockProfile[];
+  recordCountsByBlock?: Record<string, BlockRecordCountSummary>;
   activeBlockId: string;
   userDisplayName: string;
   userEmail: string;
@@ -36,27 +64,28 @@ interface ProfileSettingsModalProps {
   weather: WeatherState;
   userCoords: UserCoordinates | null;
   onSaveBlockProfile: (blockId: string, updates: BlockProfileUpdates) => void;
+  onStartNewSeason?: (blockId: string, params: StartNewSeasonInput) => void;
+  onArchiveBlock?: (blockId: string) => void;
+  onRestoreBlock?: (blockId: string) => void;
+  onDeleteBlock?: (blockId: string) => void;
   onUpdateWeather: (
     status: WeatherWindowStatus,
     rainfall7d: number,
     dryDays: number,
-    coords?: UserCoordinates | null
+    coords?: UserCoordinates | null,
+    extras?: WeatherForecastExtras
   ) => void;
   onResetLocationOnboarding: () => void;
 }
 
 type ModalTab = 'garden' | 'account_weather';
 
-function classifyWeather(rainfall7d: number, dryDays: number): WeatherWindowStatus {
-  if (rainfall7d > 120) return 'DELAY_HEAVY_RAIN';
-  if (dryDays >= 10 || (dryDays >= 7 && rainfall7d < 15)) return 'DELAY_DROUGHT';
-  return 'OPTIMAL';
-}
-
 export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   isOpen,
   onClose,
   blocks,
+  archivedBlocks = [],
+  recordCountsByBlock = {},
   activeBlockId,
   userDisplayName,
   userEmail,
@@ -64,55 +93,79 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   weather,
   userCoords,
   onSaveBlockProfile,
+  onStartNewSeason,
+  onArchiveBlock,
+  onRestoreBlock,
+  onDeleteBlock,
   onUpdateWeather,
   onResetLocationOnboarding,
 }) => {
   const [tab, setTab] = useState<ModalTab>('garden');
   const [editBlockId, setEditBlockId] = useState<string>(activeBlockId || blocks[0]?.id || '');
+  const [pendingDeleteBlockId, setPendingDeleteBlockId] = useState<string | null>(null);
 
-  // Garden profile form fields
   const [farmerName, setFarmerName] = useState('');
   const [blockName, setBlockName] = useState('');
   const [villageName, setVillageName] = useState('');
   const [groupCode, setGroupCode] = useState('');
-  const [cohort, setCohort] = useState<TreatmentCohort>('PERLAKUAN_PMH_UTAMA');
+  const [cohort, setCohort] = useState<TreatmentCohort>('PERLAKUAN_BUDIDAYA_TERPADU');
   const [areaHa, setAreaHa] = useState('');
-  const [totalPalms, setTotalPalms] = useState('');
-  const [plantingYear, setPlantingYear] = useState('');
-  const [soilType, setSoilType] = useState<SoilType>('pmk');
+  const [plantingDate, setPlantingDate] = useState('');
+  const [varietyType, setVarietyType] = useState<SeedVarietyType>('hibrida');
+  const [varietyCode, setVarietyCode] = useState<string>('BISI_18');
+  const [varietyName, setVarietyName] = useState<string>('BISI-18 (Hibrida)');
+  const [plantingSpacing, setPlantingSpacing] = useState<PlantingSpacingId>('75x20');
+  const [totalPlants, setTotalPlants] = useState('');
+  const [soilType, setSoilType] = useState<SoilType>('mineral_fertile');
   const [topography, setTopography] = useState<Topography>('flat');
   const [seedStatus, setSeedStatus] = useState<SeedStatus>('certified');
   const [coords, setCoords] = useState<UserCoordinates | null>(null);
   const [formError, setFormError] = useState('');
 
-  // Location & weather re-detection state
+  // New Planting Season form state
+  const [showNewSeasonPanel, setShowNewSeasonPanel] = useState(false);
+  const [nextSeasonDate, setNextSeasonDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [nextSeasonVarietyType, setNextSeasonVarietyType] = useState<SeedVarietyType>('hibrida');
+  const [nextSeasonVarietyCode, setNextSeasonVarietyCode] = useState<string>('BISI_18');
+  const [nextSeasonVarietyName, setNextSeasonVarietyName] = useState<string>('BISI-18 (Hibrida)');
+  const [nextSeasonNote, setNextSeasonNote] = useState('');
+
   const [detectingLoc, setDetectingLoc] = useState(false);
   const [locNotice, setLocNotice] = useState('');
   const [locError, setLocError] = useState('');
 
   const selectedBlock = blocks.find((b) => b.id === editBlockId) ?? blocks[0];
 
-  // Sync active block when modal opens
   useEffect(() => {
     if (!isOpen) return;
     setTab('garden');
     setEditBlockId(activeBlockId || blocks[0]?.id || '');
+    setShowNewSeasonPanel(false);
+    setPendingDeleteBlockId(null);
+    setNextSeasonNote('');
     setFormError('');
     setLocError('');
     setLocNotice('');
   }, [isOpen, activeBlockId, blocks]);
 
-  // Populate form fields whenever selected block changes while open
   useEffect(() => {
     if (!isOpen || !selectedBlock) return;
+    const resolvedVariety = getVarietyCatalogItem(
+      selectedBlock.variety_code,
+      selectedBlock.variety_type
+    );
     setFarmerName(selectedBlock.farmer_name);
     setBlockName(selectedBlock.block_name);
     setVillageName(selectedBlock.village_name);
     setGroupCode(selectedBlock.farmer_group_code);
     setCohort(selectedBlock.treatment_cohort);
     setAreaHa(String(selectedBlock.area_ha));
-    setTotalPalms(String(selectedBlock.total_palms));
-    setPlantingYear(String(selectedBlock.planting_year));
+    setPlantingDate(selectedBlock.planting_date);
+    setVarietyType(selectedBlock.variety_type);
+    setVarietyCode(resolvedVariety.code);
+    setVarietyName(selectedBlock.variety_name || resolvedVariety.name);
+    setPlantingSpacing(selectedBlock.planting_spacing);
+    setTotalPlants(String(selectedBlock.total_plants));
     setSoilType(selectedBlock.soil_type);
     setTopography(selectedBlock.topography);
     setSeedStatus(selectedBlock.seed_status);
@@ -121,12 +174,18 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         ? { lat: selectedBlock.center_lat, lng: selectedBlock.center_lng }
         : null
     );
+    setNextSeasonDate(new Date().toISOString().slice(0, 10));
+    setNextSeasonVarietyType(selectedBlock.variety_type);
+    setNextSeasonVarietyCode(resolvedVariety.code);
+    setNextSeasonVarietyName(selectedBlock.variety_name || resolvedVariety.name);
+    setNextSeasonNote('');
+    setShowNewSeasonPanel(false);
     setFormError('');
   }, [isOpen, selectedBlock]);
 
   if (!isOpen) return null;
 
-  const handleSaveGarden = (e: React.FormEvent) => {
+  const handleSavePlot = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBlock) return;
     setFormError('');
@@ -136,35 +195,34 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     const cleanVillage = villageName.trim();
     const cleanGroup = groupCode.trim().toUpperCase();
     const areaNum = Number(areaHa);
-    const palmsNum = Math.round(Number(totalPalms));
-    const yearNum = Math.round(Number(plantingYear));
+    const plantsNum = Math.round(Number(totalPlants));
 
     if (!cleanFarmer || cleanFarmer.length > 120) {
-      setFormError('Nama petani / pemilik kebun wajib diisi (maksimal 120 karakter).');
+      setFormError('Nama petani / pemilik lahan wajib diisi (maksimal 120 karakter).');
       return;
     }
     if (!cleanBlock || cleanBlock.length > 120) {
-      setFormError('Nama blok / kebun wajib diisi (maksimal 120 karakter).');
+      setFormError('Nama petak / lahan wajib diisi (maksimal 120 karakter).');
       return;
     }
     if (!cleanVillage || cleanVillage.length > 120) {
-      setFormError('Desa / kecamatan kebun wajib diisi (maksimal 120 karakter).');
+      setFormError('Desa / kecamatan lahan wajib diisi (maksimal 120 karakter).');
       return;
     }
     if (!cleanGroup || cleanGroup.length > 64) {
-      setFormError('Kelompok tani / KUD wajib diisi (maksimal 64 karakter).');
+      setFormError('Kelompok tani wajib diisi (maksimal 64 karakter).');
       return;
     }
     if (!Number.isFinite(areaNum) || areaNum <= 0 || areaNum > 10000) {
       setFormError('Luas lahan wajib berada di antara 0,1 sampai 10.000 hektar.');
       return;
     }
-    if (!Number.isFinite(palmsNum) || palmsNum < 1 || palmsNum > 1000000) {
-      setFormError('Jumlah pokok sawit wajib berada di antara 1 sampai 1.000.000 pohon.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(plantingDate)) {
+      setFormError('Tanggal tanam wajib diisi (YYYY-MM-DD).');
       return;
     }
-    if (!Number.isFinite(yearNum) || yearNum < 1970 || yearNum > 2100) {
-      setFormError('Tahun tanam wajib berada di rentang 1970–2100.');
+    if (!Number.isFinite(plantsNum) || plantsNum < 1 || plantsNum > 500000000) {
+      setFormError('Populasi tanaman jagung wajib antara 1 sampai 500.000.000 tanaman.');
       return;
     }
 
@@ -175,8 +233,12 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       treatment_cohort: cohort,
       block_name: cleanBlock,
       area_ha: areaNum,
-      planting_year: yearNum,
-      total_palms: palmsNum,
+      planting_date: plantingDate,
+      planting_spacing: plantingSpacing,
+      variety_type: varietyType,
+      variety_code: varietyCode,
+      variety_name: varietyName,
+      total_plants: plantsNum,
       soil_type: soilType,
       topography,
       seed_status: seedStatus,
@@ -204,32 +266,23 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         const resolvedCoords = { lat, lng };
 
         try {
-          const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&daily=precipitation_sum&past_days=7&forecast_days=1&timezone=auto`;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error('Gagal membaca curah hujan lokal');
-          const data = (await res.json()) as {
-            daily?: { precipitation_sum?: Array<number | null> };
-          };
-          const rawSums = data.daily?.precipitation_sum ?? [];
-          const past7 = rawSums.slice(0, 7).map((v) => (typeof v === 'number' ? v : 0));
-          const rainfall7d = Math.round(past7.reduce((sum, v) => sum + v, 0));
-
-          let dryDays = 0;
-          for (let i = past7.length - 1; i >= 0; i--) {
-            if (past7[i] < 1) {
-              dryDays++;
-            } else {
-              break;
+          const snap = await fetchOpenMeteoWeather(lat, lng);
+          onUpdateWeather(
+            snap.status,
+            snap.rainfall_7d_mm,
+            snap.dry_days_consecutive,
+            resolvedCoords,
+            {
+              forecast_days: snap.forecast_days,
+              forecast_48h_mm: snap.forecast_48h_mm,
+              drying_window_label: snap.drying_window_label,
             }
-          }
-
-          const status = classifyWeather(rainfall7d, dryDays);
-          onUpdateWeather(status, rainfall7d, dryDays, resolvedCoords);
+          );
           setLocNotice(
-            `Lokasi & cuaca diperbarui (${lat.toFixed(4)}, ${lng.toFixed(4)}) · Curah hujan 7 hari: ${rainfall7d} mm.`
+            `Lokasi & prakiraan 5 hari diperbarui (${lat.toFixed(4)}, ${lng.toFixed(4)}) · Curah hujan 7 hari: ${snap.rainfall_7d_mm} mm.`
           );
         } catch {
-          onUpdateWeather('OPTIMAL', 54, 2, resolvedCoords);
+          onUpdateWeather('OPTIMAL', 48, 2, resolvedCoords);
           setLocNotice(
             `Koordinat GPS diperbarui (${lat.toFixed(4)}, ${lng.toFixed(4)}) dengan estimasi cuaca optimal.`
           );
@@ -249,53 +302,52 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-50 bg-[#141815]/50 backdrop-blur-[1px] flex items-end md:items-center justify-center p-0 md:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-modal-title"
     >
-      <div className="bg-white w-full max-w-2xl max-h-[92vh] rounded-2xl border-[1.5px] border-[#CBD5E1] shadow-xl flex flex-col overflow-hidden">
-        {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+      <div className="bg-white w-full md:max-w-2xl max-h-[92dvh] rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] shadow-xl flex flex-col overflow-hidden">
+        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+        <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] flex items-start justify-between gap-3 shrink-0">
           <div>
-            <h2 id="profile-modal-title" className="text-lg sm:text-xl font-extrabold text-[#0F172A]">
-              Profil &amp; Data Kebun / Lahan
+            <h2 id="profile-modal-title" className="text-lg sm:text-xl font-extrabold text-[#141815]">
+              Profil &amp; Data Lahan Jagung
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Perbaiki data petani, informasi lahan, koordinat peta, atau kondisi lokasi awal jika ada kesalahan input.
+            <p className="text-xs sm:text-sm text-[#57534E] mt-0.5">
+              Perbarui tanggal tanam, varietas, jarak tanam, koordinat peta, atau kondisi cuaca setempat.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup jendela profil"
-            className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600 shrink-0"
+            className="min-h-[44px] min-w-[44px] rounded-xl border border-[#E5E2D9] hover:bg-[#F4F3EE] flex items-center justify-center text-[#57534E] shrink-0"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Modal Sub-Tabs */}
-        <div className="px-5 pt-3 pb-2 border-b border-slate-200 bg-[#F8FAFC] flex items-center gap-2 shrink-0 overflow-x-auto">
+        <div className="px-5 pt-3 pb-2 border-b border-[#E5E2D9] bg-[#F4F3EE] flex items-center gap-2 shrink-0 overflow-x-auto">
           <button
             type="button"
             onClick={() => setTab('garden')}
             className={`min-h-[42px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors ${
               tab === 'garden'
-                ? 'bg-[#1B4332] border-[#1B4332] text-white'
-                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                : 'bg-white border-[#D6D2C5] text-[#141815] hover:bg-[#FAFAF7]'
             }`}
           >
             <Sprout className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Data Kebun &amp; Lahan</span>
+            <span>Data Petak &amp; Lahan</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('account_weather')}
             className={`min-h-[42px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors ${
               tab === 'account_weather'
-                ? 'bg-[#1B4332] border-[#1B4332] text-white'
-                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                : 'bg-white border-[#D6D2C5] text-[#141815] hover:bg-[#FAFAF7]'
             }`}
           >
             <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -303,28 +355,31 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto space-y-5">
           {tab === 'garden' ? (
-            !selectedBlock ? (
-              <div className="p-6 rounded-xl border border-slate-200 bg-[#F8FAFC] text-center text-sm text-slate-600">
-                Belum ada blok kebun yang dapat diedit.
+            <div className="space-y-5">
+            {!selectedBlock ? (
+              <div className="p-5 rounded-xl border border-[#E5E2D9] bg-[#F4F3EE] text-center text-sm text-[#57534E]">
+                {archivedBlocks.length > 0
+                  ? 'Tidak ada petak aktif saat ini. Pulihkan petak di bagian Arsip Petak di bawah.'
+                  : 'Belum ada petak lahan yang dapat diedit.'}
               </div>
             ) : (
-              <form onSubmit={handleSaveGarden} className="space-y-4">
+              <>
+              <form onSubmit={handleSavePlot} className="space-y-4">
                 {blocks.length > 1 && (
-                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-[#2D6A4F]/30 space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/25 space-y-1.5">
                     <label
                       htmlFor="profile-block-select"
-                      className="block text-xs font-extrabold uppercase tracking-wide text-[#1B4332]"
+                      className="block text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]"
                     >
-                      Pilih Blok Kebun yang Ingin Diubah
+                      Pilih Petak Lahan yang Ingin Diubah
                     </label>
                     <select
                       id="profile-block-select"
                       value={selectedBlock.id}
                       onChange={(e) => setEditBlockId(e.target.value)}
-                      className="w-full min-h-[46px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-bold text-[#0F172A]"
+                      className="w-full min-h-[46px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-bold text-[#141815]"
                     >
                       {blocks.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -335,10 +390,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 [&>div]:min-w-0">
                   <div>
-                    <label htmlFor="prof-farmer" className="block text-xs font-bold text-slate-700 mb-1">
-                      Nama Petani / Pemilik Kebun
+                    <label htmlFor="prof-farmer" className="block text-xs font-bold text-[#141815] mb-1">
+                      Nama Petani / Pemilik Lahan
                     </label>
                     <input
                       id="prof-farmer"
@@ -346,13 +401,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       required
                       value={farmerName}
                       onChange={(e) => setFarmerName(e.target.value)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="prof-block" className="block text-xs font-bold text-slate-700 mb-1">
-                      Nama Blok / Kebun
+                    <label htmlFor="prof-block" className="block text-xs font-bold text-[#141815] mb-1">
+                      Nama Petak / Lahan
                     </label>
                     <input
                       id="prof-block"
@@ -360,13 +415,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       required
                       value={blockName}
                       onChange={(e) => setBlockName(e.target.value)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="prof-village" className="block text-xs font-bold text-slate-700 mb-1">
-                      Desa / Kecamatan Kebun
+                    <label htmlFor="prof-village" className="block text-xs font-bold text-[#141815] mb-1">
+                      Desa / Kecamatan Lahan
                     </label>
                     <input
                       id="prof-village"
@@ -374,13 +429,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       required
                       value={villageName}
                       onChange={(e) => setVillageName(e.target.value)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="prof-group" className="block text-xs font-bold text-slate-700 mb-1">
-                      Kelompok Tani / KUD
+                    <label htmlFor="prof-group" className="block text-xs font-bold text-[#141815] mb-1">
+                      Kelompok Tani / Poktan
                     </label>
                     <input
                       id="prof-group"
@@ -388,12 +443,40 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       required
                       value={groupCode}
                       onChange={(e) => setGroupCode(e.target.value)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <CornVarietySelector
+                      idPrefix="prof"
+                      varietyType={varietyType}
+                      varietyCode={varietyCode}
+                      compact
+                      onChange={(next) => {
+                        setVarietyType(next.varietyType);
+                        setVarietyCode(next.varietyCode);
+                        setVarietyName(next.varietyName);
+                      }}
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="prof-area" className="block text-xs font-bold text-slate-700 mb-1">
+                    <label htmlFor="prof-planting-date" className="block text-xs font-bold text-[#141815] mb-1">
+                      Tanggal Tanam
+                    </label>
+                    <input
+                      id="prof-planting-date"
+                      type="date"
+                      required
+                      value={plantingDate}
+                      onChange={(e) => setPlantingDate(e.target.value)}
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="prof-area" className="block text-xs font-bold text-[#141815] mb-1">
                       Luas Lahan (Hektar)
                     </label>
                     <input
@@ -404,102 +487,106 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       required
                       value={areaHa}
                       onChange={(e) => setAreaHa(e.target.value)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="prof-palms" className="block text-xs font-bold text-slate-700 mb-1">
-                      Jumlah Pokok Sawit (Pohon)
+                    <label htmlFor="prof-spacing" className="block text-xs font-bold text-[#141815] mb-1">
+                      Jarak Tanam
+                    </label>
+                    <select
+                      id="prof-spacing"
+                      value={plantingSpacing}
+                      onChange={(e) => setPlantingSpacing(e.target.value as PlantingSpacingId)}
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+                    >
+                      {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
+                        <option key={sp.id} value={sp.id}>
+                          {sp.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="prof-plants" className="block text-xs font-bold text-[#141815] mb-1">
+                      Populasi Tanaman
                     </label>
                     <input
-                      id="prof-palms"
+                      id="prof-plants"
                       type="number"
                       min="1"
                       required
-                      value={totalPalms}
-                      onChange={(e) => setTotalPalms(e.target.value)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
+                      value={totalPlants}
+                      onChange={(e) => setTotalPlants(e.target.value)}
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="prof-year" className="block text-xs font-bold text-slate-700 mb-1">
-                      Tahun Tanam
-                    </label>
-                    <input
-                      id="prof-year"
-                      type="number"
-                      min="1970"
-                      max="2100"
-                      required
-                      value={plantingYear}
-                      onChange={(e) => setPlantingYear(e.target.value)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="prof-soil" className="block text-xs font-bold text-slate-700 mb-1">
-                      Jenis Tanah
+                    <label htmlFor="prof-soil" className="block text-xs font-bold text-[#141815] mb-1">
+                      Jenis Tanah / Tipologi
                     </label>
                     <select
                       id="prof-soil"
                       value={soilType}
                       onChange={(e) => setSoilType(e.target.value as SoilType)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                     >
-                      <option value="pmk">PMK / Podsolik Merah Kuning</option>
-                      <option value="mineral_fertile">Mineral Subur (Aluvial)</option>
+                      <option value="mineral_fertile">Mineral Subur / Irigasi</option>
+                      <option value="pmk">Lahan Kering Masam / PMK</option>
                       <option value="sandy">Tanah Berpasir</option>
-                      <option value="peat">Lahan Gambut</option>
+                      <option value="tidal_swamp">Lahan Pasang Surut / Rawa Lebak</option>
                     </select>
                   </div>
 
                   <div>
-                    <label htmlFor="prof-topo" className="block text-xs font-bold text-slate-700 mb-1">
+                    <label htmlFor="prof-topo" className="block text-xs font-bold text-[#141815] mb-1">
                       Topografi Lahan
                     </label>
                     <select
                       id="prof-topo"
                       value={topography}
                       onChange={(e) => setTopography(e.target.value as Topography)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                     >
                       <option value="flat">Datar (&lt;8%)</option>
                       <option value="undulating">Bergelombang (8–15%)</option>
-                      <option value="hilly">Berbukit (&gt;15%)</option>
+                      <option value="hilly">Berbukit / Teras (&gt;15%)</option>
                     </select>
                   </div>
 
-                  <div>
-                    <label htmlFor="prof-seed" className="block text-xs font-bold text-slate-700 mb-1">
-                      Asal Bibit
+                  <div className="sm:col-span-2">
+                    <label htmlFor="prof-seed" className="block text-xs font-bold text-[#141815] mb-1">
+                      Mutu Benih
                     </label>
                     <select
                       id="prof-seed"
                       value={seedStatus}
                       onChange={(e) => setSeedStatus(e.target.value as SeedStatus)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                     >
-                      <option value="certified">Bibit Unggul Bersertifikat (DxP)</option>
-                      <option value="non_certified">Bibit Non-Sertifikat / Asal Tidak Diketahui</option>
+                      <option value="certified">Benih Unggul Bersertifikat</option>
+                      <option value="non_certified">Benih Turunan / Non-Sertifikat (75%)</option>
                     </select>
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label htmlFor="prof-cohort" className="block text-xs font-bold text-slate-700 mb-1">
+                    <label htmlFor="prof-cohort" className="block text-xs font-bold text-[#141815] mb-1">
                       Program Pendampingan
                     </label>
                     <select
                       id="prof-cohort"
                       value={cohort}
                       onChange={(e) => setCohort(e.target.value as TreatmentCohort)}
-                      className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                     >
-                      <option value="PERLAKUAN_PMH_UTAMA">Pemupukan Smart PMH</option>
-                      <option value="DEMPLOT_PENDAMPINGAN">Demplot Pendampingan</option>
-                      <option value="BLOK_KONTROL_SWADAYA">Kebun Swadaya / Mandiri</option>
+                      <option value="PERLAKUAN_BUDIDAYA_TERPADU">
+                        Perlakuan Budidaya Terpadu (BWD + PUTK)
+                      </option>
+                      <option value="DEMPLOT_PENDAMPINGAN">Demplot Pendampingan Kelompok</option>
+                      <option value="BLOK_KONTROL_SWADAYA">Petak Kontrol Swadaya / Mandiri</option>
                     </select>
                   </div>
                 </div>
@@ -508,7 +595,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   key={selectedBlock.id}
                   coords={coords}
                   onChangeCoords={setCoords}
-                  helperText="Ubah titik lokasi kebun dengan GPS, klik di Google Maps, atau ketik koordinat lintang & bujur."
+                  helperText="Ubah titik lokasi petak jagung dengan GPS, klik di Google Maps, atau ketik koordinat lintang & bujur."
                 />
 
                 {coords && (
@@ -516,9 +603,9 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setCoords(null)}
-                      className="text-xs font-semibold text-slate-600 hover:text-[#9B2226] underline"
+                      className="text-xs font-semibold text-[#57534E] hover:text-[#9B2226] underline"
                     >
-                      Kosongkan koordinat blok ini
+                      Kosongkan koordinat petak ini
                     </button>
                   </div>
                 )}
@@ -532,84 +619,419 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2 border-t border-slate-200">
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2 border-t border-[#E5E2D9]">
                   <button
                     type="button"
                     onClick={onClose}
-                    className="min-h-[48px] px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700"
+                    className="min-h-[48px] px-5 py-2.5 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-sm font-bold text-[#141815]"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-bold flex items-center justify-center gap-2"
+                    className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center justify-center gap-2"
                   >
                     <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    <span>Simpan Perubahan Kebun</span>
+                    <span>Simpan Perubahan Lahan</span>
                   </button>
                 </div>
               </form>
-            )
-          ) : (
-            /* Tab 2: Account & Location / Weather */
-            <div className="space-y-5">
-              {/* Google Account Summary */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-[#F8FAFC] space-y-2.5">
+
+              {/* Musim Tanam & Arsip Siklus */}
+              <div className="p-4 rounded-2xl border border-[#E5E2D9] bg-[#FAFAF7] space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
+                      <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Musim Tanam &amp; Arsip Siklus</span>
+                    </div>
+                    <p className="text-xs text-[#57534E] mt-0.5 tabular-nums">
+                      Siklus berjalan: <strong>Musim Tanam ke-{getActiveSeasonNumber(selectedBlock)}</strong> ·
+                      Mulai tanam: <strong>{selectedBlock.planting_date}</strong>
+                    </p>
+                  </div>
+                  {onStartNewSeason && (
+                    <button
+                      type="button"
+                      onClick={() => setShowNewSeasonPanel((v) => !v)}
+                      className="min-h-[42px] px-3.5 py-1.5 rounded-xl border border-[#2C4A1E] bg-white hover:bg-[#EEF4EA] text-xs font-bold text-[#2C4A1E] shrink-0"
+                    >
+                      {showNewSeasonPanel ? 'Tutup Form Musim Baru' : 'Mulai Musim Tanam Baru'}
+                    </button>
+                  )}
+                </div>
+
+                {showNewSeasonPanel && onStartNewSeason && (
+                  <div className="p-3.5 rounded-xl border border-[#2C4A1E]/30 bg-white space-y-3">
+                    <div className="text-xs text-[#57534E] leading-relaxed">
+                      Menutup dan mengarsipkan ringkasan hasil, kepatuhan, dan margin{' '}
+                      <strong className="text-[#141815]">
+                        Musim Tanam ke-{getActiveSeasonNumber(selectedBlock)}
+                      </strong>{' '}
+                      agar perhitungan musim baru (MT {getActiveSeasonNumber(selectedBlock) + 1}) bersih dan terpisah.
+                      Riwayat lama tetap dapat dilihat pada filter musim.
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="next-season-date" className="block text-xs font-bold text-[#141815] mb-1">
+                          Tanggal Tanam Musim Baru
+                        </label>
+                        <input
+                          id="next-season-date"
+                          type="date"
+                          value={nextSeasonDate}
+                          onChange={(e) => setNextSeasonDate(e.target.value)}
+                          className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="next-season-note" className="block text-xs font-bold text-[#141815] mb-1">
+                          Catatan Penutupan MT {getActiveSeasonNumber(selectedBlock)} (Opsional)
+                        </label>
+                        <input
+                          id="next-season-note"
+                          type="text"
+                          value={nextSeasonNote}
+                          onChange={(e) => setNextSeasonNote(e.target.value)}
+                          placeholder="Mis. panen selesai, lahan olah sempurna"
+                          className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm text-[#141815]"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <CornVarietySelector
+                          idPrefix="next-season"
+                          varietyType={nextSeasonVarietyType}
+                          varietyCode={nextSeasonVarietyCode}
+                          compact
+                          onChange={(next) => {
+                            setNextSeasonVarietyType(next.varietyType);
+                            setNextSeasonVarietyCode(next.varietyCode);
+                            setNextSeasonVarietyName(next.varietyName);
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowNewSeasonPanel(false)}
+                        className="min-h-[42px] px-3.5 py-1.5 rounded-xl border border-[#D6D2C5] text-xs font-semibold text-[#57534E] hover:bg-[#F4F3EE]"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!/^\d{4}-\d{2}-\d{2}$/.test(nextSeasonDate)) {
+                            setFormError('Tanggal tanam musim baru wajib diisi (YYYY-MM-DD).');
+                            return;
+                          }
+                          onStartNewSeason(selectedBlock.id, {
+                            newPlantingDate: nextSeasonDate,
+                            varietyType: nextSeasonVarietyType,
+                            varietyCode: nextSeasonVarietyCode,
+                            varietyName: nextSeasonVarietyName,
+                            archiveNotes: nextSeasonNote,
+                          });
+                          setShowNewSeasonPanel(false);
+                          onClose();
+                        }}
+                        className="min-h-[42px] px-4 py-1.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-xs font-bold"
+                      >
+                        Arsipkan &amp; Mulai MT ke-{getActiveSeasonNumber(selectedBlock) + 1}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {selectedBlock.season_archives && selectedBlock.season_archives.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#57534E]">
+                      Arsip Musim Sebelumnya ({selectedBlock.season_archives.length})
+                    </div>
+                    <div className="space-y-1.5">
+                      {selectedBlock.season_archives.map((arch) => (
+                        <div
+                          key={arch.season_number}
+                          className="p-2.5 rounded-xl bg-white border border-[#E5E2D9] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs tabular-nums"
+                        >
+                          <div>
+                            <strong className="text-[#141815]">
+                              MT ke-{arch.season_number} · {arch.variety_name || arch.variety_type}
+                            </strong>
+                            <div className="text-[#57534E]">
+                              {arch.planting_date} s/d {arch.closed_at}
+                              {arch.notes ? ` · ${arch.notes}` : ''}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-3 font-mono font-bold text-[#141815]">
+                            <span>{arch.final_yield_ton_ha.toFixed(1)} t/ha</span>
+                            <span className="text-[#3D632B]">{arch.final_compliance_pct}% patuh</span>
+                            <span>{formatIdr(arch.final_net_margin_idr)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Arsip & Penghapusan Petak Lahan */}
+              {(onArchiveBlock || onDeleteBlock) && (() => {
+                const counts = recordCountsByBlock[selectedBlock.id] ?? {
+                  harvests: 0,
+                  fertilizations: 0,
+                  cashbook: 0,
+                  diagnostics: 0,
+                };
+                const totalRecords =
+                  counts.harvests + counts.fertilizations + counts.cashbook + counts.diagnostics;
+                const isConfirmingDelete = pendingDeleteBlockId === selectedBlock.id;
+
+                return (
+                  <div className="p-4 rounded-2xl border border-[#E5E2D9] bg-white space-y-3">
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#57534E]">
+                      <Archive className="w-4 h-4 shrink-0 text-[#B45309]" aria-hidden="true" />
+                      <span>Arsip &amp; Penghapusan Petak</span>
+                    </div>
+                    <p className="text-xs text-[#57534E] leading-relaxed">
+                      <strong>Arsipkan</strong> untuk menyembunyikan petak dari daftar aktif tanpa menghapus catatan panen, pupuk, atau kas.{' '}
+                      <strong>Hapus Permanen</strong> akan menghapus petak beserta seluruh riwayat di dalamnya secara permanen.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {onArchiveBlock && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPendingDeleteBlockId(null);
+                            onArchiveBlock(selectedBlock.id);
+                          }}
+                          className="min-h-[44px] px-4 py-2 rounded-xl border border-[#B45309]/50 bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#78350F] text-xs font-bold flex items-center gap-1.5"
+                        >
+                          <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Arsipkan Petak Ini</span>
+                        </button>
+                      )}
+
+                      {onDeleteBlock && !isConfirmingDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteBlockId(selectedBlock.id)}
+                          className="min-h-[44px] px-4 py-2 rounded-xl border border-[#9B2226]/40 bg-[#FDECEC] hover:bg-red-100 text-[#9B2226] text-xs font-bold flex items-center gap-1.5"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Hapus Permanen Petak</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {onDeleteBlock && isConfirmingDelete && (
+                      <div
+                        role="alert"
+                        className="p-3.5 rounded-xl bg-[#FDECEC] border border-[#9B2226] space-y-3"
+                      >
+                        <div className="flex items-start gap-2 text-xs text-[#9B2226]">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <div className="space-y-1">
+                            <div className="font-extrabold">
+                              Konfirmasi Hapus Permanen: &ldquo;{selectedBlock.block_name}&rdquo;
+                            </div>
+                            <p className="leading-relaxed">
+                              Tindakan ini tidak dapat dibatalkan. Total{' '}
+                              <strong className="tabular-nums">{totalRecords} catatan</strong> terkait akan ikut terhapus:{' '}
+                              <span className="font-mono font-bold tabular-nums">
+                                {counts.harvests} panen, {counts.fertilizations} pemupukan, {counts.cashbook} kas, {counts.diagnostics} field log
+                              </span>
+                              .
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeleteBlockId(null)}
+                            className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[#D6D2C5] bg-white text-xs font-bold text-[#141815]"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPendingDeleteBlockId(null);
+                              onDeleteBlock(selectedBlock.id);
+                              if (blocks.length <= 1) {
+                                onClose();
+                              }
+                            }}
+                            className="min-h-[40px] px-4 py-1.5 rounded-xl bg-[#9B2226] hover:bg-red-900 text-white text-xs font-bold flex items-center gap-1.5"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Ya, Hapus Permanen Petak Ini</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+              </>
+            )}
+
+            {/* Daftar Petak Diarsipkan */}
+            {archivedBlocks.length > 0 && (
+              <div className="p-4 rounded-2xl border border-[#B45309]/35 bg-[#FEF3C7]/45 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#1B4332]">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#78350F]">
+                    <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Petak Diarsipkan ({archivedBlocks.length})</span>
+                  </div>
+                </div>
+                <div className="space-y-2.5">
+                  {archivedBlocks.map((ab) => {
+                    const counts = recordCountsByBlock[ab.id] ?? {
+                      harvests: 0,
+                      fertilizations: 0,
+                      cashbook: 0,
+                      diagnostics: 0,
+                    };
+                    const isConfirming = pendingDeleteBlockId === ab.id;
+                    return (
+                      <div
+                        key={ab.id}
+                        className="p-3 rounded-xl bg-white border border-[#E5E2D9] space-y-2.5"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-extrabold text-[#141815] break-words">
+                              {ab.block_name} · <span className="font-semibold text-[#57534E]">{ab.farmer_name}</span>
+                            </div>
+                            <div className="text-[11px] text-[#57534E] tabular-nums">
+                              {ab.village_name} · {ab.area_ha} ha · MT {getActiveSeasonNumber(ab)}
+                              {ab.archived_at ? ` · Diarsipkan ${ab.archived_at}` : ''}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {onRestoreBlock && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingDeleteBlockId(null);
+                                  onRestoreBlock(ab.id);
+                                }}
+                                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-xs font-bold flex items-center gap-1.5"
+                              >
+                                <ArchiveRestore className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>Pulihkan Petak</span>
+                              </button>
+                            )}
+                            {onDeleteBlock && !isConfirming && (
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteBlockId(ab.id)}
+                                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#9B2226]/40 bg-[#FDECEC] text-[#9B2226] text-xs font-bold flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>Hapus</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {onDeleteBlock && isConfirming && (
+                          <div
+                            role="alert"
+                            className="p-3 rounded-xl bg-[#FDECEC] border border-[#9B2226] space-y-2 text-xs text-[#9B2226]"
+                          >
+                            <div className="font-bold">
+                              Hapus permanen &ldquo;{ab.block_name}&rdquo; beserta {counts.harvests} panen, {counts.fertilizations} pupuk, {counts.cashbook} kas, {counts.diagnostics} log?
+                            </div>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteBlockId(null)}
+                                className="min-h-[36px] px-3 py-1 rounded-lg border border-[#D6D2C5] bg-white font-bold text-[#141815]"
+                              >
+                                Batal
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingDeleteBlockId(null);
+                                  onDeleteBlock(ab.id);
+                                }}
+                                className="min-h-[36px] px-3 py-1 rounded-lg bg-[#9B2226] text-white font-bold"
+                              >
+                                Ya, Hapus Permanen
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <PWAInstallButton variant="card" />
+              <div className="p-4 rounded-xl border border-[#E5E2D9] bg-[#F4F3EE] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
                     <User className="w-4 h-4" aria-hidden="true" />
                     <span>Akun Google Terdaftar</span>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white border border-[#D6D2C5] text-xs font-bold text-[#141815]">
                     {role === 'researcher_admin' && (
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#1B4332]" aria-hidden="true" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#2C4A1E]" aria-hidden="true" />
                     )}
                     {role === 'researcher_admin' ? 'Peneliti / Owner' : 'Petani Binaan'}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <div>
-                    <div className="text-xs text-slate-500">Nama Akun Google</div>
-                    <div className="font-bold text-[#0F172A] break-words">
+                    <div className="text-xs text-[#57534E]">Nama Akun Google</div>
+                    <div className="font-bold text-[#141815] break-words">
                       {userDisplayName || '—'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-500">Email</div>
-                    <div className="font-semibold text-[#0F172A] break-all">
+                    <div className="text-xs text-[#57534E]">Email</div>
+                    <div className="font-semibold text-[#141815] break-all">
                       {userEmail || '—'}
                     </div>
                   </div>
                 </div>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#57534E]">
                   Nama petani pada laporan agronomi dapat diubah bebas pada tab{' '}
                   <button
                     type="button"
                     onClick={() => setTab('garden')}
-                    className="font-bold text-[#1B4332] underline"
+                    className="font-bold text-[#2C4A1E] underline"
                   >
-                    Data Kebun &amp; Lahan
+                    Data Petak &amp; Lahan
                   </button>
                   .
                 </p>
               </div>
 
-              {/* Weather & Location Settings */}
-              <div className="p-4 rounded-xl border-[1.5px] border-slate-200 space-y-4">
+              <div className="p-4 rounded-xl border border-[#E5E2D9] space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#1B4332]">
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
                       <MapPin className="w-4 h-4" aria-hidden="true" />
                       <span>Lokasi &amp; Cuaca Setempat Saat Ini</span>
                     </div>
-                    <div className="text-sm font-bold text-[#0F172A] mt-1">
+                    <div className="text-sm font-bold text-[#141815] mt-1">
                       {weather.status === 'OPTIMAL'
-                        ? 'Lembap / Optimal untuk Pemupukan'
-                        : weather.status === 'DELAY_HEAVY_RAIN'
+                        ? 'Lembap / Optimal untuk Pemupukan Jagung'
+                        : weather.status === 'HEAVY_RAIN'
                         ? 'Hujan Lebat (>120 mm) — Tunda Pemupukan'
                         : 'Kemarau / Kering — Tunda Pemupukan'}
                     </div>
-                    <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                    <div className="text-xs text-[#57534E] mt-0.5 tabular-nums">
                       Curah hujan 7 hari: <strong>{weather.rainfall_7d_mm} mm</strong> · Hari kering:{' '}
                       <strong>{weather.dry_days_consecutive} hari</strong>
                       {userCoords && (
@@ -628,7 +1050,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   type="button"
                   onClick={handleRedetectWeather}
                   disabled={detectingLoc}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
                 >
                   {detectingLoc ? (
                     <>
@@ -644,21 +1066,21 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </button>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-bold text-slate-600">
+                  <div className="text-xs font-bold text-[#57534E]">
                     Atau pilih kondisi cuaca setempat secara manual:
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => {
-                        onUpdateWeather('OPTIMAL', 54, 2);
+                        onUpdateWeather('OPTIMAL', 48, 2);
                         setLocError('');
-                        setLocNotice('Kondisi cuaca diubah ke Lembap / Optimal (54 mm).');
+                        setLocNotice('Kondisi cuaca diubah ke Lembap / Optimal (48 mm).');
                       }}
-                      className={`min-h-[46px] p-2.5 rounded-xl border-[1.5px] text-xs font-bold flex items-center justify-center gap-1.5 ${
+                      className={`min-h-[46px] p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
                         weather.status === 'OPTIMAL'
-                          ? 'bg-[#1B4332] border-[#1B4332] text-white'
-                          : 'bg-emerald-50/70 border-[#2D6A4F] text-[#1B4332]'
+                          ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                          : 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -667,12 +1089,12 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        onUpdateWeather('DELAY_HEAVY_RAIN', 148, 0);
+                        onUpdateWeather('HEAVY_RAIN', 148, 0);
                         setLocError('');
                         setLocNotice('Kondisi cuaca diubah ke Hujan Lebat (>120 mm).');
                       }}
-                      className={`min-h-[46px] p-2.5 rounded-xl border-[1.5px] text-xs font-bold flex items-center justify-center gap-1.5 ${
-                        weather.status === 'DELAY_HEAVY_RAIN'
+                      className={`min-h-[46px] p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
+                        weather.status === 'HEAVY_RAIN'
                           ? 'bg-[#9B2226] border-[#9B2226] text-white'
                           : 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
                       }`}
@@ -683,14 +1105,14 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        onUpdateWeather('DELAY_DROUGHT', 4, 16);
+                        onUpdateWeather('DROUGHT', 4, 16);
                         setLocError('');
                         setLocNotice('Kondisi cuaca diubah ke Kemarau / Kering.');
                       }}
-                      className={`min-h-[46px] p-2.5 rounded-xl border-[1.5px] text-xs font-bold flex items-center justify-center gap-1.5 ${
-                        weather.status === 'DELAY_DROUGHT'
-                          ? 'bg-[#B58328] border-[#B58328] text-white'
-                          : 'bg-[#FDF6E7] border-[#B58328] text-[#7A5512]'
+                      className={`min-h-[46px] p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
+                        weather.status === 'DROUGHT'
+                          ? 'bg-[#B45309] border-[#B45309] text-white'
+                          : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F]'
                       }`}
                     >
                       <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -700,7 +1122,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </div>
 
                 {locNotice && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-[#2D6A4F]/40 text-xs font-semibold text-[#1B4332]">
+                  <div className="p-3 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/30 text-xs font-semibold text-[#2C4A1E]">
                     {locNotice}
                   </div>
                 )}
@@ -708,14 +1130,14 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 {locError && (
                   <div
                     role="alert"
-                    className="p-3 rounded-xl bg-[#FDF6E7] border border-[#B58328] text-xs font-semibold text-[#7A5512]"
+                    className="p-3 rounded-xl bg-[#FEF3C7] border border-[#B45309] text-xs font-semibold text-[#78350F]"
                   >
                     {locError}
                   </div>
                 )}
 
-                <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <p className="text-xs text-slate-600">
+                <div className="pt-3 border-t border-[#E5E2D9] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <p className="text-xs text-[#57534E]">
                     Ingin mengulang layar pengaturan lokasi awal saat login?
                   </p>
                   <button
@@ -724,7 +1146,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       onResetLocationOnboarding();
                       onClose();
                     }}
-                    className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-[#0F172A] flex items-center justify-center gap-1.5 shrink-0"
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Ulangi Pengisian Lokasi Awal</span>

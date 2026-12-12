@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Lock, RefreshCw, Sprout, X } from 'lucide-react';
-import { HeaderBar } from './components/HeaderBar';
+import { AlertTriangle, Archive, CheckCircle2, Lock, RefreshCw, Sprout, X } from 'lucide-react';
+import { HeaderBar, SidebarRail } from './components/HeaderBar';
+import { OfflineBanner } from './components/OfflineBanner';
 import { AuthGateView } from './components/AuthGateView';
 import { OnboardingSetupView } from './components/OnboardingSetupView';
 import { BottomNav } from './components/BottomNav';
 import { BerandaView } from './components/BerandaView';
 import { KebunPupukView } from './components/KebunPupukView';
-import { DokterSawitView } from './components/DokterSawitView';
+import { DokterJagungView } from './components/DokterJagungView';
 import { PanenKasView } from './components/PanenKasView';
 import { ResearcherDashboardView } from './components/ResearcherDashboardView';
 import { ResearcherAuthModal } from './components/ResearcherAuthModal';
@@ -14,7 +15,7 @@ import { QuickActionModal, type QuickModalMode } from './components/QuickActionM
 import { ProfileSettingsModal } from './components/ProfileSettingsModal';
 import { useFirebase } from './firebase/FirebaseContext';
 import { useFarmStore } from './store/useFarmStore';
-import type { ActiveTab, UserRole } from './types/agronomy';
+import type { ActiveTab, HarvestLog, UserRole } from './types/agronomy';
 
 const GMP_QUOTA_DOCS_URL =
   'https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors';
@@ -61,20 +62,34 @@ export default function App() {
     setActiveTab,
     setSelectedBlockId,
     setWeatherCondition,
+    refreshWeatherNow,
     toggleOfflineMode,
     syncOutboxNow,
     backupBlockToCloud,
     addBlock,
     updateBlockProfile,
     updateBlockLabCorrection,
+    startNewPlantingSeason,
+    archiveBlock,
+    restoreBlock,
+    deleteBlock,
     addHarvest,
+    updateHarvest,
+    deleteHarvest,
     addFertilization,
+    updateFertilization,
+    deleteFertilization,
     addCashbookEntry,
+    updateCashbookEntry,
+    deleteCashbookEntry,
     addDiagnosticReport,
+    updateDiagnosticReport,
+    deleteDiagnosticReport,
   } = useFarmStore();
 
   const [quickModalOpen, setQuickModalOpen] = useState(false);
   const [quickModalMode, setQuickModalMode] = useState<QuickModalMode>('menu');
+  const [editingHarvest, setEditingHarvest] = useState<HarvestLog | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileSavedNotice, setProfileSavedNotice] = useState('');
 
@@ -96,7 +111,7 @@ export default function App() {
       : 'farmer_binaan';
 
   // Strict privacy isolation: farmers ONLY see their own block(s); only verified Researcher/Owner sees all
-  const visibleBlocks = useMemo(() => {
+  const allAccessibleBlocks = useMemo(() => {
     if (effectiveRole === 'researcher_admin') {
       return state.blocks;
     }
@@ -104,6 +119,36 @@ export default function App() {
       (b) => state.ownedBlockIds.includes(b.id) || (user?.uid ? b.ownerUid === user.uid : false)
     );
   }, [effectiveRole, state.blocks, state.ownedBlockIds, user?.uid]);
+
+  const visibleBlocks = useMemo(() => {
+    if (effectiveRole === 'researcher_admin') {
+      return allAccessibleBlocks;
+    }
+    return allAccessibleBlocks.filter((b) => !b.archived);
+  }, [effectiveRole, allAccessibleBlocks]);
+
+  const archivedBlocks = useMemo(
+    () => allAccessibleBlocks.filter((b) => Boolean(b.archived)),
+    [allAccessibleBlocks]
+  );
+
+  const recordCountsByBlock = useMemo(() => {
+    const counts: Record<
+      string,
+      { harvests: number; fertilizations: number; cashbook: number; diagnostics: number }
+    > = {};
+    const ensure = (id: string) => {
+      if (!counts[id]) {
+        counts[id] = { harvests: 0, fertilizations: 0, cashbook: 0, diagnostics: 0 };
+      }
+      return counts[id];
+    };
+    for (const h of state.harvests) ensure(h.block_id).harvests += 1;
+    for (const f of state.fertilizations) ensure(f.block_id).fertilizations += 1;
+    for (const c of state.cashbook) ensure(c.block_id).cashbook += 1;
+    for (const d of state.diagnostics) ensure(d.block_id).diagnostics += 1;
+    return counts;
+  }, [state.harvests, state.fertilizations, state.cashbook, state.diagnostics]);
 
   const activeBlock =
     visibleBlocks.find((b) => b.id === state.selectedBlockId) ?? visibleBlocks[0];
@@ -115,7 +160,14 @@ export default function App() {
 
   const openQuickModal = (mode: QuickModalMode) => {
     if (!activeBlock) return;
+    setEditingHarvest(null);
     setQuickModalMode(mode);
+    setQuickModalOpen(true);
+  };
+
+  const openEditHarvestModal = (harvest: HarvestLog) => {
+    setEditingHarvest(harvest);
+    setQuickModalMode('harvest');
     setQuickModalOpen(true);
   };
 
@@ -180,15 +232,16 @@ export default function App() {
     );
   }
 
-  // Step 1 & 2: Location/Weather detection + Garden Info setup (bypassed when Researcher/Owner logs into Monitoring)
+  // Step 1 & 2: Location/Weather detection + Garden Info setup (bypassed when Researcher/Owner logs into Monitoring
+  // or when farmer only has archived plots so they can restore them without being trapped in onboarding)
   const needsOnboarding =
     !initialCloudLoaded ||
-    (!isResearcherAuthenticated && (!locationConfigured || visibleBlocks.length === 0));
+    (!isResearcherAuthenticated && (!locationConfigured || allAccessibleBlocks.length === 0));
 
   const mapsQuotaBanner = mapsQuotaExceeded ? (
     <div
       role="alert"
-      className="sticky top-0 z-50 bg-amber-50 border-b border-amber-300 px-4 py-2.5 text-xs sm:text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2"
+      className="sticky top-0 z-50 bg-amber-50 border-b border-amber-300 px-3 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 text-xs sm:text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2"
     >
       <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
         <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
@@ -223,7 +276,7 @@ export default function App() {
         <OnboardingSetupView
           initialCloudLoaded={initialCloudLoaded}
           locationConfigured={locationConfigured}
-          hasBlocks={visibleBlocks.length > 0}
+          hasBlocks={allAccessibleBlocks.length > 0}
           userDisplayName={user.displayName || ''}
           userEmail={user.email || ''}
           isFirebaseAdmin={isFirebaseAdmin}
@@ -239,6 +292,8 @@ export default function App() {
 
         <ResearcherAuthModal
           isOpen={authModalOpen}
+          userEmail={user.email || ''}
+          isFirebaseAdmin={isFirebaseAdmin}
           onClose={() => setAuthModalOpen(false)}
           onAuthenticated={handleAuthenticated}
         />
@@ -248,60 +303,71 @@ export default function App() {
 
   const readableSyncOrAuthError = formatReadableError(cloudSyncError, authError);
 
-  return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col pb-24 md:pb-10">
-      {mapsQuotaBanner}
-      <HeaderBar
-        role={effectiveRole}
-        farmerMode={state.farmerMode}
-        activeTab={state.activeTab}
-        blocks={visibleBlocks}
-        selectedBlockId={activeBlock?.id ?? ''}
-        isOffline={state.isOffline}
-        pendingOutboxCount={pendingOutboxCount}
-        isResearcherAuthenticated={isResearcherAuthenticated}
-        firebaseUserName={firebaseUserName}
-        firebaseAuthReady={authReady}
-        isActiveBlockInCloud={isActiveBlockInCloud}
-        cloudSyncing={cloudSyncing}
-        onChangeRole={handleRequestRoleChange}
-        onLockResearcher={lockResearcherSession}
-        onChangeFarmerMode={setFarmerMode}
-        onChangeTab={handleTabChange}
-        onSelectBlock={setSelectedBlockId}
-        onToggleOffline={toggleOfflineMode}
-        onSyncNow={syncOutboxNow}
-        onBackupBlockToCloud={() => {
-          if (activeBlock) {
-            void backupBlockToCloud(activeBlock.id);
-          }
-        }}
-        onSignInGoogle={() => {
-          void signInWithGoogle();
-        }}
-        onSignOutGoogle={handleSignOut}
-        onOpenProfile={() => {
-          setProfileSavedNotice('');
-          setProfileModalOpen(true);
-        }}
-        onOpenQuickHarvest={() => openQuickModal('harvest')}
-      />
+  const navProps = {
+    role: effectiveRole,
+    farmerMode: state.farmerMode,
+    activeTab: state.activeTab,
+    blocks: visibleBlocks,
+    archivedBlockCount: archivedBlocks.length,
+    selectedBlockId: activeBlock?.id ?? '',
+    isOffline: state.isOffline,
+    pendingOutboxCount,
+    isResearcherAuthenticated,
+    firebaseUserName,
+    firebaseAuthReady: authReady,
+    isActiveBlockInCloud,
+    cloudSyncing,
+    onChangeRole: handleRequestRoleChange,
+    onLockResearcher: lockResearcherSession,
+    onChangeFarmerMode: setFarmerMode,
+    onChangeTab: handleTabChange,
+    onSelectBlock: setSelectedBlockId,
+    onToggleOffline: toggleOfflineMode,
+    onSyncNow: syncOutboxNow,
+    onBackupBlockToCloud: () => {
+      if (activeBlock) {
+        void backupBlockToCloud(activeBlock.id);
+      }
+    },
+    onSignInGoogle: () => {
+      void signInWithGoogle();
+    },
+    onSignOutGoogle: handleSignOut,
+    onOpenProfile: () => {
+      setProfileSavedNotice('');
+      setProfileModalOpen(true);
+    },
+    onOpenQuickHarvest: () => openQuickModal('harvest'),
+  };
 
-      {profileSavedNotice && (
-        <div className="max-w-7xl w-full mx-auto px-4 md:px-6 pt-3">
-          <div
-            role="status"
-            className="rounded-xl bg-emerald-50 border border-[#2D6A4F]/40 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#1B4332]"
-          >
-            <div className="flex items-start sm:items-center gap-2 min-w-0">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-              <span className="break-words whitespace-normal">{profileSavedNotice}</span>
-            </div>
+  return (
+    <div className="min-h-dvh bg-[#FAFAF7] text-[#141815] flex flex-col lg:flex-row">
+      <SidebarRail {...navProps} />
+
+      <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
+        {mapsQuotaBanner}
+        <HeaderBar {...navProps} />
+        <OfflineBanner
+          isOfflineMode={state.isOffline}
+          pendingCount={pendingOutboxCount}
+          onSyncNow={syncOutboxNow}
+        />
+
+        {profileSavedNotice && (
+          <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
+            <div
+              role="status"
+              className="rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/35 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#2C4A1E]"
+            >
+              <div className="flex items-start sm:items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+                <span className="break-words whitespace-normal">{profileSavedNotice}</span>
+              </div>
             <button
               type="button"
               onClick={() => setProfileSavedNotice('')}
               aria-label="Tutup pemberitahuan profil"
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-emerald-100 shrink-0"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-[#E1ECE0] shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -310,7 +376,7 @@ export default function App() {
       )}
 
       {readableSyncOrAuthError && (
-        <div className="max-w-7xl w-full mx-auto px-4 md:px-6 pt-3">
+        <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
           <div
             role="alert"
             className="rounded-xl bg-[#FDECEC] border border-[#9B2226] px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#9B2226]"
@@ -334,7 +400,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
         {state.activeTab === 'peneliti' && (
           effectiveRole === 'researcher_admin' ? (
             <ResearcherDashboardView
@@ -344,6 +410,9 @@ export default function App() {
               cashbook={state.cashbook}
               diagnostics={state.diagnostics}
               refreshing={cloudSyncing}
+              researcherToken={researcherToken}
+              currentUserUid={user.uid}
+              isFirebaseAdmin={isFirebaseAdmin}
               onRefreshData={() => {
                 void refreshFromCloud();
               }}
@@ -352,22 +421,23 @@ export default function App() {
                 setActiveTab('beranda');
               }}
               onLockResearcher={lockResearcherSession}
+              onNotify={(msg) => setProfileSavedNotice(msg)}
             />
           ) : (
-            <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-8 text-center max-w-lg mx-auto space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-[#2D6A4F]/30 text-[#1B4332] flex items-center justify-center mx-auto">
+            <section className="bg-white rounded-2xl border border-[#E5E2D9] p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] border border-[#2C4A1E]/25 text-[#2C4A1E] flex items-center justify-center mx-auto">
                 <Lock className="w-6 h-6" aria-hidden="true" />
               </div>
-              <h1 className="text-xl font-extrabold text-[#0F172A]">
+              <h1 className="text-xl font-extrabold text-[#141815]">
                 Dasbor Peneliti Dilindungi Password
               </h1>
-              <p className="text-sm text-slate-600">
-                Demi kerahasiaan data antar-petani, hanya Peneliti / Owner yang dapat memantau seluruh kebun binaan.
+              <p className="text-sm text-[#57534E]">
+                Demi kerahasiaan data antar-petani, hanya Peneliti / Owner yang dapat memantau seluruh petak jagung binaan.
               </p>
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-bold"
+                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
               >
                 Masukkan Password Peneliti
               </button>
@@ -376,23 +446,46 @@ export default function App() {
         )}
 
         {state.activeTab !== 'peneliti' && !activeBlock && (
-          <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-8 text-center max-w-lg mx-auto space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-[#2D6A4F]/30 text-[#1B4332] flex items-center justify-center mx-auto">
-              <Sprout className="w-6 h-6" aria-hidden="true" />
+          <section className="bg-white rounded-2xl border border-[#E5E2D9] p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] border border-[#2C4A1E]/25 text-[#2C4A1E] flex items-center justify-center mx-auto">
+              {archivedBlocks.length > 0 ? (
+                <Archive className="w-6 h-6" aria-hidden="true" />
+              ) : (
+                <Sprout className="w-6 h-6" aria-hidden="true" />
+              )}
             </div>
-            <h1 className="text-xl font-extrabold text-[#0F172A]">
-              Belum Ada Blok Kebun Terdaftar
+            <h1 className="text-xl font-extrabold text-[#141815]">
+              {archivedBlocks.length > 0
+                ? 'Semua Petak Lahan Sedang Diarsipkan'
+                : 'Belum Ada Petak Lahan Jagung Terdaftar'}
             </h1>
-            <p className="text-sm text-slate-600">
-              Belum ada blok kebun petani binaan yang dapat ditampilkan pada tab ini. Anda dapat memantau seluruh petani melalui dasbor Monitoring Riset.
+            <p className="text-sm text-[#57534E]">
+              {archivedBlocks.length > 0
+                ? `Anda memiliki ${archivedBlocks.length} petak di arsip. Pulihkan salah satu petak melalui Profil & Data Lahan agar dapat melanjutkan pencatatan.`
+                : 'Belum ada petak jagung petani binaan yang dapat ditampilkan pada tab ini. Anda dapat memantau seluruh petani melalui dasbor Monitoring Riset.'}
             </p>
-            <button
-              type="button"
-              onClick={() => setActiveTab('peneliti')}
-              className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-bold"
-            >
-              Kembali ke Monitoring Riset
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {archivedBlocks.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileSavedNotice('');
+                    setProfileModalOpen(true);
+                  }}
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
+                >
+                  Kelola &amp; Pulihkan Petak ({archivedBlocks.length})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('peneliti')}
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
+                >
+                  Kembali ke Monitoring Riset
+                </button>
+              )}
+            </div>
           </section>
         )}
 
@@ -406,6 +499,7 @@ export default function App() {
             cashbook={state.cashbook}
             diagnostics={state.diagnostics}
             onChangeWeather={setWeatherCondition}
+            onRefreshWeatherNow={refreshWeatherNow}
             onOpenQuickHarvest={() => openQuickModal('harvest')}
             onOpenProfile={() => {
               setProfileSavedNotice('');
@@ -419,6 +513,7 @@ export default function App() {
           <KebunPupukView
             block={activeBlock}
             farmerMode={state.farmerMode}
+            weather={state.weather}
             fertilizations={state.fertilizations}
             onAddBlock={addBlock}
             onOpenProfile={() => {
@@ -427,17 +522,21 @@ export default function App() {
             }}
             onUpdateLab={updateBlockLabCorrection}
             onAddFertilization={addFertilization}
+            onUpdateFertilization={updateFertilization}
+            onDeleteFertilization={deleteFertilization}
           />
         )}
 
         {state.activeTab === 'dokter' && activeBlock && (
-          <DokterSawitView
+          <DokterJagungView
             block={activeBlock}
             farmerMode={state.farmerMode}
             fertilizations={state.fertilizations}
             diagnostics={state.diagnostics}
             onChangeFarmerMode={setFarmerMode}
             onSaveDiagnosticReport={addDiagnosticReport}
+            onUpdateDiagnosticReport={updateDiagnosticReport}
+            onDeleteDiagnosticReport={deleteDiagnosticReport}
           />
         )}
 
@@ -451,18 +550,22 @@ export default function App() {
             cashbook={state.cashbook}
             diagnostics={state.diagnostics}
             onOpenQuickHarvest={() => openQuickModal('harvest')}
+            onEditHarvest={openEditHarvestModal}
+            onDeleteHarvest={deleteHarvest}
             onAddCashEntry={addCashbookEntry}
+            onUpdateCashEntry={updateCashbookEntry}
+            onDeleteCashEntry={deleteCashbookEntry}
             onRequestResearcherAccess={() => handleRequestRoleChange('researcher_admin')}
           />
         )}
       </main>
 
-      <footer className="max-w-7xl w-full mx-auto px-4 md:px-6 pt-4 pb-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+      <footer className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-4 pb-6 border-t border-[#E5E2D9] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#57534E]">
         <div className="text-center sm:text-left space-y-0.5">
           <div>
-            Buku Pintar Sawit · Program Penelitian Agronomi &amp; Pengabdian Masyarakat
+            Buku Pintar Jagung · Program Penelitian Agronomi &amp; Pengabdian Masyarakat
           </div>
-          <div className="font-semibold text-slate-700">
+          <div className="font-semibold text-[#141815]">
             Created and developed by Pebri Adrianto Prasetia
           </div>
         </div>
@@ -472,7 +575,7 @@ export default function App() {
             void refreshFromCloud();
           }}
           disabled={cloudSyncing}
-          className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 font-semibold text-slate-700 flex items-center gap-1.5 disabled:opacity-60"
+          className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] font-semibold text-[#141815] flex items-center gap-1.5 disabled:opacity-60"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`}
@@ -481,6 +584,7 @@ export default function App() {
           <span>{cloudSyncing ? 'Menyinkronkan...' : 'Muat Ulang Data Cloud'}</span>
         </button>
       </footer>
+      </div>
 
       <BottomNav
         role={effectiveRole}
@@ -496,8 +600,13 @@ export default function App() {
           blocks={visibleBlocks}
           selectedBlockId={activeBlock.id}
           harvests={state.harvests}
-          onClose={() => setQuickModalOpen(false)}
+          editingHarvest={editingHarvest}
+          onClose={() => {
+            setQuickModalOpen(false);
+            setEditingHarvest(null);
+          }}
           onSaveHarvest={addHarvest}
+          onUpdateHarvest={updateHarvest}
           onGoToFertilization={() => handleTabChange('kebun')}
           onGoToDoctor={() => handleTabChange('dokter')}
         />
@@ -505,6 +614,8 @@ export default function App() {
 
       <ResearcherAuthModal
         isOpen={authModalOpen}
+        userEmail={user.email || ''}
+        isFirebaseAdmin={isFirebaseAdmin}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={handleAuthenticated}
       />
@@ -512,7 +623,9 @@ export default function App() {
       <ProfileSettingsModal
         isOpen={profileModalOpen}
         onClose={() => setProfileModalOpen(false)}
-        blocks={visibleBlocks}
+        blocks={visibleBlocks.filter((b) => !b.archived)}
+        archivedBlocks={archivedBlocks}
+        recordCountsByBlock={recordCountsByBlock}
         activeBlockId={activeBlock?.id ?? ''}
         userDisplayName={user.displayName || ''}
         userEmail={user.email || ''}
@@ -522,7 +635,36 @@ export default function App() {
         onSaveBlockProfile={(blockId, updates) => {
           updateBlockProfile(blockId, updates);
           setProfileSavedNotice(
-            `Profil & data kebun "${updates.block_name}" (${updates.farmer_name}) berhasil diperbarui.`
+            `Profil & data lahan jagung "${updates.block_name}" (${updates.farmer_name}) berhasil diperbarui.`
+          );
+        }}
+        onStartNewSeason={(blockId, params) => {
+          const prevBlock = state.blocks.find((b) => b.id === blockId);
+          const nextMt = (prevBlock?.active_season ?? 1) + 1;
+          startNewPlantingSeason(blockId, params);
+          setProfileSavedNotice(
+            `Musim Tanam ke-${nextMt} berhasil dimulai untuk petak "${prevBlock?.block_name ?? blockId}". Siklus sebelumnya telah diarsipkan.`
+          );
+        }}
+        onArchiveBlock={(blockId) => {
+          const blk = state.blocks.find((b) => b.id === blockId);
+          archiveBlock(blockId);
+          setProfileSavedNotice(
+            `Petak "${blk?.block_name ?? blockId}" diarsipkan. Seluruh catatan aman dan dapat dipulihkan kapan saja.`
+          );
+        }}
+        onRestoreBlock={(blockId) => {
+          const blk = state.blocks.find((b) => b.id === blockId);
+          restoreBlock(blockId);
+          setProfileSavedNotice(
+            `Petak "${blk?.block_name ?? blockId}" berhasil dipulihkan ke daftar petak aktif.`
+          );
+        }}
+        onDeleteBlock={(blockId) => {
+          const blk = state.blocks.find((b) => b.id === blockId);
+          deleteBlock(blockId);
+          setProfileSavedNotice(
+            `Petak "${blk?.block_name ?? blockId}" beserta seluruh riwayat panen, pemupukan, kas, dan diagnosanya telah dihapus permanen.`
           );
         }}
         onUpdateWeather={setWeatherCondition}

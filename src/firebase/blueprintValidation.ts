@@ -1,11 +1,13 @@
 import blueprint from '../../firebase-blueprint.json';
 import type {
   BlockProfile,
+  BlockWeatherSnapshot,
   CashbookEntry,
   DiagnosticReport,
   FertilizationLog,
   HarvestLog,
   LabCorrection,
+  SeasonArchiveEntry,
 } from '../types/agronomy';
 
 type BlueprintProp = {
@@ -60,22 +62,72 @@ function normalizeDate(raw: string): string {
 function sanitizeLabCorrection(lab?: LabCorrection): LabCorrection | null {
   if (!lab) return null;
   const out: LabCorrection = {};
-  if (typeof lab.lsuNPercent === 'number' && Number.isFinite(lab.lsuNPercent)) {
-    out.lsuNPercent = Math.min(10, Math.max(0, lab.lsuNPercent));
+  if (typeof lab.earLeafNPercent === 'number' && Number.isFinite(lab.earLeafNPercent)) {
+    out.earLeafNPercent = Math.min(10, Math.max(0, lab.earLeafNPercent));
   }
-  if (typeof lab.lsuPPercent === 'number' && Number.isFinite(lab.lsuPPercent)) {
-    out.lsuPPercent = Math.min(5, Math.max(0, lab.lsuPPercent));
+  if (typeof lab.earLeafPPercent === 'number' && Number.isFinite(lab.earLeafPPercent)) {
+    out.earLeafPPercent = Math.min(5, Math.max(0, lab.earLeafPPercent));
   }
-  if (typeof lab.lsuKPercent === 'number' && Number.isFinite(lab.lsuKPercent)) {
-    out.lsuKPercent = Math.min(10, Math.max(0, lab.lsuKPercent));
+  if (typeof lab.earLeafKPercent === 'number' && Number.isFinite(lab.earLeafKPercent)) {
+    out.earLeafKPercent = Math.min(10, Math.max(0, lab.earLeafKPercent));
   }
-  if (typeof lab.lsuMgPercent === 'number' && Number.isFinite(lab.lsuMgPercent)) {
-    out.lsuMgPercent = Math.min(5, Math.max(0, lab.lsuMgPercent));
+  if (typeof lab.earLeafMgPercent === 'number' && Number.isFinite(lab.earLeafMgPercent)) {
+    out.earLeafMgPercent = Math.min(5, Math.max(0, lab.earLeafMgPercent));
   }
-  if (typeof lab.ssuPh === 'number' && Number.isFinite(lab.ssuPh)) {
-    out.ssuPh = Math.min(14, Math.max(0, lab.ssuPh));
+  if (typeof lab.bwdScore === 'number' && Number.isFinite(lab.bwdScore)) {
+    out.bwdScore = Math.min(6, Math.max(1, lab.bwdScore));
+  }
+  if (typeof lab.soilPh === 'number' && Number.isFinite(lab.soilPh)) {
+    out.soilPh = Math.min(14, Math.max(0, lab.soilPh));
   }
   return Object.keys(out).length > 0 ? out : null;
+}
+
+function sanitizeWeatherSnapshot(w?: BlockWeatherSnapshot | null): BlockWeatherSnapshot | null {
+  if (!w) return null;
+  const status = w.status === 'HEAVY_RAIN' || w.status === 'DROUGHT' ? w.status : 'OPTIMAL';
+  const out: BlockWeatherSnapshot = {
+    status,
+    rainfall_7d_mm: Math.min(5000, Math.max(0, Number(w.rainfall_7d_mm) || 0)),
+    dry_days_consecutive: Math.min(365, Math.max(0, Math.round(Number(w.dry_days_consecutive) || 0))),
+    updated_at: clampString(w.updated_at, 64, new Date().toISOString()),
+  };
+  if (typeof w.forecast_48h_mm === 'number' && Number.isFinite(w.forecast_48h_mm)) {
+    out.forecast_48h_mm = Math.round(Math.min(2000, Math.max(0, w.forecast_48h_mm)) * 10) / 10;
+  }
+  if (typeof w.drying_window_label === 'string' && w.drying_window_label.trim()) {
+    out.drying_window_label = clampString(w.drying_window_label, 160, '');
+  }
+  if (Array.isArray(w.forecast_days) && w.forecast_days.length > 0) {
+    out.forecast_days = w.forecast_days.slice(0, 5).map((d) => ({
+      date: normalizeDate(d.date),
+      precip_mm: Math.round(Math.min(1000, Math.max(0, Number(d.precip_mm) || 0)) * 10) / 10,
+      precip_prob_pct: Math.min(100, Math.max(0, Math.round(Number(d.precip_prob_pct) || 0))),
+      temp_max_c: Math.round(Math.min(60, Math.max(-20, Number(d.temp_max_c) || 31)) * 10) / 10,
+      temp_min_c: Math.round(Math.min(60, Math.max(-20, Number(d.temp_min_c) || 23)) * 10) / 10,
+    }));
+  }
+  return out;
+}
+
+function sanitizeSeasonArchives(archives?: SeasonArchiveEntry[] | null): SeasonArchiveEntry[] | null {
+  if (!Array.isArray(archives) || archives.length === 0) return null;
+  return archives.slice(0, 25).map((arc) => ({
+    season_number: Math.min(100, Math.max(1, Math.round(Number(arc.season_number) || 1))),
+    planting_date: normalizeDate(arc.planting_date),
+    closed_at: normalizeDate(arc.closed_at),
+    variety_type: arc.variety_type,
+    ...(arc.variety_code ? { variety_code: sanitizeDocId(arc.variety_code).slice(0, 64) } : {}),
+    ...(arc.variety_name ? { variety_name: clampString(arc.variety_name, 120, '') } : {}),
+    final_yield_ton_ha: Math.min(100, Math.max(0, Number(arc.final_yield_ton_ha) || 0)),
+    final_compliance_pct: Math.min(100, Math.max(0, Math.round(Number(arc.final_compliance_pct) || 0))),
+    final_net_margin_idr: Math.round(Number(arc.final_net_margin_idr) || 0),
+    ...(arc.notes ? { notes: clampString(arc.notes, 240, '') } : {}),
+  }));
+}
+
+function normalizeSeasonNum(raw?: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.min(100, Math.max(1, Math.round(raw))) : 1;
 }
 
 export function buildFirestoreBlockPayload(
@@ -94,8 +146,14 @@ export function buildFirestoreBlockPayload(
     treatment_cohort: block.treatment_cohort,
     block_name: clampString(block.block_name, getMaxLen('BlockProfile', 'block_name', 120)),
     area_ha: Math.min(10000, Math.max(0.01, Number(block.area_ha) || 1)),
-    planting_year: Math.min(2100, Math.max(1970, Math.round(Number(block.planting_year) || 2018))),
-    total_palms: Math.min(1000000, Math.max(1, Math.round(Number(block.total_palms) || 136))),
+    planting_date: normalizeDate(block.planting_date),
+    planting_spacing: block.planting_spacing,
+    variety_type: block.variety_type,
+    variety_code: block.variety_code ? sanitizeDocId(block.variety_code).slice(0, 64) : null,
+    variety_name: block.variety_name
+      ? clampString(block.variety_name, getMaxLen('BlockProfile', 'variety_name', 120), '')
+      : null,
+    total_plants: Math.min(10000000, Math.max(1, Math.round(Number(block.total_plants) || 66667))),
     soil_type: block.soil_type,
     topography: block.topography,
     seed_status: block.seed_status,
@@ -108,6 +166,11 @@ export function buildFirestoreBlockPayload(
         ? Math.min(180, Math.max(-180, block.center_lng))
         : null,
     lab_correction: sanitizeLabCorrection(block.lab_correction),
+    active_season: normalizeSeasonNum(block.active_season),
+    season_archives: sanitizeSeasonArchives(block.season_archives),
+    last_weather: sanitizeWeatherSnapshot(block.last_weather),
+    archived: Boolean(block.archived),
+    archived_at: block.archived && block.archived_at ? normalizeDate(block.archived_at) : null,
     created_at: normalizeDate(block.created_at),
   };
 }
@@ -120,14 +183,16 @@ export function buildFirestoreHarvestPayload(
     id: sanitizeDocId(h.id),
     block_id: sanitizeDocId(h.block_id),
     ownerUid: sanitizeDocId(ownerUid),
+    season_number: normalizeSeasonNum(h.season_number),
     date: normalizeDate(h.date),
-    bunches_count: Math.min(1000000, Math.max(1, Math.round(Number(h.bunches_count) || 1))),
-    total_weight_kg: Math.min(10000000, Math.max(0.5, Number(h.total_weight_kg) || 1)),
+    gross_weight_kg: Math.min(10000000, Math.max(0.5, Number(h.gross_weight_kg) || 1)),
+    moisture_pct: Math.min(50, Math.max(5, Number(h.moisture_pct) || 14)),
+    harvest_form: h.harvest_form,
+    dry_shelled_14_kg: Math.min(10000000, Math.max(0, Number(h.dry_shelled_14_kg) || 0)),
     price_per_kg_idr: Math.min(1000000, Math.max(1, Math.round(Number(h.price_per_kg_idr) || 1))),
-    bjr: Math.min(200, Math.max(0, Number(h.bjr) || 0)),
-    rotation_days:
-      typeof h.rotation_days === 'number' && Number.isFinite(h.rotation_days)
-        ? Math.min(3650, Math.max(0, Math.round(h.rotation_days)))
+    hst_at_harvest:
+      typeof h.hst_at_harvest === 'number' && Number.isFinite(h.hst_at_harvest)
+        ? Math.min(365, Math.max(0, Math.round(h.hst_at_harvest)))
         : null,
     gross_revenue_idr: Math.max(0, Math.round(Number(h.gross_revenue_idr) || 0)),
     notes: h.notes ? clampString(h.notes, getMaxLen('HarvestLog', 'notes', 500), '') : null,
@@ -142,6 +207,7 @@ export function buildFirestoreFertilizationPayload(
     id: sanitizeDocId(f.id),
     block_id: sanitizeDocId(f.block_id),
     ownerUid: sanitizeDocId(ownerUid),
+    season_number: normalizeSeasonNum(f.season_number),
     date: normalizeDate(f.date),
     fertilizer_type: f.fertilizer_type,
     total_kg: Math.min(1000000, Math.max(0.1, Number(f.total_kg) || 1)),
@@ -162,6 +228,7 @@ export function buildFirestoreCashbookPayload(
     id: sanitizeDocId(c.id),
     block_id: sanitizeDocId(c.block_id),
     ownerUid: sanitizeDocId(ownerUid),
+    season_number: normalizeSeasonNum(c.season_number),
     date: normalizeDate(c.date),
     type: c.type,
     category: c.category,
@@ -183,6 +250,7 @@ export function buildFirestoreDiagnosticPayload(
     id: sanitizeDocId(d.id),
     block_id: sanitizeDocId(d.block_id),
     ownerUid: sanitizeDocId(ownerUid),
+    season_number: normalizeSeasonNum(d.season_number),
     date: normalizeDate(d.date),
     zone: d.zone,
     symptom: d.symptom,
@@ -191,11 +259,20 @@ export function buildFirestoreDiagnosticPayload(
     photo_coords: d.photo_coords
       ? clampString(d.photo_coords, getMaxLen('DiagnosticReport', 'photo_coords', 64), '')
       : null,
+    gps_source: d.gps_source === 'device' || d.gps_source === 'block_center' ? d.gps_source : null,
     has_fertilizer_history_12m: Boolean(d.has_fertilizer_history_12m),
     differential_checks_verified: checks,
     evidence_score: Math.min(100, Math.max(0, Number(d.evidence_score) || 0)),
     gate_tier: d.gate_tier,
     recheck_date: normalizeDate(d.recheck_date),
+    resolution_status:
+      d.resolution_status === 'resolved' || d.resolution_status === 'active'
+        ? d.resolution_status
+        : null,
+    resolved_at: d.resolved_at ? normalizeDate(d.resolved_at) : null,
+    resolution_note: d.resolution_note
+      ? clampString(d.resolution_note, getMaxLen('DiagnosticReport', 'resolution_note', 500), '')
+      : null,
     notes: d.notes ? clampString(d.notes, getMaxLen('DiagnosticReport', 'notes', 1000), '') : null,
     source_module: d.source_module ?? null,
     condition_code: d.condition_code
@@ -208,4 +285,4 @@ export function buildFirestoreDiagnosticPayload(
   };
 }
 
-export { sanitizeLabCorrection };
+export { sanitizeLabCorrection, sanitizeWeatherSnapshot, sanitizeSeasonArchives };

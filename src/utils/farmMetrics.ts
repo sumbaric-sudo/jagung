@@ -1,228 +1,535 @@
 import type {
+  BlockMetrics,
   BlockProfile,
   CashbookEntry,
+  ComplianceBreakdown,
   DiagnosticReport,
+  FarmAppState,
   FertilizationLog,
+  HarvestForm,
   HarvestLog,
-  LandClass,
   TreatmentCohort,
 } from '../types/agronomy';
-import { calculateSmartPmhPlan } from './agronomyEngine';
-import { resolveDiagnosticDisplay } from './diagnosticEngine';
+import {
+  calculateCornFertilizationPlan,
+  calculateCornHst,
+  FERTILIZER_NUTRIENT_CONTENT,
+} from './agronomyEngine';
 
-export interface HarvestPreview {
-  bjr: number;
-  rotationDays: number | null;
+export const HARVEST_FORM_LABELS: Record<HarvestForm, string> = {
+  pipilan: 'Pipilan Segar / Kering (100% bobot biji)',
+  tongkol_kupas: 'Tongkol Kupas Tanpa Klobot (rendemen pipil ~78%)',
+  tongkol_klobot: 'Tongkol Berkobot / Panen Utuh (rendemen pipil ~68%)',
+};
+
+export const HARVEST_FORM_RENDEMEN: Record<HarvestForm, number> = {
+  pipilan: 1.0,
+  tongkol_kupas: 0.78,
+  tongkol_klobot: 0.68,
+};
+
+export function formatIdr(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(safe);
+}
+
+/**
+ * Menghitung konversi bobot panen jagung ke setara Pipilan Kering Kadar Air 14% (standar SNI/Bulog)
+ * Rumus standar kadar air: Berat Kering 14% = Berat Pipilan × ((100 - KA%) / (100 - 14))
+ */
+export function calculateDryShelled14Kg(
+  grossWeightKg: number,
+  moisturePct: number,
+  harvestForm: HarvestForm
+): number {
+  const safeWeight = Math.max(0, Number(grossWeightKg) || 0);
+  const safeMoisture = Math.min(45, Math.max(8, Number(moisturePct) || 14));
+  const rendemen = HARVEST_FORM_RENDEMEN[harvestForm] ?? 1.0;
+  const shelledWetKg = safeWeight * rendemen;
+  const dry14 = shelledWetKg * ((100 - safeMoisture) / 86);
+  return Math.round(dry14 * 10) / 10;
+}
+
+export function calculateHarvestPreview(params: {
+  grossWeightKg: number;
+  moisturePct: number;
+  harvestForm: HarvestForm;
+  pricePerKgIdr: number;
+  plantingDate?: string;
+  harvestDate?: string;
+}): {
+  dryShelled14Kg: number;
   grossRevenueIdr: number;
+  hstAtHarvest: number | null;
+} {
+  const dryShelled14Kg = calculateDryShelled14Kg(
+    params.grossWeightKg,
+    params.moisturePct,
+    params.harvestForm
+  );
+  const grossRevenueIdr = Math.round(Math.max(0, params.grossWeightKg) * Math.max(0, params.pricePerKgIdr));
+  const hstAtHarvest =
+    params.plantingDate && params.harvestDate
+      ? calculateCornHst(params.plantingDate, params.harvestDate)
+      : null;
+
+  return {
+    dryShelled14Kg,
+    grossRevenueIdr,
+    hstAtHarvest,
+  };
 }
 
-export function calculateHarvestPreview(
-  bunchesCount: number,
-  totalWeightKg: number,
-  pricePerKgIdr: number,
-  harvestDate: string,
-  previousBlockHarvests: HarvestLog[]
-): HarvestPreview {
-  const safeBunches = Number.isFinite(bunchesCount) ? Math.max(0, bunchesCount) : 0;
-  const safeWeight = Number.isFinite(totalWeightKg) ? Math.max(0, totalWeightKg) : 0;
-  const safePrice = Number.isFinite(pricePerKgIdr) ? Math.max(0, pricePerKgIdr) : 0;
+export function getActiveSeasonNumber(block?: Pick<BlockProfile, 'active_season'>): number {
+  return typeof block?.active_season === 'number' && block.active_season >= 1
+    ? Math.floor(block.active_season)
+    : 1;
+}
 
-  const bjr = safeBunches > 0 ? Math.round((safeWeight / safeBunches) * 100) / 100 : 0;
-  const grossRevenueIdr = Math.round(safeWeight * safePrice);
+export function getRecordSeason(record?: { season_number?: number }): number {
+  return typeof record?.season_number === 'number' && record.season_number >= 1
+    ? Math.floor(record.season_number)
+    : 1;
+}
 
-  let rotationDays: number | null = null;
-  const prior = previousBlockHarvests
-    .filter((h) => h.date < harvestDate)
-    .sort((a, b) => b.date.localeCompare(a.date))[0];
-
-  if (prior) {
-    const msCurrent = Date.parse(`${harvestDate}T00:00:00Z`);
-    const msPrior = Date.parse(`${prior.date}T00:00:00Z`);
-    if (!Number.isNaN(msCurrent) && !Number.isNaN(msPrior)) {
-      rotationDays = Math.round((msCurrent - msPrior) / (1000 * 60 * 60 * 24));
-    }
+export function listBlockSeasons(
+  block: BlockProfile,
+  harvests: HarvestLog[],
+  fertilizations: FertilizationLog[],
+  cashbook: CashbookEntry[],
+  diagnostics: DiagnosticReport[]
+): number[] {
+  const seasons = new Set<number>([getActiveSeasonNumber(block)]);
+  for (const arc of block.season_archives ?? []) {
+    if (arc.season_number >= 1) seasons.add(Math.floor(arc.season_number));
   }
-
-  return { bjr, rotationDays, grossRevenueIdr };
+  for (const h of harvests) {
+    if (h.block_id === block.id) seasons.add(getRecordSeason(h));
+  }
+  for (const f of fertilizations) {
+    if (f.block_id === block.id) seasons.add(getRecordSeason(f));
+  }
+  for (const c of cashbook) {
+    if (c.block_id === block.id) seasons.add(getRecordSeason(c));
+  }
+  for (const d of diagnostics) {
+    if (d.block_id === block.id) seasons.add(getRecordSeason(d));
+  }
+  return Array.from(seasons).sort((a, b) => b - a);
 }
 
-export interface BlockMetrics {
-  blockId: string;
-  landClass: LandClass;
-  targetYieldTonHaYr: number;
-  annualizedProductivityTonHaYr: number;
-  totalHarvestWeightKg: number;
-  totalBunches: number;
-  weightedAvgBjr: number;
-  totalIncomeIdr: number;
-  totalExpenseIdr: number;
-  netCashflowIdr: number;
-  hppPerKgTbsIdr: number;
-  recommendedSacksYear: number;
-  realizedSacksYear: number;
-  fertilizerCompliancePct: number;
-  healthStatus: 'HIJAU' | 'KUNING' | 'MERAH';
-  healthLabel: string;
-}
-
-export function calculateBlockMetrics(
+export function computeBlockMetrics(
   block: BlockProfile,
   harvests: HarvestLog[],
   fertilizations: FertilizationLog[],
   cashbook: CashbookEntry[],
   diagnostics: DiagnosticReport[],
-  options: { applyLabCorrection?: boolean } = {}
+  referenceDateOrOptions: string | { referenceDate?: string; seasonNumber?: number } = new Date()
+    .toISOString()
+    .slice(0, 10)
 ): BlockMetrics {
-  const plan = calculateSmartPmhPlan(block, {
-    applyLabCorrection: options.applyLabCorrection,
-  });
+  const referenceDate =
+    typeof referenceDateOrOptions === 'string'
+      ? referenceDateOrOptions
+      : referenceDateOrOptions.referenceDate ?? new Date().toISOString().slice(0, 10);
+  const activeSeasonNumber =
+    typeof referenceDateOrOptions === 'object' && referenceDateOrOptions.seasonNumber !== undefined
+      ? Math.max(1, Math.floor(referenceDateOrOptions.seasonNumber))
+      : getActiveSeasonNumber(block);
 
-  const blockHarvests = harvests
-    .filter((h) => h.block_id === block.id)
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  const totalHarvestWeightKg = blockHarvests.reduce(
-    (sum, h) => sum + (Number.isFinite(h.total_weight_kg) ? Math.max(0, h.total_weight_kg) : 0),
-    0
+  const blockHarvests = harvests.filter(
+    (h) => h.block_id === block.id && getRecordSeason(h) === activeSeasonNumber
   );
-  const totalBunches = blockHarvests.reduce(
-    (sum, h) => sum + (Number.isFinite(h.bunches_count) ? Math.max(0, h.bunches_count) : 0),
-    0
+  const blockFerts = fertilizations.filter(
+    (f) => f.block_id === block.id && getRecordSeason(f) === activeSeasonNumber
   );
-  const weightedAvgBjr =
-    totalBunches > 0 ? Math.round((totalHarvestWeightKg / totalBunches) * 100) / 100 : 0;
+  const blockCash = cashbook.filter(
+    (c) => c.block_id === block.id && getRecordSeason(c) === activeSeasonNumber
+  );
+  const blockDiags = diagnostics.filter(
+    (d) => d.block_id === block.id && getRecordSeason(d) === activeSeasonNumber
+  );
 
-  // Annualize observed harvest tonnage using span of observations (min 30 days window -> /30*365)
-  let annualizedProductivityTonHaYr = 0;
-  if (totalHarvestWeightKg > 0 && block.area_ha > 0) {
-    if (blockHarvests.length >= 2) {
-      const firstMs = Date.parse(`${blockHarvests[0].date}T00:00:00Z`);
-      const lastMs = Date.parse(`${blockHarvests[blockHarvests.length - 1].date}T00:00:00Z`);
-      if (!Number.isNaN(firstMs) && !Number.isNaN(lastMs)) {
-        // Include a standard 14-day harvest cycle buffer before first recorded harvest
-        const spanDays = Math.max(30, Math.round((lastMs - firstMs) / (1000 * 60 * 60 * 24)) + 14);
-        const tonsPerHaObserved = totalHarvestWeightKg / 1000 / block.area_ha;
-        annualizedProductivityTonHaYr = Math.round(((tonsPerHaObserved / spanDays) * 365) * 10) / 10;
-      }
-    } else {
-      // Single harvest: extrapolate conservative 24 cycles/year (15-day rotation)
-      const tonsPerHaSingle = totalHarvestWeightKg / 1000 / block.area_ha;
-      annualizedProductivityTonHaYr = Math.round(tonsPerHaSingle * 24 * 10) / 10;
-    }
-  }
+  const seasonalDryGrainKg =
+    Math.round(blockHarvests.reduce((sum, h) => sum + h.dry_shelled_14_kg, 0) * 10) / 10;
+  const yieldTonHa =
+    block.area_ha > 0 ? Math.round((seasonalDryGrainKg / 1000 / block.area_ha) * 100) / 100 : 0;
 
-  const blockCash = cashbook.filter((c) => c.block_id === block.id);
-  const totalIncomeIdr = blockCash
-    .filter((c) => c.type === 'income')
-    .reduce((sum, c) => sum + (Number.isFinite(c.amount_idr) ? Math.max(0, c.amount_idr) : 0), 0);
-  const totalExpenseIdr = blockCash
-    .filter((c) => c.type === 'expense')
-    .reduce((sum, c) => sum + (Number.isFinite(c.amount_idr) ? Math.max(0, c.amount_idr) : 0), 0);
-  const netCashflowIdr = totalIncomeIdr - totalExpenseIdr;
-
-  const hppPerKgTbsIdr =
-    totalHarvestWeightKg > 0 ? Math.round(totalExpenseIdr / totalHarvestWeightKg) : 0;
-
-  const recommendedSacksYear = plan.doses.reduce((sum, d) => sum + d.totalSacksYear, 0);
-  const blockFerts = fertilizations.filter((f) => f.block_id === block.id);
-  const realizedSacksYear = blockFerts.reduce((sum, f) => sum + f.sacks_used, 0);
-  const fertilizerCompliancePct =
-    recommendedSacksYear > 0
-      ? Math.min(100, Math.round((realizedSacksYear / recommendedSacksYear) * 100))
+  const avgMoisturePct =
+    blockHarvests.length > 0
+      ? Math.round(
+          (blockHarvests.reduce((sum, h) => sum + h.moisture_pct, 0) / blockHarvests.length) * 10
+        ) / 10
       : 0;
 
-  const blockDiags = diagnostics
-    .filter((d) => d.block_id === block.id)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const plan = calculateCornFertilizationPlan(block, { referenceDate });
 
-  let healthStatus: 'HIJAU' | 'KUNING' | 'MERAH' = 'HIJAU';
-  let healthLabel = 'Sehat / Terkendali';
+  let appliedN = 0;
+  let appliedP = 0;
+  let appliedK = 0;
+  for (const f of blockFerts) {
+    const content = FERTILIZER_NUTRIENT_CONTENT[f.fertilizer_type];
+    if (!content) continue;
+    const kg = Math.max(0, Number(f.total_kg) || 0);
+    appliedN += kg * content.N;
+    appliedP += kg * content.P2O5;
+    appliedK += kg * content.K2O;
+  }
 
-  if (blockDiags.length > 0) {
-    const latest = blockDiags[0];
-    const disp = resolveDiagnosticDisplay(latest);
-    if (
-      latest.gate_tier === 'VERIFIED_FIELD_SCREENING' &&
-      disp.severityLevel === 'critical'
-    ) {
-      healthStatus = 'MERAH';
-      healthLabel = `OPT Kritis (${disp.title})`;
-    } else if (
-      latest.gate_tier === 'LOCKED_SAFE_MODE' ||
-      latest.gate_tier === 'PROVISIONAL_HYPOTHESIS' ||
-      disp.severityLevel === 'moderate'
-    ) {
-      healthStatus = 'KUNING';
-      healthLabel =
-        latest.gate_tier === 'VERIFIED_FIELD_SCREENING'
-          ? `Tindak Lanjut (${disp.title})`
-          : `Hipotesis (${disp.title})`;
-    }
+  const targetN = plan.targetNutrientsBlock.N;
+  const targetP = plan.targetNutrientsBlock.P2O5;
+  const targetK = plan.targetNutrientsBlock.K2O;
+
+  const round1 = (val: number) => Math.round(val * 10) / 10;
+  const nPct = targetN > 0 ? Math.min(100, Math.round((appliedN / targetN) * 100)) : 100;
+  const pPct = targetP > 0 ? Math.min(100, Math.round((appliedP / targetP) * 100)) : 100;
+  const kPct = targetK > 0 ? Math.min(100, Math.round((appliedK / targetK) * 100)) : 100;
+
+  const totalTargetNpk = targetN + targetP + targetK;
+  const cappedAttainmentNpk =
+    Math.min(targetN, appliedN) + Math.min(targetP, appliedP) + Math.min(targetK, appliedK);
+  const compliancePct =
+    totalTargetNpk > 0 ? Math.min(100, Math.round((cappedAttainmentNpk / totalTargetNpk) * 100)) : 0;
+
+  const complianceBreakdown: ComplianceBreakdown = {
+    nPct,
+    pPct,
+    kPct,
+    appliedN: round1(appliedN),
+    targetN: round1(targetN),
+    appliedP: round1(appliedP),
+    targetP: round1(targetP),
+    appliedK: round1(appliedK),
+    targetK: round1(targetK),
+  };
+
+  const totalIncomeIdr = blockCash
+    .filter((c) => c.type === 'income')
+    .reduce((sum, c) => sum + c.amount_idr, 0);
+  const totalExpenseIdr = blockCash
+    .filter((c) => c.type === 'expense')
+    .reduce((sum, c) => sum + c.amount_idr, 0);
+  const netMarginIdr = totalIncomeIdr - totalExpenseIdr;
+
+  const hppPerKgDryIdr =
+    seasonalDryGrainKg > 0 ? Math.round(totalExpenseIdr / seasonalDryGrainKg) : 0;
+
+  const activeDiags = blockDiags.filter((d) => d.resolution_status !== 'resolved');
+  const hasCriticalOpt = activeDiags.some(
+    (d) =>
+      d.severity_level === 'critical' ||
+      d.symptom === 'bulai_downy_mildew' ||
+      d.symptom === 'faw_whorl_damage' ||
+      d.symptom === 'stem_ear_borer'
+  );
+  const hasHighConflict = blockFerts.some((f) => f.risk_override_confirmed);
+
+  const healthReasons: string[] = [];
+  let healthStatus: BlockMetrics['healthStatus'] = 'HIJAU';
+
+  if (hasCriticalOpt) {
+    healthStatus = 'MERAH';
+    healthReasons.push('Terdeteksi OPT kritis aktif (FAW / Bulai / Penggerek / Tikus)');
+  }
+  if (compliancePct < 55 && plan.hstDays >= 25) {
+    healthStatus = healthStatus === 'MERAH' ? 'MERAH' : 'KUNING';
+    healthReasons.push(`Kepatuhan hara N-P-K musim ini baru ${compliancePct}% di ${plan.hstDays} HST`);
+  }
+  if (hasHighConflict) {
+    healthStatus = 'MERAH';
+    healthReasons.push('Terdapat catatan aplikasi pupuk melanggar jeda Dolomit–Urea');
+  }
+  if (block.seed_status === 'non_certified') {
+    if (healthStatus === 'HIJAU') healthStatus = 'KUNING';
+    healthReasons.push('Benih non-sertifikat / turunan (kalibrasi konservatif 75%)');
+  }
+  if (healthReasons.length === 0) {
+    healthReasons.push('Fase pertumbuhan & keseimbangan pemupukan berjalan optimal');
   }
 
   return {
     blockId: block.id,
-    landClass: plan.landClass,
-    targetYieldTonHaYr: plan.targetYieldTonHaYr,
-    annualizedProductivityTonHaYr,
-    totalHarvestWeightKg,
-    totalBunches,
-    weightedAvgBjr,
+    activeSeasonNumber,
+    seasonalDryGrainKg,
+    yieldTonHa,
+    targetYieldTonHa: plan.targetDryGrainTonHa,
     totalIncomeIdr,
     totalExpenseIdr,
-    netCashflowIdr,
-    hppPerKgTbsIdr,
-    recommendedSacksYear,
-    realizedSacksYear,
-    fertilizerCompliancePct,
+    netMarginIdr,
+    hppPerKgDryIdr,
+    compliancePct,
+    complianceBreakdown,
+    avgMoisturePct,
     healthStatus,
-    healthLabel,
+    healthReasons,
   };
 }
 
-export interface ResearchFilter {
-  village_name: string; // 'ALL' or exact
-  farmer_group_code: string; // 'ALL' or exact
-  treatment_cohort: 'ALL' | TreatmentCohort;
-}
-
-export interface ResearcherRow {
-  block: BlockProfile;
-  metrics: BlockMetrics;
-  latestCriticalOpt: string | null;
-}
-
-export interface CohortSummary {
+export interface CohortAggregation {
   cohort: TreatmentCohort;
   label: string;
   blockCount: number;
   totalAreaHa: number;
-  avgProductivityTonHaYr: number;
-  avgWeightedBjr: number;
+  avgYieldTonHa: number;
   avgCompliancePct: number;
+  avgNetMarginPerHaIdr: number;
 }
 
-export interface ResearchAggregation {
-  rows: ResearcherRow[];
+export const COHORT_LABELS: Record<TreatmentCohort, string> = {
+  PERLAKUAN_BUDIDAYA_TERPADU: 'Perlakuan Budidaya Terpadu (BWD + PUTK)',
+  DEMPLOT_PENDAMPINGAN: 'Demplot Pendampingan Kelompok',
+  BLOK_KONTROL_SWADAYA: 'Blok Kontrol Swadaya',
+};
+
+export function aggregateByCohort(state: FarmAppState): CohortAggregation[] {
+  const cohorts: TreatmentCohort[] = [
+    'PERLAKUAN_BUDIDAYA_TERPADU',
+    'DEMPLOT_PENDAMPINGAN',
+    'BLOK_KONTROL_SWADAYA',
+  ];
+
+  return cohorts.map((cohort) => {
+    const blocks = state.blocks.filter((b) => b.treatment_cohort === cohort);
+    const metricsList = blocks.map((b) =>
+      computeBlockMetrics(
+        b,
+        state.harvests,
+        state.fertilizations,
+        state.cashbook,
+        state.diagnostics
+      )
+    );
+    const totalAreaHa = Math.round(blocks.reduce((s, b) => s + b.area_ha, 0) * 100) / 100;
+    const avgYieldTonHa =
+      metricsList.length > 0
+        ? Math.round(
+            (metricsList.reduce((s, m) => s + m.yieldTonHa, 0) / metricsList.length) * 100
+          ) / 100
+        : 0;
+    const avgCompliancePct =
+      metricsList.length > 0
+        ? Math.round(metricsList.reduce((s, m) => s + m.compliancePct, 0) / metricsList.length)
+        : 0;
+    const totalNetMargin = metricsList.reduce((s, m) => s + m.netMarginIdr, 0);
+    const avgNetMarginPerHaIdr = totalAreaHa > 0 ? Math.round(totalNetMargin / totalAreaHa) : 0;
+
+    return {
+      cohort,
+      label: COHORT_LABELS[cohort],
+      blockCount: blocks.length,
+      totalAreaHa,
+      avgYieldTonHa,
+      avgCompliancePct,
+      avgNetMarginPerHaIdr,
+    };
+  });
+}
+
+function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function exportResearchCsv(state: FarmAppState): string {
+  const headers = [
+    'block_id',
+    'farmer_name',
+    'village_name',
+    'farmer_group_code',
+    'treatment_cohort',
+    'block_name',
+    'area_ha',
+    'planting_date',
+    'active_season',
+    'hst_days',
+    'variety_type',
+    'variety_code',
+    'variety_name',
+    'planting_spacing',
+    'soil_type',
+    'topography',
+    'land_class',
+    'seed_status',
+    'yield_dry_14_ton_ha',
+    'target_yield_ton_ha',
+    'compliance_pct',
+    'total_income_idr',
+    'total_expense_idr',
+    'net_margin_idr',
+    'hpp_per_kg_dry_idr',
+    'health_status',
+  ];
+
+  const rows = state.blocks.map((block) => {
+    const plan = calculateCornFertilizationPlan(block);
+    const m = computeBlockMetrics(
+      block,
+      state.harvests,
+      state.fertilizations,
+      state.cashbook,
+      state.diagnostics
+    );
+    return [
+      block.id,
+      block.farmer_name,
+      block.village_name,
+      block.farmer_group_code,
+      block.treatment_cohort,
+      block.block_name,
+      block.area_ha,
+      block.planting_date,
+      m.activeSeasonNumber,
+      plan.hstDays,
+      block.variety_type,
+      block.variety_code ?? '-',
+      block.variety_name ?? '-',
+      block.planting_spacing,
+      block.soil_type,
+      block.topography,
+      plan.landClass,
+      block.seed_status,
+      m.yieldTonHa,
+      m.targetYieldTonHa,
+      m.compliancePct,
+      m.totalIncomeIdr,
+      m.totalExpenseIdr,
+      m.netMarginIdr,
+      m.hppPerKgDryIdr,
+      m.healthStatus,
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+
+  return [headers.join(','), ...rows].join('\n');
+}
+
+export interface MonthlyChartPoint {
+  monthKey: string;
+  monthLabel: string;
+  dryGrain14Kg: number;
+  grossWeightKg: number;
+  avgMoisturePct: number;
+  incomeIdr: number;
+  expenseIdr: number;
+  profitIdr: number;
+  hppPerKgIdr: number;
+}
+
+const MONTH_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function formatMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split('-');
+  const idx = Number(m) - 1;
+  if (!Number.isFinite(idx) || idx < 0 || idx > 11) return monthKey;
+  return `${MONTH_SHORT_ID[idx]} '${(y || '').slice(-2)}`;
+}
+
+export function buildMonthlyChartData(
+  blockId: string,
+  harvests: HarvestLog[],
+  cashbook: CashbookEntry[],
+  seasonNumber?: number
+): MonthlyChartPoint[] {
+  const bHarvests = harvests.filter(
+    (h) => h.block_id === blockId && (seasonNumber === undefined || getRecordSeason(h) === seasonNumber)
+  );
+  const bCash = cashbook.filter(
+    (c) => c.block_id === blockId && (seasonNumber === undefined || getRecordSeason(c) === seasonNumber)
+  );
+
+  const monthKeys = new Set<string>();
+  bHarvests.forEach((h) => {
+    if (h.date?.length >= 7) monthKeys.add(h.date.slice(0, 7));
+  });
+  bCash.forEach((c) => {
+    if (c.date?.length >= 7) monthKeys.add(c.date.slice(0, 7));
+  });
+
+  return Array.from(monthKeys)
+    .sort()
+    .map((monthKey) => {
+      const mHarv = bHarvests.filter((h) => h.date.startsWith(monthKey));
+      const mCash = bCash.filter((c) => c.date.startsWith(monthKey));
+
+      const dryGrain14Kg =
+        Math.round(mHarv.reduce((s, h) => s + h.dry_shelled_14_kg, 0) * 10) / 10;
+      const grossWeightKg =
+        Math.round(mHarv.reduce((s, h) => s + h.gross_weight_kg, 0) * 10) / 10;
+      const avgMoisturePct =
+        mHarv.length > 0
+          ? Math.round((mHarv.reduce((s, h) => s + h.moisture_pct, 0) / mHarv.length) * 10) / 10
+          : 0;
+
+      const incomeIdr = mCash
+        .filter((c) => c.type === 'income')
+        .reduce((s, c) => s + c.amount_idr, 0);
+      const expenseIdr = mCash
+        .filter((c) => c.type === 'expense')
+        .reduce((s, c) => s + c.amount_idr, 0);
+      const profitIdr = incomeIdr - expenseIdr;
+      const hppPerKgIdr = dryGrain14Kg > 0 ? Math.round(expenseIdr / dryGrain14Kg) : 0;
+
+      return {
+        monthKey,
+        monthLabel: formatMonthLabel(monthKey),
+        dryGrain14Kg,
+        grossWeightKg,
+        avgMoisturePct,
+        incomeIdr,
+        expenseIdr,
+        profitIdr,
+        hppPerKgIdr,
+      };
+    });
+}
+
+export interface ResearchFilter {
+  village_name: string;
+  farmer_group_code: string;
+  treatment_cohort: 'ALL' | TreatmentCohort;
+}
+
+export interface ResearchBlockRow {
+  block: BlockProfile;
+  hstDays: number;
+  phaseLabel: string;
+  landClass: string;
+  metrics: BlockMetrics;
+  healthLabel: string;
+}
+
+export interface ResearchCohortSummary {
+  cohort: TreatmentCohort;
+  label: string;
+  blockCount: number;
+  totalAreaHa: number;
+  avgYieldTonHa: number;
+  avgMoisturePct: number;
+  avgCompliancePct: number;
+  avgNetMarginPerHaIdr: number;
+}
+
+export interface ResearchAggregationResult {
   totalFarmers: number;
   totalAreaHa: number;
-  avgProductivityTonHaYr: number;
-  avgWeightedBjr: number;
-  avgFertilizerCompliancePct: number;
+  avgYieldTonHa: number;
+  avgMoisturePct: number;
+  avgCompliancePct: number;
   criticalOptCasesCount: number;
   criticalOptReports: Array<{
     report: DiagnosticReport;
     block: BlockProfile;
     symptomTitle: string;
   }>;
-  cohortSummaries: CohortSummary[];
+  cohortSummaries: ResearchCohortSummary[];
+  rows: ResearchBlockRow[];
 }
-
-export const COHORT_LABELS: Record<TreatmentCohort, string> = {
-  PERLAKUAN_PMH_UTAMA: 'Perlakuan PMH Utama',
-  DEMPLOT_PENDAMPINGAN: 'Demplot Pendampingan',
-  BLOK_KONTROL_SWADAYA: 'Blok Kontrol Swadaya',
-};
 
 export function aggregateResearchMetrics(
   blocks: BlockProfile[],
@@ -230,8 +537,9 @@ export function aggregateResearchMetrics(
   fertilizations: FertilizationLog[],
   cashbook: CashbookEntry[],
   diagnostics: DiagnosticReport[],
-  filter: ResearchFilter
-): ResearchAggregation {
+  filter: ResearchFilter,
+  referenceDate: string = new Date().toISOString().slice(0, 10)
+): ResearchAggregationResult {
   const filteredBlocks = blocks.filter((b) => {
     if (filter.village_name !== 'ALL' && b.village_name !== filter.village_name) return false;
     if (filter.farmer_group_code !== 'ALL' && b.farmer_group_code !== filter.farmer_group_code)
@@ -241,264 +549,121 @@ export function aggregateResearchMetrics(
     return true;
   });
 
-  const rows: ResearcherRow[] = filteredBlocks.map((block) => {
-    const metrics = calculateBlockMetrics(block, harvests, fertilizations, cashbook, diagnostics);
-    const blockCrit = diagnostics.find(
-      (d) =>
-        d.block_id === block.id &&
-        d.gate_tier === 'VERIFIED_FIELD_SCREENING' &&
-        resolveDiagnosticDisplay(d).severityLevel === 'critical'
+  const rows: ResearchBlockRow[] = filteredBlocks.map((block) => {
+    const plan = calculateCornFertilizationPlan(block, { referenceDate });
+    const metrics = computeBlockMetrics(
+      block,
+      harvests,
+      fertilizations,
+      cashbook,
+      diagnostics,
+      referenceDate
     );
+    const healthLabel =
+      metrics.healthStatus === 'HIJAU'
+        ? 'Optimal'
+        : metrics.healthStatus === 'KUNING'
+          ? 'Perlu Perhatian'
+          : 'Kritis / OPT';
     return {
       block,
+      hstDays: plan.hstDays,
+      phaseLabel: plan.phaseLabel,
+      landClass: plan.landClass,
       metrics,
-      latestCriticalOpt: blockCrit ? resolveDiagnosticDisplay(blockCrit).title : null,
+      healthLabel,
     };
   });
 
-  const totalFarmers = rows.length;
-  const totalAreaHa = Math.round(rows.reduce((s, r) => s + r.block.area_ha, 0) * 100) / 100;
-
-  const avgProductivityTonHaYr =
-    totalFarmers > 0
+  const totalAreaHa =
+    Math.round(filteredBlocks.reduce((s, b) => s + b.area_ha, 0) * 100) / 100;
+  const avgYieldTonHa =
+    rows.length > 0
+      ? Math.round((rows.reduce((s, r) => s + r.metrics.yieldTonHa, 0) / rows.length) * 100) / 100
+      : 0;
+  const harvestedRows = rows.filter((r) => r.metrics.avgMoisturePct > 0);
+  const avgMoisturePct =
+    harvestedRows.length > 0
       ? Math.round(
-          (rows.reduce((s, r) => s + r.metrics.annualizedProductivityTonHaYr, 0) / totalFarmers) * 10
+          (harvestedRows.reduce((s, r) => s + r.metrics.avgMoisturePct, 0) /
+            harvestedRows.length) *
+            10
         ) / 10
       : 0;
-
-  const totalWeightAll = rows.reduce((s, r) => s + r.metrics.totalHarvestWeightKg, 0);
-  const totalBunchesAll = rows.reduce((s, r) => s + r.metrics.totalBunches, 0);
-  const avgWeightedBjr =
-    totalBunchesAll > 0 ? Math.round((totalWeightAll / totalBunchesAll) * 100) / 100 : 0;
-
-  const avgFertilizerCompliancePct =
-    totalFarmers > 0
-      ? Math.round(
-          rows.reduce((s, r) => s + r.metrics.fertilizerCompliancePct, 0) / totalFarmers
-        )
+  const avgCompliancePct =
+    rows.length > 0
+      ? Math.round(rows.reduce((s, r) => s + r.metrics.compliancePct, 0) / rows.length)
       : 0;
 
-  const filteredBlockIds = new Set(filteredBlocks.map((b) => b.id));
   const blockMap = new Map(filteredBlocks.map((b) => [b.id, b]));
-
-  const criticalOptReports = diagnostics
-    .filter(
-      (d) =>
-        filteredBlockIds.has(d.block_id) &&
-        d.gate_tier === 'VERIFIED_FIELD_SCREENING' &&
-        resolveDiagnosticDisplay(d).severityLevel === 'critical'
-    )
-    .map((report) => ({
-      report,
-      block: blockMap.get(report.block_id)!,
-      symptomTitle: resolveDiagnosticDisplay(report).title,
-    }));
+  const criticalOptReports: ResearchAggregationResult['criticalOptReports'] = [];
+  diagnostics.forEach((rep) => {
+    const blk = blockMap.get(rep.block_id);
+    if (!blk) return;
+    if (getRecordSeason(rep) !== getActiveSeasonNumber(blk)) return;
+    if (rep.resolution_status === 'resolved') return;
+    const isCritical =
+      rep.severity_level === 'critical' ||
+      rep.symptom === 'faw_whorl_damage' ||
+      rep.symptom === 'bulai_downy_mildew' ||
+      rep.symptom === 'stem_ear_borer';
+    if (isCritical) {
+      criticalOptReports.push({
+        report: rep,
+        block: blk,
+        symptomTitle: rep.condition_title || 'OPT Kritis Jagung',
+      });
+    }
+  });
 
   const cohorts: TreatmentCohort[] = [
-    'PERLAKUAN_PMH_UTAMA',
+    'PERLAKUAN_BUDIDAYA_TERPADU',
     'DEMPLOT_PENDAMPINGAN',
     'BLOK_KONTROL_SWADAYA',
   ];
 
-  const cohortSummaries: CohortSummary[] = cohorts.map((cohort) => {
-    const cohortRows = rows.filter((r) => r.block.treatment_cohort === cohort);
-    const count = cohortRows.length;
-    const area = Math.round(cohortRows.reduce((s, r) => s + r.block.area_ha, 0) * 100) / 100;
-    const avgProd =
-      count > 0
+  const cohortSummaries: ResearchCohortSummary[] = cohorts.map((cohort) => {
+    const cRows = rows.filter((r) => r.block.treatment_cohort === cohort);
+    const cArea = Math.round(cRows.reduce((s, r) => s + r.block.area_ha, 0) * 100) / 100;
+    const cYield =
+      cRows.length > 0
+        ? Math.round((cRows.reduce((s, r) => s + r.metrics.yieldTonHa, 0) / cRows.length) * 100) /
+          100
+        : 0;
+    const cHarvested = cRows.filter((r) => r.metrics.avgMoisturePct > 0);
+    const cMoisture =
+      cHarvested.length > 0
         ? Math.round(
-            (cohortRows.reduce((s, r) => s + r.metrics.annualizedProductivityTonHaYr, 0) / count) *
-              10
+            (cHarvested.reduce((s, r) => s + r.metrics.avgMoisturePct, 0) / cHarvested.length) * 10
           ) / 10
         : 0;
-    const cWeight = cohortRows.reduce((s, r) => s + r.metrics.totalHarvestWeightKg, 0);
-    const cBunches = cohortRows.reduce((s, r) => s + r.metrics.totalBunches, 0);
-    const cBjr = cBunches > 0 ? Math.round((cWeight / cBunches) * 100) / 100 : 0;
     const cComp =
-      count > 0
-        ? Math.round(
-            cohortRows.reduce((s, r) => s + r.metrics.fertilizerCompliancePct, 0) / count
-          )
+      cRows.length > 0
+        ? Math.round(cRows.reduce((s, r) => s + r.metrics.compliancePct, 0) / cRows.length)
         : 0;
-
+    const cNet = cRows.reduce((s, r) => s + r.metrics.netMarginIdr, 0);
     return {
       cohort,
       label: COHORT_LABELS[cohort],
-      blockCount: count,
-      totalAreaHa: area,
-      avgProductivityTonHaYr: avgProd,
-      avgWeightedBjr: cBjr,
+      blockCount: cRows.length,
+      totalAreaHa: cArea,
+      avgYieldTonHa: cYield,
+      avgMoisturePct: cMoisture,
       avgCompliancePct: cComp,
+      avgNetMarginPerHaIdr: cArea > 0 ? Math.round(cNet / cArea) : 0,
     };
   });
 
   return {
-    rows,
-    totalFarmers,
+    totalFarmers: filteredBlocks.length,
     totalAreaHa,
-    avgProductivityTonHaYr,
-    avgWeightedBjr,
-    avgFertilizerCompliancePct,
+    avgYieldTonHa,
+    avgMoisturePct,
+    avgCompliancePct,
     criticalOptCasesCount: criticalOptReports.length,
     criticalOptReports,
     cohortSummaries,
+    rows,
   };
 }
 
-function escapeCsvCell(val: string | number): string {
-  const s = String(val);
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
-
-export function generateResearchCsv(rows: ResearcherRow[]): string {
-  const headers = [
-    'ID_Blok',
-    'Nama_Petani',
-    'Desa',
-    'Kode_Kelompok',
-    'Kelompok_Perlakuan',
-    'Nama_Blok',
-    'Luas_Ha',
-    'Tahun_Tanam',
-    'Total_Pokok',
-    'Jenis_Tanah',
-    'Topografi',
-    'Status_Bibit',
-    'Kelas_Lahan',
-    'Target_PMH_Ton_Ha_Thn',
-    'Realisasi_Produktivitas_Ton_Ha_Thn',
-    'Total_TBS_Kg',
-    'Total_Janjang',
-    'BJR_Rata_Rata_Kg',
-    'Rekomendasi_Pupuk_Sak',
-    'Realisasi_Pupuk_Sak',
-    'Kepatuhan_Pupuk_Persen',
-    'Total_Pendapatan_IDR',
-    'Total_Pengeluaran_IDR',
-    'HPP_Per_Kg_TBS_IDR',
-    'Status_Kesehatan_Blok',
-  ];
-
-  const lines = [headers.join(',')];
-  for (const r of rows) {
-    const b = r.block;
-    const m = r.metrics;
-    const cells = [
-      b.id,
-      b.farmer_name,
-      b.village_name,
-      b.farmer_group_code,
-      b.treatment_cohort,
-      b.block_name,
-      b.area_ha,
-      b.planting_year,
-      b.total_palms,
-      b.soil_type,
-      b.topography,
-      b.seed_status,
-      m.landClass,
-      m.targetYieldTonHaYr,
-      m.annualizedProductivityTonHaYr,
-      m.totalHarvestWeightKg,
-      m.totalBunches,
-      m.weightedAvgBjr,
-      m.recommendedSacksYear,
-      m.realizedSacksYear,
-      m.fertilizerCompliancePct,
-      m.totalIncomeIdr,
-      m.totalExpenseIdr,
-      m.hppPerKgTbsIdr,
-      m.healthStatus,
-    ];
-    lines.push(cells.map(escapeCsvCell).join(','));
-  }
-  return lines.join('\n');
-}
-
-export interface MonthlyChartPoint {
-  monthKey: string; // YYYY-MM
-  monthLabel: string;
-  weightTons: number;
-  weightKg: number;
-  avgBjr: number;
-  incomeIdr: number;
-  expenseIdr: number;
-  profitIdr: number;
-  hppPerKgIdr: number;
-}
-
-const MONTH_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-export function buildMonthlyChartData(
-  blockId: string,
-  harvests: HarvestLog[],
-  cashbook: CashbookEntry[]
-): MonthlyChartPoint[] {
-  const bHarvests = harvests.filter((h) => h.block_id === blockId);
-  const bCash = cashbook.filter((c) => c.block_id === blockId);
-
-  const monthSet = new Set<string>();
-  const addValidMonthKey = (rawDate: string | undefined) => {
-    if (typeof rawDate !== 'string') return;
-    const mk = rawDate.slice(0, 7);
-    if (!/^\d{4}-\d{2}$/.test(mk)) return;
-    const mNum = Number(mk.slice(5, 7));
-    if (mNum >= 1 && mNum <= 12) {
-      monthSet.add(mk);
-    }
-  };
-
-  for (const h of bHarvests) addValidMonthKey(h.date);
-  for (const c of bCash) addValidMonthKey(c.date);
-
-  const sortedMonths = Array.from(monthSet).sort();
-
-  return sortedMonths.map((monthKey) => {
-    const mHarvests = bHarvests.filter((h) => typeof h.date === 'string' && h.date.startsWith(monthKey));
-    const mCash = bCash.filter((c) => typeof c.date === 'string' && c.date.startsWith(monthKey));
-
-    const totalWeightKg = mHarvests.reduce(
-      (s, h) => s + (Number.isFinite(h.total_weight_kg) ? Math.max(0, h.total_weight_kg) : 0),
-      0
-    );
-    const totalBunches = mHarvests.reduce(
-      (s, h) => s + (Number.isFinite(h.bunches_count) ? Math.max(0, h.bunches_count) : 0),
-      0
-    );
-
-    const incomeIdr = mCash
-      .filter((c) => c.type === 'income')
-      .reduce((s, c) => s + (Number.isFinite(c.amount_idr) ? Math.max(0, c.amount_idr) : 0), 0);
-    const expenseIdr = mCash
-      .filter((c) => c.type === 'expense')
-      .reduce((s, c) => s + (Number.isFinite(c.amount_idr) ? Math.max(0, c.amount_idr) : 0), 0);
-    const profitIdr = incomeIdr - expenseIdr;
-    const hppPerKgIdr = totalWeightKg > 0 ? Math.round(expenseIdr / totalWeightKg) : 0;
-
-    const [y, m] = monthKey.split('-');
-    const monthIdx = Math.max(0, Math.min(11, Number(m) - 1));
-
-    return {
-      monthKey,
-      monthLabel: `${MONTH_SHORT_ID[monthIdx]} '${y.slice(2)}`,
-      weightTons: Math.round((totalWeightKg / 1000) * 100) / 100,
-      weightKg: Math.round(totalWeightKg),
-      avgBjr: totalBunches > 0 ? Math.round((totalWeightKg / totalBunches) * 100) / 100 : 0,
-      incomeIdr,
-      expenseIdr,
-      profitIdr,
-      hppPerKgIdr,
-    };
-  });
-}
-
-export function formatIdr(amount: number): string {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}

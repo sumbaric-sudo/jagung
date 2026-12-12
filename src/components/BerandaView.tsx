@@ -1,8 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import { CloudRain, Sun, CheckCircle2, AlertTriangle, ShieldAlert, UserCog } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CloudRain,
+  Sun,
+  CheckCircle2,
+  AlertTriangle,
+  ShieldAlert,
+  UserCog,
+  Sprout,
+  RefreshCw,
+} from 'lucide-react';
 import type {
   BlockProfile,
   CashbookEntry,
+  CornPhaseCode,
   DiagnosticReport,
   FarmerViewMode,
   FertilizationLog,
@@ -10,12 +20,18 @@ import type {
   WeatherState,
   WeatherWindowStatus,
 } from '../types/agronomy';
+import { getVarietyCatalogItem } from '../data/fertilizerKnowledge';
 import {
   buildMonthlyChartData,
-  calculateBlockMetrics,
+  computeBlockMetrics,
   formatIdr,
+  getActiveSeasonNumber,
+  listBlockSeasons,
 } from '../utils/farmMetrics';
-import { calculateSmartPmhPlan } from '../utils/agronomyEngine';
+import { calculateCornFertilizationPlan } from '../utils/agronomyEngine';
+import { buildWeeklyAgenda } from '../utils/agendaEngine';
+import { evaluateForecastAdvisory } from '../utils/weatherService';
+import { WeeklyAgendaCard } from './beranda/WeeklyAgendaCard';
 
 interface BerandaViewProps {
   block: BlockProfile;
@@ -26,10 +42,23 @@ interface BerandaViewProps {
   cashbook: CashbookEntry[];
   diagnostics: DiagnosticReport[];
   onChangeWeather: (status: WeatherWindowStatus, rainfall7d: number, dryDays: number) => void;
+  onRefreshWeatherNow?: () => Promise<{ ok: boolean; error?: string }>;
   onOpenQuickHarvest: () => void;
   onOpenProfile?: () => void;
   onGoToTab: (tab: 'kebun' | 'dokter' | 'panen') => void;
 }
+
+const CORN_TIMELINE_STAGES: Array<{
+  code: CornPhaseCode;
+  shortLabel: string;
+  hstRange: string;
+}> = [
+  { code: 'PRA_TANAM', shortLabel: 'Tanam', hstRange: '0 HST' },
+  { code: 'V1_V5', shortLabel: 'Vegetatif Awal', hstRange: '1–20 HST' },
+  { code: 'V6_VT', shortLabel: 'Cepat–Malai', hstRange: '21–50 HST' },
+  { code: 'R1_R3', shortLabel: 'Silking–Isi Biji', hstRange: '51–75 HST' },
+  { code: 'R4_R6', shortLabel: 'Masak–Panen', hstRange: '76+ HST' },
+];
 
 export const BerandaView: React.FC<BerandaViewProps> = ({
   block,
@@ -40,27 +69,41 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   cashbook,
   diagnostics,
   onChangeWeather,
+  onRefreshWeatherNow,
   onOpenQuickHarvest,
   onOpenProfile,
   onGoToTab,
 }) => {
   const applyLab = farmerMode === 'profesional';
+  const activeSeasonNumber = getActiveSeasonNumber(block);
+  const seasonOptions = useMemo(
+    () => listBlockSeasons(block, harvests, fertilizations, cashbook, diagnostics),
+    [block, harvests, fertilizations, cashbook, diagnostics]
+  );
+  const [selectedSeason, setSelectedSeason] = useState<number>(activeSeasonNumber);
+  const [refreshingWeather, setRefreshingWeather] = useState(false);
+  const [weatherFeedback, setWeatherFeedback] = useState('');
+
+  useEffect(() => {
+    setSelectedSeason(getActiveSeasonNumber(block));
+  }, [block.id, block.active_season]);
+
   const plan = useMemo(
-    () => calculateSmartPmhPlan(block, { applyLabCorrection: applyLab }),
+    () => calculateCornFertilizationPlan(block, { applyLabCorrection: applyLab }),
     [block, applyLab]
   );
 
   const metrics = useMemo(
     () =>
-      calculateBlockMetrics(block, harvests, fertilizations, cashbook, diagnostics, {
-        applyLabCorrection: applyLab,
+      computeBlockMetrics(block, harvests, fertilizations, cashbook, diagnostics, {
+        seasonNumber: selectedSeason,
       }),
-    [block, harvests, fertilizations, cashbook, diagnostics, applyLab]
+    [block, harvests, fertilizations, cashbook, diagnostics, selectedSeason]
   );
 
   const monthlyData = useMemo(
-    () => buildMonthlyChartData(block.id, harvests, cashbook),
-    [block.id, harvests, cashbook]
+    () => buildMonthlyChartData(block.id, harvests, cashbook, selectedSeason),
+    [block.id, harvests, cashbook, selectedSeason]
   );
 
   const [hoveredMonthKey, setHoveredMonthKey] = useState<string | null>(null);
@@ -68,39 +111,116 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   const activePoint = useMemo(() => {
     if (monthlyData.length === 0) return null;
     if (hoveredMonthKey) {
-      return monthlyData.find((m) => m.monthKey === hoveredMonthKey) ?? monthlyData[monthlyData.length - 1];
+      return (
+        monthlyData.find((m) => m.monthKey === hoveredMonthKey) ??
+        monthlyData[monthlyData.length - 1]
+      );
     }
     return monthlyData[monthlyData.length - 1];
   }, [monthlyData, hoveredMonthKey]);
 
-  const maxWeight = Math.max(1, ...monthlyData.map((d) => d.weightTons));
-  const maxBjr = Math.max(22, ...monthlyData.map((d) => d.avgBjr));
+  const maxDryTons = Math.max(
+    0.5,
+    ...monthlyData.map((d) => d.dryGrain14Kg / 1000)
+  );
+  const maxMoisture = Math.max(25, ...monthlyData.map((d) => d.avgMoisturePct));
   const maxCash = Math.max(
     1000000,
     ...monthlyData.map((d) => Math.max(d.incomeIdr, d.expenseIdr))
   );
 
-  const targetMonthlyTon = Math.round(((plan.targetYieldTonHaYr * block.area_ha) / 12) * 100) / 100;
+  const targetBlockTons = Math.round(plan.targetDryGrainTonHa * block.area_ha * 100) / 100;
+  const activeVariety = getVarietyCatalogItem(block.variety_code, block.variety_type);
+  const varietyLabel = block.variety_name || activeVariety.name;
+  const healthLabel =
+    metrics.healthStatus === 'HIJAU'
+      ? 'Optimal'
+      : metrics.healthStatus === 'KUNING'
+        ? 'Perlu Perhatian'
+        : 'Kritis / OPT';
+
+  const handleRefreshWeather = async () => {
+    if (!onRefreshWeatherNow || refreshingWeather) return;
+    setRefreshingWeather(true);
+    setWeatherFeedback('');
+    const res = await onRefreshWeatherNow();
+    setRefreshingWeather(false);
+    setWeatherFeedback(
+      res.ok ? 'Data curah hujan terbaru tersinkron dari satelit cuaca.' : res.error ?? 'Gagal menyegarkan cuaca.'
+    );
+  };
+
+  const lastWeatherLabel = useMemo(() => {
+    const raw = block.last_weather?.updated_at;
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  }, [block.last_weather?.updated_at]);
+
+  const forecastDays = weather.forecast_days ?? [];
+  const forecastAdvisory = useMemo(
+    () => evaluateForecastAdvisory(forecastDays),
+    [forecastDays]
+  );
+
+  const weeklyAgenda = useMemo(
+    () =>
+      buildWeeklyAgenda({
+        block,
+        plan,
+        fertilizations,
+        diagnostics,
+        weather,
+      }),
+    [block, plan, fertilizations, diagnostics, weather]
+  );
+
+  const formatShortDay = (isoDate: string, idx: number): string => {
+    if (idx === 0) return 'Hari Ini';
+    if (idx === 1) return 'Besok';
+    const [y, m, d] = isoDate.split('-').map(Number);
+    if (!y || !m || !d) return isoDate;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+  };
 
   return (
     <div className="space-y-6">
-      {/* Block Summary Header */}
+      {/* Plot Summary Header */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-slate-600 flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-semibold text-[#57534E] flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{block.farmer_name}</span>
             <span aria-hidden="true">·</span>
             <span>{block.village_name}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono">{block.farmer_group_code}</span>
             <span aria-hidden="true">·</span>
-            <span>
-              Kelas Lahan {metrics.landClass} · {plan.ageLabel}
+            <span className="break-words">
+              Kelas Lahan {plan.landClass} · {varietyLabel} · {plan.phaseLabel}
             </span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-[#0F172A] tracking-tight mt-1">
-            {block.block_name}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-1">
+            <h1 className="text-2xl md:text-3xl font-extrabold text-[#141815] tracking-tight break-words min-w-0">
+              {block.block_name}
+            </h1>
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2C4A1E] bg-[#EEF4EA] border border-[#2C4A1E]/25 rounded-xl px-2.5 py-1.5 shrink-0">
+              <span>Siklus:</span>
+              <select
+                aria-label="Pilih Musim Tanam Beranda"
+                value={selectedSeason}
+                onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                className="bg-transparent font-extrabold text-[#2C4A1E] focus:outline-none"
+              >
+                {seasonOptions.map((s) => (
+                  <option key={s} value={s}>
+                    Musim ke-{s} {s === activeSeasonNumber ? '(Aktif)' : '(Arsip)'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -108,83 +228,165 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             <button
               type="button"
               onClick={onOpenProfile}
-              className="min-h-[48px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-emerald-50 text-sm font-semibold text-[#1B4332] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#EEF4EA] text-sm font-semibold text-[#2C4A1E] flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Edit Profil / Lahan</span>
+              <span>Edit Profil / Musim Baru</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => onGoToTab('kebun')}
-            className="min-h-[48px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#0F172A] whitespace-nowrap shrink-0"
+            className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-sm font-semibold text-[#141815] whitespace-nowrap shrink-0"
           >
             Lihat Dosis Pupuk
           </button>
           <button
             type="button"
             onClick={onOpenQuickHarvest}
-            className="min-h-[48px] px-4 py-2 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-bold whitespace-nowrap shrink-0"
+            className="min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold whitespace-nowrap shrink-0"
           >
             + Catat Panen Cepat
           </button>
         </div>
       </section>
 
+      {selectedSeason !== activeSeasonNumber && (
+        <div className="rounded-xl border border-[#B45309]/40 bg-[#FEF3C7] px-4 py-3 text-xs sm:text-sm text-[#78350F] flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Anda sedang melihat <strong>Arsip Musim Tanam ke-{selectedSeason}</strong>. Data tidak tercampur dengan musim aktif saat ini (Musim ke-{activeSeasonNumber}).
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedSeason(activeSeasonNumber)}
+            className="font-extrabold underline text-[#78350F]"
+          >
+            Kembali ke Musim Aktif
+          </button>
+        </div>
+      )}
+
+      {/* Corn HST Growth Stage Timeline Strip */}
+      <section
+        aria-label="Lini Masa Fase Pertumbuhan Jagung"
+        className="bg-white rounded-2xl border border-[#E5E2D9] p-4 md:p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815]">
+            <Sprout className="w-4 h-4 text-[#2C4A1E]" aria-hidden="true" />
+            <span>Fase Pertumbuhan Jagung (Tanam: {block.planting_date})</span>
+          </div>
+          <span className="text-xs font-bold text-[#2C4A1E] tabular-nums">
+            Umur Tanaman: {plan.hstDays} HST · Populasi ±{plan.populationPerHa.toLocaleString('id-ID')} tan/ha
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {CORN_TIMELINE_STAGES.map((stage, idx) => {
+            const activeIdx = CORN_TIMELINE_STAGES.findIndex((s) => s.code === plan.phaseCode);
+            const isActive = stage.code === plan.phaseCode;
+            const isPassed = activeIdx > idx;
+            return (
+              <div
+                key={stage.code}
+                className={`rounded-xl border px-3 py-2.5 transition-colors ${
+                  idx === CORN_TIMELINE_STAGES.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                } ${
+                  isActive
+                    ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                    : isPassed
+                      ? 'bg-[#EEF4EA] border-[#2C4A1E]/25 text-[#2C4A1E]'
+                      : 'bg-[#F4F3EE] border-[#E5E2D9] text-[#57534E]'
+                }`}
+              >
+                <div className="text-[11px] font-bold uppercase tracking-wide opacity-90">
+                  {stage.hstRange}
+                </div>
+                <div className="text-xs sm:text-sm font-extrabold mt-0.5">{stage.shortLabel}</div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Banner Weather Gatekeeper */}
       <section
         aria-label="Weather Gatekeeper Jendela Pemupukan"
-        className={`rounded-2xl border-[1.5px] p-4 md:p-5 ${
+        className={`rounded-2xl border p-4 md:p-5 ${
           weather.status === 'OPTIMAL'
-            ? 'bg-emerald-50/70 border-[#2D6A4F] text-[#1B4332]'
-            : weather.status === 'DELAY_HEAVY_RAIN'
-            ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
-            : 'bg-[#FDF6E7] border-[#B58328] text-[#7A5512]'
+            ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
+            : weather.status === 'HEAVY_RAIN'
+              ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
+              : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F]'
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 shrink-0">
               {weather.status === 'OPTIMAL' ? (
-                <CheckCircle2 className="w-6 h-6 text-[#1B4332]" aria-hidden="true" />
-              ) : weather.status === 'DELAY_HEAVY_RAIN' ? (
+                <CheckCircle2 className="w-6 h-6 text-[#2C4A1E]" aria-hidden="true" />
+              ) : weather.status === 'HEAVY_RAIN' ? (
                 <ShieldAlert className="w-6 h-6 text-[#9B2226]" aria-hidden="true" />
               ) : (
-                <AlertTriangle className="w-6 h-6 text-[#B58328]" aria-hidden="true" />
+                <AlertTriangle className="w-6 h-6 text-[#B45309]" aria-hidden="true" />
               )}
             </div>
             <div>
-              <div className="text-sm font-extrabold">
-                Weather Gatekeeper:{' '}
-                {weather.status === 'OPTIMAL'
-                  ? 'Jendela Pemupukan Optimal'
-                  : weather.status === 'DELAY_HEAVY_RAIN'
-                  ? 'TUNDA PEMUPUKAN — Hujan Lebat (>120 mm)'
-                  : 'TUNDA PEMUPUKAN — Kekeringan Lahan'}
+              <div className="text-sm font-extrabold flex flex-wrap items-center gap-2">
+                <span>
+                  Weather Gatekeeper:{' '}
+                  {weather.status === 'OPTIMAL'
+                    ? 'Jendela Pemupukan Jagung Optimal'
+                    : weather.status === 'HEAVY_RAIN'
+                      ? 'TUNDA PEMUPUKAN — Hujan Lebat (>120 mm)'
+                      : 'TUNDA PEMUPUKAN — Kekeringan Lahan'}
+                </span>
+                {lastWeatherLabel && (
+                  <span className="text-[11px] font-semibold opacity-80 tabular-nums">
+                    (Sinkron {lastWeatherLabel})
+                  </span>
+                )}
               </div>
               <p className="text-sm mt-1 opacity-90 tabular-nums">
                 {weather.status === 'OPTIMAL' &&
-                  `Curah hujan 7 hari terakhir ${weather.rainfall_7d_mm} mm (${weather.dry_days_consecutive} hari kering). Tanah lembap ideal untuk penaburan pupuk.`}
-                {weather.status === 'DELAY_HEAVY_RAIN' &&
-                  `Curah hujan 7 hari mencapai ${weather.rainfall_7d_mm} mm (>120 mm). Risiko tinggi pencucian hara (run-off & leaching). Tunda tabur hingga hujan mereda.`}
-                {weather.status === 'DELAY_DROUGHT' &&
-                  `Sudah ${weather.dry_days_consecutive} hari tanpa hujan memadai (curah hujan ${weather.rainfall_7d_mm} mm). Risiko penguapan Urea & pupuk tidak larut.`}
+                  `Curah hujan 7 hari terakhir ${weather.rainfall_7d_mm} mm (${weather.dry_days_consecutive} hari kering). Tanah lembap ideal untuk pemupukan tugal & pembumbunan jagung.`}
+                {weather.status === 'HEAVY_RAIN' &&
+                  `Curah hujan 7 hari mencapai ${weather.rainfall_7d_mm} mm (>120 mm). Risiko tinggi pencucian Urea & KCl serta genangan perakaran jagung. Tunda aplikasi hingga aliran permukaan surut.`}
+                {weather.status === 'DROUGHT' &&
+                  `Sudah ${weather.dry_days_consecutive} hari tanpa hujan memadai (curah hujan ${weather.rainfall_7d_mm} mm). Risiko volatilisasi Urea & stres kekeringan di fase pengisian tongkol.`}
               </p>
+              {weatherFeedback && (
+                <p className="text-xs font-bold mt-1">{weatherFeedback}</p>
+              )}
             </div>
           </div>
 
           <div
             role="group"
-            aria-label="Simulasi Kondisi Cuaca Kebun"
-            className="flex flex-wrap items-center gap-1.5 shrink-0"
+            aria-label="Simulasi Kondisi Cuaca Lahan"
+            className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full lg:w-auto shrink-0"
           >
+            {onRefreshWeatherNow && (
+              <button
+                type="button"
+                onClick={handleRefreshWeather}
+                disabled={refreshingWeather}
+                className="min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border bg-white text-[#2C4A1E] border-[#2C4A1E]/40 hover:bg-[#EEF4EA] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 shrink-0 ${refreshingWeather ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{refreshingWeather ? 'Menyegarkan...' : 'Cuaca Live'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onChangeWeather('OPTIMAL', 54, 2)}
-              className={`min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+              className={`min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
                 weather.status === 'OPTIMAL'
-                  ? 'bg-[#1B4332] text-white border-[#1B4332]'
-                  : 'bg-white text-[#0F172A] border-slate-300'
+                  ? 'bg-[#2C4A1E] text-white border-[#2C4A1E]'
+                  : 'bg-white text-[#141815] border-[#D6D2C5]'
               }`}
             >
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -192,11 +394,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onChangeWeather('DELAY_HEAVY_RAIN', 148, 0)}
-              className={`min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                weather.status === 'DELAY_HEAVY_RAIN'
+              onClick={() => onChangeWeather('HEAVY_RAIN', 148, 0)}
+              className={`min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                weather.status === 'HEAVY_RAIN'
                   ? 'bg-[#9B2226] text-white border-[#9B2226]'
-                  : 'bg-white text-[#0F172A] border-slate-300'
+                  : 'bg-white text-[#141815] border-[#D6D2C5]'
               }`}
             >
               <CloudRain className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -204,11 +406,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onChangeWeather('DELAY_DROUGHT', 4, 16)}
-              className={`min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                weather.status === 'DELAY_DROUGHT'
-                  ? 'bg-[#B58328] text-white border-[#B58328]'
-                  : 'bg-white text-[#0F172A] border-slate-300'
+              onClick={() => onChangeWeather('DROUGHT', 4, 16)}
+              className={`min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                weather.status === 'DROUGHT'
+                  ? 'bg-[#B45309] text-white border-[#B45309]'
+                  : 'bg-white text-[#141815] border-[#D6D2C5]'
               }`}
             >
               <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -216,148 +418,236 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* 5-Day Forecast Strip & Drying Window Advisory */}
+        {forecastDays.length > 0 && (
+          <div className="mt-4 pt-3.5 border-t border-current/15 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="font-extrabold uppercase tracking-wide">
+                Prakiraan Hujan 5 Hari ke Depan (48 Jam: {forecastAdvisory.forecast48hMm} mm)
+              </div>
+              <div className="font-semibold opacity-95">
+                {weather.drying_window_label || forecastAdvisory.dryingWindowLabel}
+              </div>
+            </div>
+
+            {weather.status === 'OPTIMAL' && forecastAdvisory.fertilizer48hWarning && (
+              <div className="rounded-xl bg-[#FEF3C7] border border-[#B45309]/50 px-3.5 py-2.5 text-xs font-semibold text-[#78350F] flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" aria-hidden="true" />
+                <span>{forecastAdvisory.fertilizer48hWarning}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {forecastDays.slice(0, 5).map((day, idx) => {
+                const isHeavy = day.precip_mm >= 25;
+                const isRainy = day.precip_mm >= 5;
+                return (
+                  <div
+                    key={day.date}
+                    className={`rounded-xl border px-3 py-2 bg-white/85 text-[#141815] tabular-nums ${
+                      idx === forecastDays.slice(0, 5).length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                    } ${
+                      isHeavy
+                        ? 'border-[#9B2226]/50'
+                        : isRainy
+                          ? 'border-[#B45309]/35'
+                          : 'border-[#E5E2D9]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-[#57534E]">
+                      <span>{formatShortDay(day.date, idx)}</span>
+                      <span>{day.precip_prob_pct}%</span>
+                    </div>
+                    <div
+                      className={`mt-1 text-sm font-extrabold ${
+                        isHeavy
+                          ? 'text-[#9B2226]'
+                          : isRainy
+                            ? 'text-[#B45309]'
+                            : 'text-[#2C4A1E]'
+                      }`}
+                    >
+                      {day.precip_mm.toFixed(1)} mm
+                    </div>
+                    <div className="text-[11px] text-[#57534E] mt-0.5">
+                      {Math.round(day.temp_min_c)}°–{Math.round(day.temp_max_c)}°C
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
+
+      {/* Weekly Agenda & Reminders (Active Season) */}
+      {selectedSeason === activeSeasonNumber && (
+        <WeeklyAgendaCard
+          agenda={weeklyAgenda}
+          varietyName={varietyLabel}
+          onAction={(actionTab) => {
+            if (actionTab === 'harvest') {
+              onOpenQuickHarvest();
+            } else {
+              onGoToTab(actionTab);
+            }
+          }}
+        />
+      )}
 
       {/* Non-Certified Seed Warning Banner (if applicable) */}
       {plan.isHypotheticalBlanket && (
-        <div className="rounded-2xl border-[1.5px] border-[#B58328] bg-[#FDF6E7] p-4 text-[#7A5512]">
+        <div className="rounded-2xl border border-[#B45309] bg-[#FEF3C7] p-4 text-[#78350F]">
           <div className="text-sm font-bold">
-            Rekomendasi Hipotesis — Blanket Terkalibrasi (75%)
+            Rekomendasi Konservatif — Benih Turunan / Non-Sertifikat (75%)
           </div>
           <p className="text-sm mt-1">
-            Blok ini menggunakan bibit non-sertifikat / asal tidak diketahui. Dosis pupuk dan target produktivitas dikalibrasi sebesar 75% untuk mencegah pemborosan biaya.
+            Petak ini menggunakan benih non-sertifikat / asalan. Dosis pupuk dan target hasil pipilan 14% KA dikalibrasi sebesar 75% untuk mencegah pemborosan biaya pupuk.
           </p>
         </div>
       )}
 
-      {/* Grid KPI 2x2 (Always clean, tabular-nums, high contrast) */}
-      <section aria-label="Indikator Kinerja Utama Kebun" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-          <div className="text-xs font-bold text-slate-600 uppercase tracking-wide">
-            Proyeksi Produktivitas
+      {/* Grid KPI 2x2 */}
+      <section
+        aria-label="Indikator Kinerja Utama Petak Jagung"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0"
+      >
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+            Produktivitas Pipilan 14% KA
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#1B4332] tabular-nums">
-              {metrics.annualizedProductivityTonHaYr.toFixed(1)}
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="text-2xl xl:text-3xl font-extrabold text-[#2C4A1E] tabular-nums">
+              {metrics.yieldTonHa.toFixed(1)}
             </span>
-            <span className="text-sm font-semibold text-slate-600">ton/ha/thn</span>
+            <span className="text-sm font-semibold text-[#57534E]">ton/ha</span>
           </div>
-          <div className="mt-2 text-xs text-slate-600 tabular-nums">
-            Target PMH ({metrics.landClass}):{' '}
-            <span className="font-bold text-[#0F172A]">{metrics.targetYieldTonHaYr.toFixed(1)} ton/ha/thn</span>
+          <div className="mt-2 text-xs text-[#57534E] tabular-nums">
+            Target Musim ({plan.landClass}):{' '}
+            <span className="font-bold text-[#141815]">
+              {metrics.targetYieldTonHa.toFixed(1)} ton/ha
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-          <div className="text-xs font-bold text-slate-600 uppercase tracking-wide">
-            BJR Rata-rata Tertimbang
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+            Kadar Air &amp; Bobot Pipilan
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#0F172A] tabular-nums">
-              {metrics.weightedAvgBjr.toFixed(2)}
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="text-2xl xl:text-3xl font-extrabold text-[#141815] tabular-nums">
+              {metrics.avgMoisturePct > 0 ? `${metrics.avgMoisturePct.toFixed(1)}%` : '—'}
             </span>
-            <span className="text-sm font-semibold text-slate-600">kg/janjang</span>
+            <span className="text-sm font-semibold text-[#57534E]">kadar air rata-rata</span>
           </div>
-          <div className="mt-2 text-xs text-slate-600 tabular-nums">
-            Total terukur:{' '}
-            <span className="font-bold text-[#0F172A]">{metrics.totalBunches.toLocaleString('id-ID')} janjang</span>
+          <div className="mt-2 text-xs text-[#57534E] tabular-nums">
+            Total setara 14% KA:{' '}
+            <span className="font-bold text-[#141815]">
+              {metrics.seasonalDryGrainKg.toLocaleString('id-ID')} kg
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-          <div className="text-xs font-bold text-slate-600 uppercase tracking-wide">
-            HPP per kg TBS
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+            HPP Pipilan Kering 14%
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#0F172A] tabular-nums">
-              {formatIdr(metrics.hppPerKgTbsIdr)}
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="text-2xl xl:text-3xl font-extrabold text-[#141815] tabular-nums break-words">
+              {formatIdr(metrics.hppPerKgDryIdr)}
             </span>
-            <span className="text-sm font-semibold text-slate-600">/kg</span>
+            <span className="text-sm font-semibold text-[#57534E]">/kg</span>
           </div>
-          <div className="mt-2 text-xs text-slate-600 tabular-nums">
-            Arus Kas Bersih:{' '}
+          <div className="mt-2 text-xs text-[#57534E] tabular-nums">
+            Margin Bersih:{' '}
             <span
               className={`font-bold ${
-                metrics.netCashflowIdr >= 0 ? 'text-[#2D6A4F]' : 'text-[#9B2226]'
+                metrics.netMarginIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
               }`}
             >
-              {formatIdr(metrics.netCashflowIdr)}
+              {formatIdr(metrics.netMarginIdr)}
             </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-          <div className="text-xs font-bold text-slate-600 uppercase tracking-wide">
-            Realisasi Pupuk Tahun Ini
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+            Kepatuhan Hara N-P-K (MT {selectedSeason})
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#2D6A4F] tabular-nums">
-              {metrics.fertilizerCompliancePct}%
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="text-2xl xl:text-3xl font-extrabold text-[#2C4A1E] tabular-nums">
+              {metrics.compliancePct}%
             </span>
-            <span className="text-sm font-semibold text-slate-600 tabular-nums">
-              ({metrics.realizedSacksYear}/{metrics.recommendedSacksYear} sak)
+            <span className="text-xs font-semibold text-[#57534E] tabular-nums">
+              hara murni tercapai
             </span>
           </div>
-          <div className="mt-3 w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+          <div className="mt-2.5 w-full h-2.5 bg-[#E5E2D9] rounded-md overflow-hidden">
             <div
-              className="h-full bg-[#2D6A4F] rounded-full transition-all"
-              style={{ width: `${metrics.fertilizerCompliancePct}%` }}
+              className="h-full bg-[#2C4A1E] rounded-md transition-all"
+              style={{ width: `${metrics.compliancePct}%` }}
             />
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-1 text-[11px] font-bold text-[#57534E] tabular-nums">
+            <span>N: {metrics.complianceBreakdown.nPct}%</span>
+            <span>P₂O₅: {metrics.complianceBreakdown.pPct}%</span>
+            <span>K₂O: {metrics.complianceBreakdown.kPct}%</span>
           </div>
         </div>
       </section>
 
       {/* Synchronized Charts Section */}
-      <section aria-label="Grafik Tersinkronisasi Kinerja Kebun" className="space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-baseline justify-between gap-1.5 border-b border-slate-200 pb-2.5">
-          <h2 className="text-lg font-bold text-[#0F172A]">
-            Grafik Tersinkronisasi Bulanan
+      <section aria-label="Grafik Tersinkronisasi Kinerja Lahan" className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-baseline justify-between gap-1.5 border-b border-[#E5E2D9] pb-2.5">
+          <h2 className="text-lg font-bold text-[#141815]">
+            Grafik Tersinkronisasi Bulanan (Musim ke-{selectedSeason})
           </h2>
           {activePoint && (
-            <div className="text-xs md:text-sm font-semibold text-slate-700 tabular-nums">
-              <span className="text-[#1B4332] font-bold">Sorotan {activePoint.monthLabel}:</span>{' '}
-              {activePoint.weightTons.toFixed(2)} ton · BJR {activePoint.avgBjr.toFixed(2)} kg · Masuk{' '}
-              <span className="text-[#2D6A4F]">{formatIdr(activePoint.incomeIdr)}</span> · Keluar{' '}
+            <div className="text-xs md:text-sm font-semibold text-[#57534E] tabular-nums">
+              <span className="text-[#2C4A1E] font-bold">Sorotan {activePoint.monthLabel}:</span>{' '}
+              {(activePoint.dryGrain14Kg / 1000).toFixed(2)} ton kering 14% · KA{' '}
+              {activePoint.avgMoisturePct.toFixed(1)}% · Masuk{' '}
+              <span className="text-[#2C4A1E]">{formatIdr(activePoint.incomeIdr)}</span> · Keluar{' '}
               <span className="text-[#9B2226]">{formatIdr(activePoint.expenseIdr)}</span>
             </div>
           )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Chart 1: Tonase Bulanan & Tren BJR vs Target PMH */}
-          <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 className="text-base font-bold text-[#0F172A]">
-                  Tonase Bulanan &amp; Tren BJR
+          {/* Chart 1: Pipilan Kering 14% & Kadar Air */}
+          <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-[#141815]">
+                  Pipilan Kering 14% &amp; Kadar Air
                 </h3>
-                <p className="text-xs text-slate-600 tabular-nums">
-                  Target bulanan setara PMH: {targetMonthlyTon.toFixed(2)} ton/bln
+                <p className="text-xs text-[#57534E] tabular-nums">
+                  Target total petak musim ini: {targetBlockTons.toFixed(2)} ton kering 14%
                 </p>
               </div>
-              <div className="flex items-center gap-3 text-xs font-semibold">
-                <span className="flex items-center gap-1 text-[#1B4332]">
-                  <span className="w-3 h-3 rounded-sm bg-[#1B4332] inline-block" /> Tonase
+              <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
+                <span className="flex items-center gap-1 text-[#2C4A1E]">
+                  <span className="w-3 h-3 rounded-sm bg-[#2C4A1E] inline-block" /> Ton 14%
                 </span>
-                <span className="flex items-center gap-1 text-[#B58328]">
-                  <span className="w-3 h-0.5 bg-[#B58328] inline-block" /> BJR (kg)
+                <span className="flex items-center gap-1 text-[#B45309]">
+                  <span className="w-3 h-0.5 bg-[#B45309] inline-block" /> KA (%)
                 </span>
               </div>
             </div>
 
             {monthlyData.length === 0 ? (
-              <div className="h-48 flex items-center justify-center text-sm text-slate-500">
-                Belum ada riwayat panen untuk grafik.
+              <div className="h-48 flex items-center justify-center text-sm text-[#57534E]">
+                Belum ada riwayat panen jagung pada musim ini untuk grafik.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div>
                 <svg
                   viewBox="0 0 420 200"
-                  className="w-full h-52 select-none"
+                  className="w-full h-auto aspect-[420/200] max-h-56 select-none"
                   role="img"
-                  aria-label="Grafik Tonase Bulanan dan Tren BJR"
+                  aria-label="Grafik Pipilan Kering 14 Persen dan Kadar Air"
                 >
-                  {/* Grid lines */}
                   {[0, 0.25, 0.5, 0.75, 1].map((t) => {
                     const y = 165 - t * 135;
                     return (
@@ -367,31 +657,19 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                         y1={y}
                         x2={405}
                         y2={y}
-                        stroke="#E2E8F0"
+                        stroke="#E5E2D9"
                         strokeWidth={1}
                       />
                     );
                   })}
-
-                  {/* Target PMH horizontal dashed reference */}
-                  {targetMonthlyTon > 0 && targetMonthlyTon <= maxWeight * 1.4 && (
-                    <line
-                      x1={36}
-                      y1={165 - Math.min(1, targetMonthlyTon / (maxWeight * 1.35)) * 135}
-                      x2={405}
-                      y2={165 - Math.min(1, targetMonthlyTon / (maxWeight * 1.35)) * 135}
-                      stroke="#2D6A4F"
-                      strokeDasharray="4 4"
-                      strokeWidth={1.5}
-                    />
-                  )}
 
                   {/* Bars */}
                   {monthlyData.map((pt, idx) => {
                     const step = 360 / monthlyData.length;
                     const barW = Math.min(36, step * 0.56);
                     const cx = 42 + idx * step + step / 2;
-                    const barH = (pt.weightTons / (maxWeight * 1.35)) * 135;
+                    const dryTons = pt.dryGrain14Kg / 1000;
+                    const barH = (dryTons / (maxDryTons * 1.35)) * 135;
                     const isSelected = activePoint?.monthKey === pt.monthKey;
                     const labelInside = barH >= 22;
 
@@ -402,71 +680,73 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                         onMouseEnter={() => setHoveredMonthKey(pt.monthKey)}
                         onClick={() => setHoveredMonthKey(pt.monthKey)}
                       >
-                        <rect
-                          x={cx - barW / 2}
-                          y={165 - barH}
-                          width={barW}
-                          height={Math.max(2, barH)}
-                          rx={4}
-                          fill={isSelected ? '#1B4332' : '#52796F'}
-                        />
+                        {dryTons > 0 && (
+                          <rect
+                            x={cx - barW / 2}
+                            y={165 - barH}
+                            width={barW}
+                            height={Math.max(2, barH)}
+                            rx={4}
+                            fill={isSelected ? '#2C4A1E' : '#5B7A4A'}
+                          />
+                        )}
                         <text
                           x={cx}
                           y={184}
                           textAnchor="middle"
                           fontSize={10}
                           fontWeight={isSelected ? 700 : 500}
-                          fill="#334155"
+                          fill="#57534E"
                         >
                           {pt.monthLabel}
                         </text>
-                        {pt.weightTons > 0 && (
+                        {dryTons > 0 && (
                           <text
                             x={cx}
                             y={labelInside ? 165 - barH + 13 : 160 - barH}
                             textAnchor="middle"
                             fontSize={9}
                             fontWeight={700}
-                            fill={labelInside ? '#FFFFFF' : '#0F172A'}
+                            fill={labelInside ? '#FFFFFF' : '#141815'}
                           >
-                            {pt.weightTons.toFixed(1)}t
+                            {dryTons.toFixed(1)}t
                           </text>
                         )}
                       </g>
                     );
                   })}
 
-                  {/* BJR Trend Polyline (only across months with actual harvests) */}
-                  {monthlyData.filter((d) => d.avgBjr > 0).length > 1 && (
+                  {/* Moisture Trend Polyline */}
+                  {monthlyData.filter((d) => d.avgMoisturePct > 0).length > 1 && (
                     <polyline
                       fill="none"
-                      stroke="#B58328"
+                      stroke="#B45309"
                       strokeWidth={2.5}
                       points={monthlyData
                         .map((pt, idx) => ({ pt, idx }))
-                        .filter(({ pt }) => pt.avgBjr > 0)
+                        .filter(({ pt }) => pt.avgMoisturePct > 0)
                         .map(({ pt, idx }) => {
                           const step = 360 / monthlyData.length;
                           const cx = 42 + idx * step + step / 2;
-                          const y = 165 - (pt.avgBjr / (maxBjr * 1.15)) * 135;
+                          const y = 165 - (pt.avgMoisturePct / (maxMoisture * 1.15)) * 135;
                           return `${cx},${y}`;
                         })
                         .join(' ')}
                     />
                   )}
                   {monthlyData.map((pt, idx) => {
-                    if (pt.avgBjr <= 0) return null;
+                    if (pt.avgMoisturePct <= 0) return null;
                     const step = 360 / monthlyData.length;
                     const cx = 42 + idx * step + step / 2;
-                    const y = 165 - (pt.avgBjr / (maxBjr * 1.15)) * 135;
+                    const y = 165 - (pt.avgMoisturePct / (maxMoisture * 1.15)) * 135;
                     return (
                       <circle
-                        key={`bjr-${pt.monthKey}`}
+                        key={`ka-${pt.monthKey}`}
                         cx={cx}
                         cy={y}
                         r={4}
-                        fill="#FDF6E7"
-                        stroke="#B58328"
+                        fill="#FEF3C7"
+                        stroke="#B45309"
                         strokeWidth={2}
                       />
                     );
@@ -477,19 +757,19 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </div>
 
           {/* Chart 2: Pendapatan vs Pengeluaran */}
-          <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 className="text-base font-bold text-[#0F172A]">
+          <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-[#141815]">
                   Pendapatan vs Pengeluaran
                 </h3>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#57534E]">
                   Klik atau arahkan ke bulan untuk menyinkronkan grafik
                 </p>
               </div>
-              <div className="flex items-center gap-3 text-xs font-semibold">
-                <span className="flex items-center gap-1 text-[#2D6A4F]">
-                  <span className="w-3 h-3 rounded-sm bg-[#2D6A4F] inline-block" /> Masuk
+              <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
+                <span className="flex items-center gap-1 text-[#2C4A1E]">
+                  <span className="w-3 h-3 rounded-sm bg-[#2C4A1E] inline-block" /> Masuk
                 </span>
                 <span className="flex items-center gap-1 text-[#9B2226]">
                   <span className="w-3 h-3 rounded-sm bg-[#9B2226] inline-block" /> Keluar
@@ -498,14 +778,14 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </div>
 
             {monthlyData.length === 0 ? (
-              <div className="h-48 flex items-center justify-center text-sm text-slate-500">
-                Belum ada transaksi kas pada blok ini.
+              <div className="h-48 flex items-center justify-center text-sm text-[#57534E]">
+                Belum ada transaksi kas pada petak ini.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div>
                 <svg
                   viewBox="0 0 420 200"
-                  className="w-full h-52 select-none"
+                  className="w-full h-auto aspect-[420/200] max-h-56 select-none"
                   role="img"
                   aria-label="Grafik Pendapatan vs Pengeluaran Bulanan"
                 >
@@ -518,7 +798,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                         y1={y}
                         x2={405}
                         y2={y}
-                        stroke="#E2E8F0"
+                        stroke="#E5E2D9"
                         strokeWidth={1}
                       />
                     );
@@ -546,32 +826,36 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                             width={step * 0.84}
                             height={152}
                             rx={6}
-                            fill="#F1F5F9"
+                            fill="#F4F3EE"
                           />
                         )}
-                        <rect
-                          x={cx - barW - 2}
-                          y={165 - incH}
-                          width={barW}
-                          height={Math.max(2, incH)}
-                          rx={3}
-                          fill="#2D6A4F"
-                        />
-                        <rect
-                          x={cx + 2}
-                          y={165 - expH}
-                          width={barW}
-                          height={Math.max(2, expH)}
-                          rx={3}
-                          fill="#9B2226"
-                        />
+                        {pt.incomeIdr > 0 && (
+                          <rect
+                            x={cx - barW - 2}
+                            y={165 - incH}
+                            width={barW}
+                            height={Math.max(2, incH)}
+                            rx={3}
+                            fill="#2C4A1E"
+                          />
+                        )}
+                        {pt.expenseIdr > 0 && (
+                          <rect
+                            x={cx + 2}
+                            y={165 - expH}
+                            width={barW}
+                            height={Math.max(2, expH)}
+                            rx={3}
+                            fill="#9B2226"
+                          />
+                        )}
                         <text
                           x={cx}
                           y={184}
                           textAnchor="middle"
                           fontSize={10}
                           fontWeight={isSelected ? 700 : 500}
-                          fill="#334155"
+                          fill="#57534E"
                         >
                           {pt.monthLabel}
                         </text>
@@ -585,24 +869,24 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         </div>
       </section>
 
-      {/* Mode Profesional Extra Diagnostic & Cost Card */}
+      {/* Mode Pakar Extra Diagnostic & Population Card */}
       {farmerMode === 'profesional' && (
-        <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5">
+        <section className="bg-white rounded-2xl border border-[#E5E2D9] p-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-[#0F172A]">
-                Ringkasan Agronomi Profesional — {block.block_name}
+              <h3 className="text-base font-bold text-[#141815]">
+                Ringkasan Agronomi Pakar — {block.block_name}
               </h3>
-              <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                Kerapatan SPH: {plan.sph} pokok/ha · Status Kesehatan: {metrics.healthLabel}
+              <p className="text-xs text-[#57534E] mt-0.5 tabular-nums">
+                Populasi: {plan.populationPerHa.toLocaleString('id-ID')} tanaman/ha · Fase: {plan.phaseLabel} · Status Kesehatan: {healthLabel}
               </p>
             </div>
             <button
               type="button"
               onClick={() => onGoToTab('dokter')}
-              className="min-h-[48px] px-4 py-2 rounded-xl border-[1.5px] border-[#1B4332] text-[#1B4332] hover:bg-emerald-50 text-sm font-bold"
+              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#2C4A1E] text-[#2C4A1E] hover:bg-[#EEF4EA] text-sm font-bold whitespace-nowrap shrink-0"
             >
-              Buka Dokter Sawit v1.9
+              Buka Dokter Jagung
             </button>
           </div>
         </section>

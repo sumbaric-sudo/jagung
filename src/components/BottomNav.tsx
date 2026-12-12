@@ -19,11 +19,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     role === 'researcher_admin'
       ? [
           { id: 'peneliti', label: 'Riset', icon: <BarChart3 className="w-5 h-5" /> },
-          { id: 'kebun', label: 'Kebun', icon: <Sprout className="w-5 h-5" /> },
+          { id: 'kebun', label: 'Lahan', icon: <Sprout className="w-5 h-5" /> },
         ]
       : [
           { id: 'beranda', label: 'Beranda', icon: <Home className="w-5 h-5" /> },
-          { id: 'kebun', label: 'Kebun', icon: <Sprout className="w-5 h-5" /> },
+          { id: 'kebun', label: 'Lahan', icon: <Sprout className="w-5 h-5" /> },
         ];
 
   const rightTabs: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
@@ -34,9 +34,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Navigasi Bawah Lapangan"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 h-16 px-2"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAFAF7]/95 backdrop-blur-md border-t border-[#E5E2D9] h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] px-1 sm:px-3"
     >
-      <div className="grid grid-cols-5 items-center h-full max-w-md mx-auto">
+      <div className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto gap-0.5">
         {leftTabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -44,12 +44,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onChangeTab(tab.id)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                isActive ? 'text-[#1B4332] font-bold bg-emerald-50/70' : 'text-slate-600 font-medium'
+              className={`min-w-0 min-h-[48px] px-0.5 flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+                isActive ? 'text-[#2C4A1E] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
               }`}
             >
               {tab.icon}
-              <span className="text-[11px] leading-tight whitespace-nowrap">{tab.label}</span>
+              <span className="text-[10px] sm:text-[11px] leading-tight whitespace-nowrap truncate max-w-full">
+                {tab.label}
+              </span>
             </button>
           );
         })}
@@ -60,7 +62,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             type="button"
             onClick={onOpenFabMenu}
             aria-label="Menu Aksi Cepat Lapangan"
-            className="-mt-6 w-14 h-14 rounded-full bg-[#1B4332] hover:bg-[#2D6A4F] text-white border-4 border-[#F8FAFC] shadow-md flex items-center justify-center active:scale-95 transition-transform"
+            className="-mt-6 w-14 h-14 rounded-full bg-[#2C4A1E] hover:bg-[#3D632B] text-white border-4 border-[#FAFAF7] shadow-md flex items-center justify-center active:scale-95 transition-transform"
           >
             <Plus className="w-6 h-6" />
           </button>
@@ -73,12 +75,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onChangeTab(tab.id)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                isActive ? 'text-[#1B4332] font-bold bg-emerald-50/70' : 'text-slate-600 font-medium'
+              className={`min-w-0 min-h-[48px] px-0.5 flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+                isActive ? 'text-[#2C4A1E] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
               }`}
             >
               {tab.icon}
-              <span className="text-[11px] leading-tight whitespace-nowrap">{tab.label}</span>
+              <span className="text-[10px] sm:text-[11px] leading-tight whitespace-nowrap truncate max-w-full">
+                {tab.label}
+              </span>
             </button>
           );
         })}

@@ -84,7 +84,7 @@
     },
     "BlockProfile": {
       "title": "BlockProfile",
-      "description": "Oil palm plantation block profile owned by a farmer.",
+      "description": "Corn cultivation block profile owned by a farmer.",
       "type": "object",
       "properties": {
         "id": {
@@ -117,7 +117,7 @@
         "treatment_cohort": {
           "type": "string",
           "enum": [
-            "PERLAKUAN_PMH_UTAMA",
+            "PERLAKUAN_BUDIDAYA_TERPADU",
             "DEMPLOT_PENDAMPINGAN",
             "BLOK_KONTROL_SWADAYA"
           ]
@@ -130,15 +130,35 @@
         "area_ha": {
           "type": "number"
         },
-        "planting_year": {
-          "type": "number"
+        "planting_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         },
-        "total_palms": {
+        "planting_spacing": {
+          "type": "string",
+          "enum": ["70x20", "75x20", "75x25", "jajar_legowo"]
+        },
+        "variety_type": {
+          "type": "string",
+          "enum": ["hibrida", "komposit", "jagung_manis", "jagung_pulut"]
+        },
+        "variety_code": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "variety_name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "total_plants": {
           "type": "number"
         },
         "soil_type": {
           "type": "string",
-          "enum": ["mineral_fertile", "pmk", "sandy", "peat"]
+          "enum": ["mineral_fertile", "pmk", "sandy", "tidal_swamp"]
         },
         "topography": {
           "type": "string",
@@ -156,6 +176,24 @@
         },
         "lab_correction": {
           "type": "object"
+        },
+        "active_season": {
+          "type": "number"
+        },
+        "season_archives": {
+          "type": "array"
+        },
+        "last_weather": {
+          "type": "object"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "archived_at": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         },
         "created_at": {
           "type": "string",
@@ -181,8 +219,10 @@
         "treatment_cohort",
         "block_name",
         "area_ha",
-        "planting_year",
-        "total_palms",
+        "planting_date",
+        "planting_spacing",
+        "variety_type",
+        "total_plants",
         "soil_type",
         "topography",
         "seed_status",
@@ -193,7 +233,7 @@
     },
     "HarvestLog": {
       "title": "HarvestLog",
-      "description": "Harvest log record under a plantation block.",
+      "description": "Corn harvest log with 14% moisture dry grain conversion under a block.",
       "type": "object",
       "properties": {
         "id": {
@@ -214,25 +254,32 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "season_number": {
+          "type": "number"
+        },
         "date": {
           "type": "string",
           "minLength": 10,
           "maxLength": 10,
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         },
-        "bunches_count": {
+        "gross_weight_kg": {
           "type": "number"
         },
-        "total_weight_kg": {
+        "moisture_pct": {
+          "type": "number"
+        },
+        "harvest_form": {
+          "type": "string",
+          "enum": ["pipilan", "tongkol_kupas", "tongkol_klobot"]
+        },
+        "dry_shelled_14_kg": {
           "type": "number"
         },
         "price_per_kg_idr": {
           "type": "number"
         },
-        "bjr": {
-          "type": "number"
-        },
-        "rotation_days": {
+        "hst_at_harvest": {
           "type": "number"
         },
         "gross_revenue_idr": {
@@ -245,6 +292,10 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
@@ -252,17 +303,18 @@
         "block_id",
         "ownerUid",
         "date",
-        "bunches_count",
-        "total_weight_kg",
+        "gross_weight_kg",
+        "moisture_pct",
+        "harvest_form",
+        "dry_shelled_14_kg",
         "price_per_kg_idr",
-        "bjr",
         "gross_revenue_idr",
         "createdAt"
       ]
     },
     "FertilizationLog": {
       "title": "FertilizationLog",
-      "description": "Fertilization realization log under a plantation block.",
+      "description": "Corn fertilization realization log under a block.",
       "type": "object",
       "properties": {
         "id": {
@@ -283,6 +335,9 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "season_number": {
+          "type": "number"
+        },
         "date": {
           "type": "string",
           "minLength": 10,
@@ -294,13 +349,15 @@
           "enum": [
             "UREA",
             "ZA",
-            "RP",
             "SP36",
-            "MOP",
+            "TSP",
+            "KCL",
             "DOLOMIT",
-            "BORAT",
-            "NPK_13_6_27_4",
-            "NPK_15_15_6_4"
+            "ZNSO4",
+            "NPK_PHONSKA",
+            "NPK_PHONSKA_PLUS",
+            "NPK_15_15_15",
+            "NPK_16_16_16"
           ]
         },
         "total_kg": {
@@ -330,6 +387,10 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
@@ -349,7 +410,7 @@
     },
     "CashbookEntry": {
       "title": "CashbookEntry",
-      "description": "Cashbook income/expense ledger entry under a plantation block.",
+      "description": "Cashbook income/expense ledger entry under a corn cultivation block.",
       "type": "object",
       "properties": {
         "id": {
@@ -370,6 +431,9 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "season_number": {
+          "type": "number"
+        },
         "date": {
           "type": "string",
           "minLength": 10,
@@ -384,12 +448,14 @@
           "type": "string",
           "enum": [
             "harvest",
+            "seed",
             "fertilizer",
             "fertilizer_labor",
             "pesticide",
             "harvest_labor",
-            "maintenance",
-            "transport"
+            "drying_shelling",
+            "transport",
+            "maintenance"
           ]
         },
         "description": {
@@ -408,6 +474,10 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
@@ -424,7 +494,7 @@
     },
     "DiagnosticReport": {
       "title": "DiagnosticReport",
-      "description": "Dokter Sawit field screening report under a plantation block.",
+      "description": "Dokter Jagung field screening report under a corn block.",
       "type": "object",
       "properties": {
         "id": {
@@ -445,6 +515,9 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "season_number": {
+          "type": "number"
+        },
         "date": {
           "type": "string",
           "minLength": 10,
@@ -454,21 +527,25 @@
         "zone": {
           "type": "string",
           "enum": [
-            "lower_old_fronds",
-            "middle_fronds",
-            "spear_young_fronds",
-            "trunk_base_roots"
+            "lower_old_leaves",
+            "middle_ear_leaves",
+            "whorl_young_leaves",
+            "stalk_base_roots",
+            "ear_cob_tassel"
           ]
         },
         "symptom": {
           "type": "string",
           "enum": [
-            "k_deficiency_orange_spots",
-            "mg_deficiency_ochre_yellow",
-            "b_deficiency_hook_leaf",
-            "oryctes_v_cut",
-            "ganoderma_bsr",
-            "nettle_caterpillar_ulat_api"
+            "n_deficiency_v_yellow",
+            "p_deficiency_purple_leaf",
+            "k_deficiency_edge_scorch",
+            "mg_deficiency_striped_leaf",
+            "zn_deficiency_white_bud",
+            "faw_whorl_damage",
+            "bulai_downy_mildew",
+            "stem_ear_borer",
+            "leaf_blight_rust"
           ]
         },
         "spread_pattern": {
@@ -481,6 +558,10 @@
         "photo_coords": {
           "type": "string",
           "maxLength": 64
+        },
+        "gps_source": {
+          "type": "string",
+          "enum": ["device", "block_center"]
         },
         "has_fertilizer_history_12m": {
           "type": "boolean"
@@ -525,7 +606,25 @@
           "type": "string",
           "enum": ["critical", "moderate"]
         },
+        "resolution_status": {
+          "type": "string",
+          "enum": ["active", "resolved"]
+        },
+        "resolved_at": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "resolution_note": {
+          "type": "string",
+          "maxLength": 500
+        },
         "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
@@ -563,15 +662,15 @@
     },
     "/blocks/{blockId}": {
       "schema": { "$ref": "#/entities/BlockProfile" },
-      "description": "Oil palm plantation block profiles isolated per ownerUid."
+      "description": "Corn cultivation block profiles isolated per ownerUid."
     },
     "/blocks/{blockId}/harvests/{harvestId}": {
       "schema": { "$ref": "#/entities/HarvestLog" },
-      "description": "Harvest logs belonging to a block."
+      "description": "Corn harvest logs belonging to a block."
     },
     "/blocks/{blockId}/fertilizations/{fertId}": {
       "schema": { "$ref": "#/entities/FertilizationLog" },
-      "description": "Fertilization records belonging to a block."
+      "description": "Corn fertilization records belonging to a block."
     },
     "/blocks/{blockId}/cashbook/{entryId}": {
       "schema": { "$ref": "#/entities/CashbookEntry" },
@@ -579,7 +678,7 @@
     },
     "/blocks/{blockId}/diagnostics/{diagId}": {
       "schema": { "$ref": "#/entities/DiagnosticReport" },
-      "description": "Dokter Sawit field screening reports belonging to a block."
+      "description": "Dokter Jagung field screening reports belonging to a block."
     }
   }
 }

@@ -1,5 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, ArrowUpRight, ArrowDownRight, TrendingUp, Lock } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Plus,
+  ArrowUpRight,
+  ArrowDownRight,
+  TrendingUp,
+  Lock,
+  Pencil,
+  Trash2,
+  Calendar,
+} from 'lucide-react';
 import type {
   BlockProfile,
   CashbookCategory,
@@ -10,8 +19,22 @@ import type {
   HarvestLog,
   UserRole,
 } from '../types/agronomy';
-import { buildMonthlyChartData, calculateBlockMetrics, formatIdr } from '../utils/farmMetrics';
+import {
+  buildMonthlyChartData,
+  computeBlockMetrics,
+  formatIdr,
+  getActiveSeasonNumber,
+  getRecordSeason,
+  HARVEST_FORM_LABELS,
+  listBlockSeasons,
+} from '../utils/farmMetrics';
+import { getCornPhase } from '../utils/agronomyEngine';
+import { calculateFarmEconomics } from '../utils/economicsEngine';
+import { buildSeasonComparisonRows } from '../utils/seasonComparisonEngine';
 import { PanenIndicatorCharts } from './panen/PanenIndicatorCharts';
+import { EconomicsBreakEvenCard } from './panen/EconomicsBreakEvenCard';
+import { SeasonComparisonCard } from './panen/SeasonComparisonCard';
+import { SeasonReportActions } from './panen/SeasonReportActions';
 
 interface PanenKasViewProps {
   block: BlockProfile;
@@ -22,17 +45,26 @@ interface PanenKasViewProps {
   cashbook: CashbookEntry[];
   diagnostics: DiagnosticReport[];
   onOpenQuickHarvest: () => void;
+  onEditHarvest?: (harvest: HarvestLog) => void;
+  onDeleteHarvest?: (harvestId: string) => void;
   onAddCashEntry: (entry: Omit<CashbookEntry, 'id'>) => void;
+  onUpdateCashEntry?: (
+    entryId: string,
+    updates: Omit<CashbookEntry, 'id' | 'block_id' | 'season_number'>
+  ) => void;
+  onDeleteCashEntry?: (entryId: string) => void;
   onRequestResearcherAccess?: () => void;
 }
 
 const EXPENSE_CATEGORY_LABELS: Record<Exclude<CashbookCategory, 'harvest'>, string> = {
+  seed: 'Pembelian Benih & Olah Tanah',
   fertilizer: 'Pembelian Pupuk',
-  fertilizer_labor: 'Upah Tabur Pupuk',
+  fertilizer_labor: 'Upah Tugal / Tabur Pupuk',
   pesticide: 'Pestisida / Pengendalian OPT',
-  harvest_labor: 'Upah Panen',
-  maintenance: 'Perawatan Piringan / Pruning',
-  transport: 'Langsir / Angkut TBS',
+  harvest_labor: 'Upah Panen & Kupas',
+  drying_shelling: 'Biaya Pipil & Penjemuran (KA 14%)',
+  transport: 'Angkut Hasil Panen',
+  maintenance: 'Penyiangan Gulma / Pengairan',
 };
 
 export const PanenKasView: React.FC<PanenKasViewProps> = ({
@@ -44,149 +76,267 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
   cashbook,
   diagnostics,
   onOpenQuickHarvest,
+  onEditHarvest,
+  onDeleteHarvest,
   onAddCashEntry,
+  onUpdateCashEntry,
+  onDeleteCashEntry,
   onRequestResearcherAccess,
 }) => {
-  const [showExpenseForm, setShowExpenseForm] = useState(false);
+  const activeSeason = getActiveSeasonNumber(block);
+  const availableSeasons = useMemo(
+    () => listBlockSeasons(block, harvests, fertilizations, cashbook, diagnostics),
+    [block, harvests, fertilizations, cashbook, diagnostics]
+  );
+
+  const [selectedSeason, setSelectedSeason] = useState<number>(activeSeason);
+
+  useEffect(() => {
+    setSelectedSeason(activeSeason);
+  }, [block.id, activeSeason]);
+
+  const [showCashForm, setShowCashForm] = useState(false);
+  const [editingCashId, setEditingCashId] = useState<string | null>(null);
+  const [cashType, setCashType] = useState<'expense' | 'income'>('expense');
   const [expDate, setExpDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [expCategory, setExpCategory] = useState<Exclude<CashbookCategory, 'harvest'>>('harvest_labor');
+  const [expCategory, setExpCategory] =
+    useState<CashbookCategory>('harvest_labor');
   const [expDesc, setExpDesc] = useState('');
   const [expAmount, setExpAmount] = useState('');
   const [expError, setExpError] = useState('');
 
+  const [confirmDeleteHarvestId, setConfirmDeleteHarvestId] = useState<string | null>(null);
+  const [confirmDeleteCashId, setConfirmDeleteCashId] = useState<string | null>(null);
+
   const blockHarvests = useMemo(
     () =>
       harvests
-        .filter((h) => h.block_id === block.id)
+        .filter((h) => h.block_id === block.id && getRecordSeason(h) === selectedSeason)
         .sort((a, b) => b.date.localeCompare(a.date)),
-    [harvests, block.id]
+    [harvests, block.id, selectedSeason]
   );
 
   const blockCash = useMemo(
     () =>
       cashbook
-        .filter((c) => c.block_id === block.id)
+        .filter((c) => c.block_id === block.id && getRecordSeason(c) === selectedSeason)
         .sort((a, b) => b.date.localeCompare(a.date)),
-    [cashbook, block.id]
+    [cashbook, block.id, selectedSeason]
   );
 
   const metrics = useMemo(
     () =>
-      calculateBlockMetrics(block, harvests, fertilizations, cashbook, diagnostics, {
-        applyLabCorrection: farmerMode === 'profesional',
+      computeBlockMetrics(block, harvests, fertilizations, cashbook, diagnostics, {
+        seasonNumber: selectedSeason,
       }),
-    [block, harvests, fertilizations, cashbook, diagnostics, farmerMode]
+    [block, harvests, fertilizations, cashbook, diagnostics, selectedSeason]
   );
 
   const monthlyData = useMemo(
-    () => buildMonthlyChartData(block.id, harvests, cashbook),
-    [block.id, harvests, cashbook]
+    () => buildMonthlyChartData(block.id, harvests, cashbook, selectedSeason),
+    [block.id, harvests, cashbook, selectedSeason]
+  );
+
+  const cornPhase = useMemo(
+    () => getCornPhase(block.planting_date),
+    [block.planting_date]
+  );
+
+  const economics = useMemo(
+    () =>
+      calculateFarmEconomics({
+        totalIncomeIdr: metrics.totalIncomeIdr,
+        totalExpenseIdr: metrics.totalExpenseIdr,
+        dryGrainKg: metrics.seasonalDryGrainKg,
+        areaHa: block.area_ha,
+      }),
+    [metrics.totalIncomeIdr, metrics.totalExpenseIdr, metrics.seasonalDryGrainKg, block.area_ha]
+  );
+
+  const seasonComparisonRows = useMemo(
+    () => buildSeasonComparisonRows(block, harvests, fertilizations, cashbook, diagnostics),
+    [block, harvests, fertilizations, cashbook, diagnostics]
   );
 
   const profitMarginPct =
     metrics.totalIncomeIdr > 0
-      ? Math.round((metrics.netCashflowIdr / metrics.totalIncomeIdr) * 1000) / 10
+      ? Math.round((metrics.netMarginIdr / metrics.totalIncomeIdr) * 1000) / 10
       : 0;
 
-  const avgSellingPricePerKg =
-    metrics.totalHarvestWeightKg > 0
-      ? Math.round(metrics.totalIncomeIdr / metrics.totalHarvestWeightKg)
+  const avgSellingPricePerDryKg =
+    metrics.seasonalDryGrainKg > 0
+      ? Math.round(metrics.totalIncomeIdr / metrics.seasonalDryGrainKg)
       : 0;
 
-  const netMarginPerKg = avgSellingPricePerKg - metrics.hppPerKgTbsIdr;
+  const netMarginPerKg = avgSellingPricePerDryKg - metrics.hppPerKgDryIdr;
 
   const hppBreakdown = useMemo(() => {
-    const fertCost = blockCash
-      .filter((c) => c.type === 'expense' && (c.category === 'fertilizer' || c.category === 'fertilizer_labor'))
+    const seedAndFertCost = blockCash
+      .filter(
+        (c) =>
+          c.type === 'expense' &&
+          (c.category === 'seed' || c.category === 'fertilizer' || c.category === 'fertilizer_labor')
+      )
       .reduce((s, c) => s + c.amount_idr, 0);
-    const harvestOpCost = blockCash
-      .filter((c) => c.type === 'expense' && (c.category === 'harvest_labor' || c.category === 'transport'))
+    const harvestDryCost = blockCash
+      .filter(
+        (c) =>
+          c.type === 'expense' &&
+          (c.category === 'harvest_labor' ||
+            c.category === 'drying_shelling' ||
+            c.category === 'transport')
+      )
       .reduce((s, c) => s + c.amount_idr, 0);
     const otherCost = blockCash
-      .filter((c) => c.type === 'expense' && (c.category === 'pesticide' || c.category === 'maintenance'))
+      .filter(
+        (c) => c.type === 'expense' && (c.category === 'pesticide' || c.category === 'maintenance')
+      )
       .reduce((s, c) => s + c.amount_idr, 0);
-    const kg = Math.max(1, metrics.totalHarvestWeightKg);
+    const kg = Math.max(1, metrics.seasonalDryGrainKg);
     return {
-      fertPerKg: Math.round(fertCost / kg),
-      harvestOpPerKg: Math.round(harvestOpCost / kg),
+      seedAndFertPerKg: Math.round(seedAndFertCost / kg),
+      harvestDryPerKg: Math.round(harvestDryCost / kg),
       otherPerKg: Math.round(otherCost / kg),
     };
-  }, [blockCash, metrics.totalHarvestWeightKg]);
+  }, [blockCash, metrics.seasonalDryGrainKg]);
 
-  const handleSaveExpense = (e: React.FormEvent) => {
-    e.preventDefault();
-    const amountNum = Number(expAmount);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expDate)) {
-      setExpError('Format tanggal pengeluaran tidak valid.');
-      return;
-    }
-    if (!expDesc.trim()) {
-      setExpError('Isi keterangan pengeluaran terlebih dahulu.');
-      return;
-    }
-    if (!Number.isFinite(amountNum) || amountNum <= 0 || amountNum > 10_000_000_000) {
-      setExpError('Nominal pengeluaran harus antara Rp 1 sampai Rp 10.000.000.000.');
-      return;
-    }
-    onAddCashEntry({
-      block_id: block.id,
-      date: expDate,
-      type: 'expense',
-      category: expCategory,
-      description: expDesc.trim(),
-      amount_idr: Math.round(amountNum),
-    });
+  const openNewExpenseForm = () => {
+    setEditingCashId(null);
+    setCashType('expense');
+    setExpDate(new Date().toISOString().slice(0, 10));
+    setExpCategory('harvest_labor');
     setExpDesc('');
     setExpAmount('');
     setExpError('');
-    setShowExpenseForm(false);
+    setShowCashForm(true);
   };
 
-  const isProfitPositive = metrics.netCashflowIdr >= 0;
+  const openEditCashForm = (entry: CashbookEntry) => {
+    setEditingCashId(entry.id);
+    setCashType(entry.type);
+    setExpDate(entry.date);
+    setExpCategory(entry.category);
+    setExpDesc(entry.description);
+    setExpAmount(String(entry.amount_idr));
+    setExpError('');
+    setShowCashForm(true);
+  };
+
+  const handleSaveCash = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amountNum = Number(expAmount);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expDate)) {
+      setExpError('Format tanggal transaksi tidak valid.');
+      return;
+    }
+    if (!expDesc.trim()) {
+      setExpError('Isi keterangan transaksi terlebih dahulu.');
+      return;
+    }
+    if (!Number.isFinite(amountNum) || amountNum <= 0 || amountNum > 10_000_000_000) {
+      setExpError('Nominal harus antara Rp 1 sampai Rp 10.000.000.000.');
+      return;
+    }
+
+    const finalCategory: CashbookCategory =
+      cashType === 'income'
+        ? 'harvest'
+        : expCategory === 'harvest'
+          ? 'maintenance'
+          : expCategory;
+
+    if (editingCashId && onUpdateCashEntry) {
+      onUpdateCashEntry(editingCashId, {
+        date: expDate,
+        type: cashType,
+        category: finalCategory,
+        description: expDesc.trim(),
+        amount_idr: Math.round(amountNum),
+      });
+    } else {
+      onAddCashEntry({
+        block_id: block.id,
+        season_number: selectedSeason,
+        date: expDate,
+        type: cashType,
+        category: finalCategory,
+        description: expDesc.trim(),
+        amount_idr: Math.round(amountNum),
+      });
+    }
+    setEditingCashId(null);
+    setExpDesc('');
+    setExpAmount('');
+    setExpError('');
+    setShowCashForm(false);
+  };
+
+  const isProfitPositive = metrics.netMarginIdr >= 0;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#0F172A]">Panen &amp; Buku Kas</h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            {block.farmer_name} · {block.block_name}
+          <h1 className="text-2xl font-extrabold text-[#141815]">Panen Jagung &amp; Buku Kas</h1>
+          <p className="text-sm text-[#57534E] mt-0.5">
+            {block.farmer_name} · {block.block_name} · Musim Tanam {selectedSeason}
+            {selectedSeason === activeSeason ? ' (Aktif)' : ' (Arsip)'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          {availableSeasons.length > 1 && (
+            <div className="flex items-center gap-1.5 bg-white border border-[#D6D2C5] rounded-xl px-3 min-h-[48px] w-full sm:w-auto">
+              <Calendar className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+              <label htmlFor="panen-season-select" className="sr-only">
+                Pilih Musim Tanam
+              </label>
+              <select
+                id="panen-season-select"
+                value={selectedSeason}
+                onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                className="w-full sm:w-auto bg-transparent text-xs sm:text-sm font-bold text-[#141815] py-1 focus:outline-none"
+              >
+                {availableSeasons.map((mt) => (
+                  <option key={mt} value={mt}>
+                    MT {mt} {mt === activeSeason ? '(Aktif)' : '(Arsip)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={() => setShowExpenseForm((v) => !v)}
-            className="min-h-[48px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            onClick={() => (showCashForm && !editingCashId ? setShowCashForm(false) : openNewExpenseForm())}
+            className="w-full sm:w-auto justify-center min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-sm font-bold text-[#141815] flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Catat Pengeluaran</span>
+            <span>Catat Biaya Usaha Tani</span>
           </button>
           <button
             type="button"
             onClick={onOpenQuickHarvest}
-            className="min-h-[48px] px-4 py-2 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto justify-center min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Catat Panen Cepat</span>
+            <span>Catat Panen Jagung</span>
           </button>
         </div>
       </div>
 
-      {/* Privacy Notice for Farmer Mode + Researcher Lock Shortcut */}
       {role === 'farmer_binaan' && onRequestResearcherAccess && (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <Lock className="w-4 h-4 text-[#1B4332] shrink-0" aria-hidden="true" />
+        <div className="no-print rounded-xl border border-[#E5E2D9] bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 text-xs text-[#57534E]">
+            <Lock className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
             <span>
-              <strong className="text-[#0F172A]">Kerahasiaan Terjaga:</strong> Anda hanya melihat catatan panen &amp; kas milik kebun Anda sendiri.
+              <strong className="text-[#141815]">Kerahasiaan Terjaga:</strong> Anda hanya melihat catatan panen &amp; kas milik lahan Anda sendiri.
             </span>
           </div>
           <button
             type="button"
             onClick={onRequestResearcherAccess}
-            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-300 bg-[#F8FAFC] hover:bg-slate-100 text-xs font-bold text-[#1B4332] flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#EAE7DE] text-xs font-bold text-[#2C4A1E] flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0"
           >
             <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Akses Peneliti (Password)</span>
@@ -194,106 +344,123 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
         </div>
       )}
 
-      {/* Tier 1 Financial Summary: Pemasukan, Pengeluaran, & Automatic Keuntungan Bersih */}
-      <section aria-label="Ringkasan Keuangan Otomatis" className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5">
-            <div className="text-xs font-bold text-slate-600 uppercase">Total Pemasukan</div>
-            <div className="text-2xl font-extrabold text-[#2D6A4F] mt-1 tabular-nums">
+      <SeasonReportActions
+        block={block}
+        seasonNumber={selectedSeason}
+        hstDays={cornPhase.hstDays}
+        phaseLabel={cornPhase.phaseLabel}
+        metrics={metrics}
+        economics={economics}
+        seasonHarvests={blockHarvests}
+        seasonCashbook={blockCash}
+      />
+
+      {/* Tier 1 Financial Summary */}
+      <section aria-label="Ringkasan Keuangan Usaha Tani Jagung" className="no-print space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 [&>div]:min-w-0">
+          <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+            <div className="text-xs font-bold text-[#57534E] uppercase">
+              Total Pemasukan (MT {selectedSeason})
+            </div>
+            <div className="text-xl xl:text-2xl font-extrabold text-[#2C4A1E] mt-1 tabular-nums break-words">
               {formatIdr(metrics.totalIncomeIdr)}
             </div>
-            <div className="text-xs text-slate-600 mt-1 tabular-nums">
-              {blockHarvests.length} kali transaksi panen TBS
+            <div className="text-xs text-[#57534E] mt-1 tabular-nums">
+              {blockHarvests.length} kali penjualan panen jagung
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-5">
-            <div className="text-xs font-bold text-slate-600 uppercase">Total Pengeluaran</div>
-            <div className="text-2xl font-extrabold text-[#9B2226] mt-1 tabular-nums">
+          <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+            <div className="text-xs font-bold text-[#57534E] uppercase">
+              Total Pengeluaran (MT {selectedSeason})
+            </div>
+            <div className="text-xl xl:text-2xl font-extrabold text-[#9B2226] mt-1 tabular-nums break-words">
               {formatIdr(metrics.totalExpenseIdr)}
             </div>
-            <div className="text-xs text-slate-600 mt-1 tabular-nums">
-              Pupuk, upah, perawatan &amp; langsir
+            <div className="text-xs text-[#57534E] mt-1 tabular-nums">
+              Benih, pupuk, upah, jemur/pipil &amp; angkut
             </div>
           </div>
 
           <div
-            className={`rounded-2xl border-[1.5px] p-5 ${
+            className={`rounded-2xl border p-4 sm:p-5 ${
               isProfitPositive
-                ? 'bg-emerald-50/70 border-[#2D6A4F]'
+                ? 'bg-[#EEF4EA] border-[#2C4A1E]/40'
                 : 'bg-[#FDECEC] border-[#9B2226]'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold uppercase text-slate-700 flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase text-[#141815] flex items-center gap-1.5 min-w-0">
                 <TrendingUp
                   className={`w-4 h-4 shrink-0 ${
-                    isProfitPositive ? 'text-[#1B4332]' : 'text-[#9B2226]'
+                    isProfitPositive ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
                   }`}
                   aria-hidden="true"
                 />
-                <span>Total Keuntungan Bersih</span>
+                <span>Margin Keuntungan Bersih</span>
               </div>
               <span
-                className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${
-                  isProfitPositive
-                    ? 'bg-[#1B4332] text-white'
-                    : 'bg-[#9B2226] text-white'
+                className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
+                  isProfitPositive ? 'bg-[#2C4A1E] text-white' : 'bg-[#9B2226] text-white'
                 }`}
               >
-                {metrics.netCashflowIdr > 0
+                {metrics.netMarginIdr > 0
                   ? 'Untung'
-                  : metrics.netCashflowIdr < 0
-                  ? 'Rugi'
-                  : 'Impas'}
+                  : metrics.netMarginIdr < 0
+                    ? 'Rugi'
+                    : 'Impas'}
               </span>
             </div>
 
             <div
-              className={`text-2xl font-extrabold mt-1.5 tabular-nums ${
-                isProfitPositive ? 'text-[#1B4332]' : 'text-[#9B2226]'
+              className={`text-xl xl:text-2xl font-extrabold mt-1.5 tabular-nums break-words ${
+                isProfitPositive ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
               }`}
             >
-              {formatIdr(metrics.netCashflowIdr)}
+              {formatIdr(metrics.netMarginIdr)}
             </div>
 
-            <div className="text-xs text-slate-700 mt-1 tabular-nums flex flex-wrap items-center justify-between gap-1">
+            <div className="text-xs text-[#57534E] mt-1 tabular-nums flex flex-wrap items-center justify-between gap-1">
               <span>Otomatis: Pemasukan − Pengeluaran</span>
               {metrics.totalIncomeIdr > 0 && (
-                <span className="font-bold">
-                  Margin {profitMarginPct.toFixed(1)}%
-                </span>
+                <span className="font-bold text-[#141815]">Margin {profitMarginPct.toFixed(1)}%</span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Tier 2 Production & Unit Cost Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5">
-            <div className="text-xs font-bold text-slate-600 uppercase">Total Berat TBS</div>
-            <div className="text-2xl font-extrabold text-[#0F172A] mt-1 tabular-nums">
-              {metrics.totalHarvestWeightKg.toLocaleString('id-ID')} kg
+        {/* Tier 2 Production & SNI 14% Moisture Unit Cost Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [&>div]:min-w-0">
+          <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+            <div className="text-xs font-bold text-[#57534E] uppercase">
+              Total Hasil Setara Pipilan Kering (KA 14%)
             </div>
-            <div className="text-xs text-slate-600 mt-1 tabular-nums">
-              BJR rata-rata: <span className="font-bold">{metrics.weightedAvgBjr.toFixed(2)} kg/jjg</span>
+            <div className="text-xl xl:text-2xl font-extrabold text-[#141815] mt-1 tabular-nums break-words">
+              {metrics.seasonalDryGrainKg.toLocaleString('id-ID')} kg
+            </div>
+            <div className="text-xs text-[#57534E] mt-1 tabular-nums">
+              Produktivitas petak:{' '}
+              <span className="font-bold text-[#141815]">{metrics.yieldTonHa.toFixed(2)} ton/ha</span> · Kadar air rata-rata:{' '}
+              <span className="font-bold text-[#141815]">{metrics.avgMoisturePct.toFixed(1)}%</span>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-5">
-            <div className="text-xs font-bold text-slate-600 uppercase">HPP per kg TBS</div>
-            <div className="text-2xl font-extrabold text-[#1B4332] mt-1 tabular-nums">
-              {formatIdr(metrics.hppPerKgTbsIdr)}/kg
+          <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+            <div className="text-xs font-bold text-[#57534E] uppercase">
+              HPP per kg Pipilan Kering 14%
             </div>
-            <div className="text-xs text-slate-600 mt-1 tabular-nums">
-              Harga jual rata-rata:{' '}
-              <span className="font-bold text-[#0F172A]">{formatIdr(avgSellingPricePerKg)}/kg</span>
-              {metrics.totalHarvestWeightKg > 0 && (
+            <div className="text-xl xl:text-2xl font-extrabold text-[#2C4A1E] mt-1 tabular-nums break-words">
+              {formatIdr(metrics.hppPerKgDryIdr)}/kg
+            </div>
+            <div className="text-xs text-[#57534E] mt-1 tabular-nums">
+              Nilai jual setara kering:{' '}
+              <span className="font-bold text-[#141815]">{formatIdr(avgSellingPricePerDryKg)}/kg</span>
+              {metrics.seasonalDryGrainKg > 0 && (
                 <>
                   {' · '}Margin:{' '}
                   <span
                     className={`font-bold ${
-                      netMarginPerKg >= 0 ? 'text-[#2D6A4F]' : 'text-[#9B2226]'
+                      netMarginPerKg >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
                     }`}
                   >
                     {formatIdr(netMarginPerKg)}/kg
@@ -305,48 +472,95 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
         </div>
       </section>
 
-      {/* On-Demand Automatic Indicator Charts */}
-      <PanenIndicatorCharts monthlyData={monthlyData} />
+      <div className="no-print space-y-6">
+        <EconomicsBreakEvenCard
+          seasonNumber={selectedSeason}
+          areaHa={block.area_ha}
+          targetYieldTonHa={metrics.targetYieldTonHa}
+          actualYieldTonHa={metrics.yieldTonHa}
+          economics={economics}
+        />
 
-      {/* Mode Profesional: Rincian HPP per kg TBS */}
+        <SeasonComparisonCard
+          blockName={block.block_name}
+          rows={seasonComparisonRows}
+          selectedSeason={selectedSeason}
+          onSelectSeason={(mt) => setSelectedSeason(mt)}
+        />
+
+        <PanenIndicatorCharts monthlyData={monthlyData} />
+      </div>
+
       {farmerMode === 'profesional' && (
-        <section className="bg-white rounded-2xl border border-slate-200 p-5">
-          <h2 className="text-base font-bold text-[#0F172A]">
-            Rincian Struktur HPP per kg TBS (Mode Profesional)
+        <section className="no-print bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
+          <h2 className="text-base font-bold text-[#141815]">
+            Rincian Struktur HPP per kg Pipilan Kering 14% (Mode Pakar)
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
-            <div className="p-3.5 rounded-xl bg-[#F8FAFC]">
-              <div className="text-xs text-slate-600">Komponen Pupuk &amp; Tabur</div>
-              <div className="text-lg font-extrabold text-[#0F172A] tabular-nums mt-0.5">
-                {formatIdr(hppBreakdown.fertPerKg)} / kg TBS
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 [&>div]:min-w-0">
+            <div className="p-3.5 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9]">
+              <div className="text-xs text-[#57534E]">Benih, Olah Tanah &amp; Pupuk</div>
+              <div className="text-lg font-extrabold text-[#141815] tabular-nums mt-0.5 break-words">
+                {formatIdr(hppBreakdown.seedAndFertPerKg)} / kg
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#F8FAFC]">
-              <div className="text-xs text-slate-600">Upah Panen &amp; Langsir</div>
-              <div className="text-lg font-extrabold text-[#0F172A] tabular-nums mt-0.5">
-                {formatIdr(hppBreakdown.harvestOpPerKg)} / kg TBS
+            <div className="p-3.5 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9]">
+              <div className="text-xs text-[#57534E]">Panen, Pipil, Jemur &amp; Angkut</div>
+              <div className="text-lg font-extrabold text-[#141815] tabular-nums mt-0.5 break-words">
+                {formatIdr(hppBreakdown.harvestDryPerKg)} / kg
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-[#F8FAFC]">
-              <div className="text-xs text-slate-600">Perawatan &amp; Pengendalian OPT</div>
-              <div className="text-lg font-extrabold text-[#0F172A] tabular-nums mt-0.5">
-                {formatIdr(hppBreakdown.otherPerKg)} / kg TBS
+            <div className="p-3.5 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9]">
+              <div className="text-xs text-[#57534E]">Penyiangan &amp; Pengendalian OPT</div>
+              <div className="text-lg font-extrabold text-[#141815] tabular-nums mt-0.5 break-words">
+                {formatIdr(hppBreakdown.otherPerKg)} / kg
               </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* Manual Expense Form */}
-      {showExpenseForm && (
+      {showCashForm && (
         <form
-          onSubmit={handleSaveExpense}
-          className="bg-white rounded-2xl border-[1.5px] border-[#1B4332] p-5 space-y-4"
+          onSubmit={handleSaveCash}
+          className="no-print bg-white rounded-2xl border border-[#2C4A1E] p-4 sm:p-5 space-y-4"
         >
-          <h2 className="text-base font-bold text-[#0F172A]">Tambah Pengeluaran Manual Kebun</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#141815]">
+              {editingCashId
+                ? 'Edit Transaksi Kas Manual'
+                : `Tambah Transaksi Kas Manual (MT ${selectedSeason})`}
+            </h2>
+            <div className="inline-flex bg-[#F4F3EE] border border-[#E5E2D9] rounded-lg p-0.5 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setCashType('expense');
+                  if (expCategory === 'harvest') setExpCategory('harvest_labor');
+                }}
+                className={`px-3 py-1.5 rounded-md ${
+                  cashType === 'expense' ? 'bg-[#9B2226] text-white' : 'text-[#57534E]'
+                }`}
+              >
+                Pengeluaran
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCashType('income');
+                  setExpCategory('harvest');
+                }}
+                className={`px-3 py-1.5 rounded-md ${
+                  cashType === 'income' ? 'bg-[#2C4A1E] text-white' : 'text-[#57534E]'
+                }`}
+              >
+                Pemasukan
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 [&>div]:min-w-0">
             <div>
-              <label htmlFor="exp-date" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="exp-date" className="block text-xs font-bold text-[#141815] mb-1">
                 Tanggal
               </label>
               <input
@@ -355,44 +569,54 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 value={expDate}
                 onChange={(e) => setExpDate(e.target.value)}
                 required
-                className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm tabular-nums"
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] text-sm tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="exp-category" className="block text-xs font-bold text-slate-700 mb-1">
-                Kategori Biaya
+              <label htmlFor="exp-category" className="block text-xs font-bold text-[#141815] mb-1">
+                Kategori Transaksi
               </label>
-              <select
-                id="exp-category"
-                value={expCategory}
-                onChange={(e) =>
-                  setExpCategory(e.target.value as Exclude<CashbookCategory, 'harvest'>)
-                }
-                className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-medium bg-white"
-              >
-                {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              {cashType === 'income' ? (
+                <input
+                  id="exp-category"
+                  type="text"
+                  readOnly
+                  value="Pemasukan / Penjualan Hasil"
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] text-sm font-medium bg-[#F4F3EE] text-[#57534E]"
+                />
+              ) : (
+                <select
+                  id="exp-category"
+                  value={expCategory === 'harvest' ? 'maintenance' : expCategory}
+                  onChange={(e) =>
+                    setExpCategory(e.target.value as Exclude<CashbookCategory, 'harvest'>)
+                  }
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] text-sm font-medium bg-white"
+                >
+                  {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             <div>
-              <label htmlFor="exp-desc" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="exp-desc" className="block text-xs font-bold text-[#141815] mb-1">
                 Keterangan
               </label>
               <input
                 id="exp-desc"
                 type="text"
-                placeholder="Mis. Upah panen & langsir"
+                placeholder="Mis. Jasa mesin pemipil & karung"
                 value={expDesc}
                 onChange={(e) => setExpDesc(e.target.value)}
                 required
-                className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm"
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] text-sm"
               />
             </div>
             <div>
-              <label htmlFor="exp-amount" className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="exp-amount" className="block text-xs font-bold text-[#141815] mb-1">
                 Nominal (Rp)
               </label>
               <input
@@ -400,11 +624,11 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 type="number"
                 min={1000}
                 step={1000}
-                placeholder="500000"
+                placeholder="450000"
                 value={expAmount}
                 onChange={(e) => setExpAmount(e.target.value)}
                 required
-                className="w-full min-h-[48px] px-3 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold tabular-nums"
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] text-sm font-semibold tabular-nums"
               />
             </div>
           </div>
@@ -418,55 +642,113 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowExpenseForm(false)}
-              className="min-h-[48px] px-4 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold text-slate-700"
+              onClick={() => {
+                setEditingCashId(null);
+                setShowCashForm(false);
+              }}
+              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
             >
               Tutup
             </button>
             <button
               type="submit"
-              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm font-bold"
+              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
             >
-              Simpan Pengeluaran
+              {editingCashId ? 'Simpan Perubahan Kas' : 'Simpan Transaksi'}
             </button>
           </div>
         </form>
       )}
 
       {/* Two-Column Split: Harvest History & Cashbook */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Harvest History */}
-        <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#0F172A]">Riwayat Panen TBS</h2>
-            <span className="text-xs font-semibold text-slate-600 tabular-nums">
+      <div className="no-print grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-white rounded-2xl border border-[#E5E2D9] overflow-hidden">
+          <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#141815]">
+              Riwayat Panen Jagung (MT {selectedSeason})
+            </h2>
+            <span className="text-xs font-semibold text-[#57534E] tabular-nums shrink-0">
               {blockHarvests.length} catatan
             </span>
           </div>
           {blockHarvests.length === 0 ? (
-            <div className="p-6 text-center text-sm text-slate-600">
-              Belum ada riwayat panen. Tekan &ldquo;Catat Panen Cepat&rdquo; untuk memulai.
+            <div className="p-6 text-center text-sm text-[#57534E]">
+              Belum ada riwayat panen pada Musim Tanam {selectedSeason}. Tekan &ldquo;Catat Panen Jagung&rdquo; untuk memulai.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200">
+            <div className="divide-y divide-[#E5E2D9]">
               {blockHarvests.map((h) => (
-                <div key={h.id} className="px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#0F172A] tabular-nums">
-                      {h.total_weight_kg.toLocaleString('id-ID')} kg · {h.bunches_count} janjang
+                <div
+                  key={h.id}
+                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-[#141815] tabular-nums break-words">
+                      {h.dry_shelled_14_kg.toLocaleString('id-ID')} kg (14% KA) · Bruto{' '}
+                      {h.gross_weight_kg.toLocaleString('id-ID')} kg
                     </div>
-                    <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                      {h.date} · BJR {h.bjr.toFixed(2)} kg ·{' '}
-                      {h.rotation_days !== null ? `Rotasi ${h.rotation_days} hr` : 'Panen awal'}
+                    <div className="text-xs text-[#57534E] mt-0.5 tabular-nums break-words">
+                      {h.date} · KA {h.moisture_pct}% · {HARVEST_FORM_LABELS[h.harvest_form].split(' (')[0]}
+                      {h.hst_at_harvest !== null ? ` · ${h.hst_at_harvest} HST` : ''}
                     </div>
                   </div>
-                  <div className="text-left sm:text-right shrink-0">
-                    <div className="text-sm font-extrabold text-[#2D6A4F] tabular-nums">
-                      {formatIdr(h.gross_revenue_idr)}
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
+                    <div className="text-left sm:text-right">
+                      <div className="text-sm font-extrabold text-[#2C4A1E] tabular-nums">
+                        {formatIdr(h.gross_revenue_idr)}
+                      </div>
+                      <div className="text-xs text-[#57534E] tabular-nums">
+                        @ {formatIdr(h.price_per_kg_idr)}/kg
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500 tabular-nums">
-                      @ {formatIdr(h.price_per_kg_idr)}/kg
-                    </div>
+
+                    {(onEditHarvest || onDeleteHarvest) && (
+                      <div className="flex items-center gap-1.5">
+                        {onEditHarvest && (
+                          <button
+                            type="button"
+                            onClick={() => onEditHarvest(h)}
+                            aria-label={`Edit panen ${h.date} ${h.gross_weight_kg} kg`}
+                            className="min-h-[38px] min-w-[38px] px-2.5 rounded-lg border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] flex items-center justify-center gap-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span className="hidden sm:inline">Edit</span>
+                          </button>
+                        )}
+                        {onDeleteHarvest && (
+                          confirmDeleteHarvestId === h.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteHarvest(h.id);
+                                  setConfirmDeleteHarvestId(null);
+                                }}
+                                className="min-h-[38px] px-2.5 rounded-lg bg-[#9B2226] text-white text-xs font-bold"
+                              >
+                                Yakin Hapus?
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteHarvestId(null)}
+                                className="min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] text-xs font-semibold text-[#57534E]"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteHarvestId(h.id)}
+                              aria-label={`Hapus panen ${h.date} ${h.gross_weight_kg} kg`}
+                              className="min-h-[38px] min-w-[38px] px-2 rounded-lg border border-[#E5E2D9] hover:border-[#9B2226] hover:bg-[#FDECEC] text-[#9B2226] flex items-center justify-center"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -474,44 +756,102 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           )}
         </section>
 
-        {/* Cashbook Ledger */}
-        <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#0F172A]">Buku Kas Terstruktur</h2>
-            <span className="text-xs font-semibold text-slate-600 tabular-nums">
+        <section className="bg-white rounded-2xl border border-[#E5E2D9] overflow-hidden">
+          <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#141815]">
+              Buku Kas Usaha Tani (MT {selectedSeason})
+            </h2>
+            <span className="text-xs font-semibold text-[#57534E] tabular-nums shrink-0">
               {blockCash.length} transaksi
             </span>
           </div>
           {blockCash.length === 0 ? (
-            <div className="p-6 text-center text-sm text-slate-600">
-              Belum ada transaksi kas pada blok ini.
+            <div className="p-6 text-center text-sm text-[#57534E]">
+              Belum ada transaksi kas pada Musim Tanam {selectedSeason}.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 max-h-[480px] overflow-y-auto">
-              {blockCash.map((c) => (
-                <div key={c.id} className="px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
-                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    {c.type === 'income' ? (
-                      <ArrowUpRight className="w-5 h-5 text-[#2D6A4F] mt-0.5 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <ArrowDownRight className="w-5 h-5 text-[#9B2226] mt-0.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#0F172A] break-words">{c.description}</div>
-                      <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                        {c.date} · {c.category === 'harvest' ? 'Panen TBS' : EXPENSE_CATEGORY_LABELS[c.category]}
+            <div className="divide-y divide-[#E5E2D9] max-h-[480px] overflow-y-auto">
+              {blockCash.map((c) => {
+                const isLinked = Boolean(c.linked_ref_id);
+                return (
+                  <div
+                    key={c.id}
+                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      {c.type === 'income' ? (
+                        <ArrowUpRight className="w-5 h-5 text-[#2C4A1E] mt-0.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ArrowDownRight className="w-5 h-5 text-[#9B2226] mt-0.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-[#141815] break-words">{c.description}</div>
+                        <div className="text-xs text-[#57534E] mt-0.5 tabular-nums break-words">
+                          {c.date} · {c.category === 'harvest' ? 'Penjualan Jagung' : EXPENSE_CATEGORY_LABELS[c.category]}
+                          {isLinked ? ' · Terkait catatan panen/pupuk' : ''}
+                        </div>
                       </div>
                     </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
+                      <div
+                        className={`text-sm font-extrabold tabular-nums ${
+                          c.type === 'income' ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                        }`}
+                      >
+                        {c.type === 'income' ? '+' : '-'} {formatIdr(c.amount_idr)}
+                      </div>
+
+                      {!isLinked && (onUpdateCashEntry || onDeleteCashEntry) && (
+                        <div className="flex items-center gap-1">
+                          {onUpdateCashEntry && (
+                            <button
+                              type="button"
+                              onClick={() => openEditCashForm(c)}
+                              aria-label={`Edit transaksi kas ${c.description}`}
+                              className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-[#141815] flex items-center justify-center"
+                            >
+                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                          {onDeleteCashEntry && (
+                            confirmDeleteCashId === c.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onDeleteCashEntry(c.id);
+                                    setConfirmDeleteCashId(null);
+                                  }}
+                                  className="min-h-[36px] px-2 rounded-lg bg-[#9B2226] text-white text-[11px] font-bold"
+                                >
+                                  Hapus?
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteCashId(null)}
+                                  className="min-h-[36px] px-1.5 rounded-lg border border-[#D6D2C5] text-[11px] font-semibold text-[#57534E]"
+                                >
+                                  Batal
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCashId(c.id)}
+                                aria-label={`Hapus transaksi kas ${c.description}`}
+                                className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#E5E2D9] hover:border-[#9B2226] hover:bg-[#FDECEC] text-[#9B2226] flex items-center justify-center"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div
-                    className={`text-sm font-extrabold tabular-nums shrink-0 ${
-                      c.type === 'income' ? 'text-[#2D6A4F]' : 'text-[#9B2226]'
-                    }`}
-                  >
-                    {c.type === 'income' ? '+' : '-'} {formatIdr(c.amount_idr)}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

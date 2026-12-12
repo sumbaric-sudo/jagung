@@ -1,6 +1,6 @@
 {
-  "name": "Buku Pintar Sawit",
-  "description": "Palm Oil Decision Support & Farm Management System (DSS-FMS) berbasis agronomi bukti, rekomendasi pupuk Smart PMH, diagnostik Dokter Sawit v1.9, dan dasbor monitoring penelitian.",
+  "name": "Buku Pintar Jagung",
+  "description": "Corn Cultivation Decision Support & Farm Management System (DSS-FMS) berbasis agronomi bukti (Balitsereal/ICERI), rekomendasi pupuk Dual-Mode & PUTK/BWD, diagnostik Dokter Jagung, dan dasbor monitoring penelitian.",
   "requestFramePermissions": ["geolocation"],
   "majorCapabilities": []
 }

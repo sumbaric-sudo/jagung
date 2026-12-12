@@ -16,12 +16,47 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 const SESSION_SECRET =
   process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
 
-// In-memory claimed owner password hash when RESEARCHER_PASSWORD env var is unset
+// Persisted owner/researcher password hash when RESEARCHER_PASSWORD env var is unset
 interface PasswordHashRecord {
   salt: string;
   hash: string;
+  updatedAt: string;
 }
-let claimedPasswordHash: PasswordHashRecord | null = null;
+
+const DATA_DIR = path.resolve(__dirname, '.data');
+const AUTH_STORE_FILE = path.join(DATA_DIR, 'researcher-auth.json');
+
+function isValidHex(str: unknown, expectedLen: number): str is string {
+  return typeof str === 'string' && str.length === expectedLen && /^[0-9a-f]+$/i.test(str);
+}
+
+function loadPersistedPasswordHash(): PasswordHashRecord | null {
+  try {
+    if (!fs.existsSync(AUTH_STORE_FILE)) return null;
+    const raw = fs.readFileSync(AUTH_STORE_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<PasswordHashRecord>;
+    if (!isValidHex(parsed.salt, 32) || !isValidHex(parsed.hash, 128)) {
+      return null;
+    }
+    return {
+      salt: parsed.salt,
+      hash: parsed.hash,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch (err) {
+    console.warn('Warning: failed to read persisted researcher auth store:', err);
+    return null;
+  }
+}
+
+function savePersistedPasswordHash(record: PasswordHashRecord): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  const tmpFile = `${AUTH_STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(record, null, 2), { mode: 0o600, encoding: 'utf8' });
+  fs.renameSync(tmpFile, AUTH_STORE_FILE);
+}
+
+let claimedPasswordHash: PasswordHashRecord | null = loadPersistedPasswordHash();
 
 // Active Bearer sessions stored in server memory
 const activeSessions = new Map<string, number>();
@@ -87,7 +122,7 @@ function getAuthMode(): 'env' | 'claimed' | 'unconfigured' {
 function hashPassword(password: string): PasswordHashRecord {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return { salt, hash };
+  return { salt, hash, updatedAt: new Date().toISOString() };
 }
 
 function verifyPasswordAgainstRecord(password: string, record: PasswordHashRecord): boolean {
@@ -160,6 +195,7 @@ async function startServer() {
       mode,
       configured: mode !== 'unconfigured',
       authenticated: sessionId !== null,
+      persisted: mode === 'claimed',
     });
   });
 
@@ -179,13 +215,66 @@ async function startServer() {
       return;
     }
 
-    claimedPasswordHash = hashPassword(password);
+    const record = hashPassword(password);
+    try {
+      savePersistedPasswordHash(record);
+    } catch (err) {
+      console.error('Failed to persist researcher auth hash:', err);
+      res.status(500).json({ error: 'Gagal menyimpan password peneliti secara permanen.' });
+      return;
+    }
+    claimedPasswordHash = record;
     const token = issueSessionToken();
     res.status(201).json({
       token,
       expiresInMs: SESSION_TTL_MS,
       mode: 'claimed',
+      persisted: true,
     });
+  });
+
+  app.post('/api/researcher-auth/change-password', (req: Request, res: Response) => {
+    const sessionId = extractSessionIdFromHeader(req);
+    if (!sessionId) {
+      res.status(401).json({ error: 'Sesi peneliti tidak valid atau kedaluwarsa.' });
+      return;
+    }
+    const mode = getAuthMode();
+    if (mode === 'env') {
+      res.status(409).json({
+        error: 'Password peneliti dikunci oleh variabel server RESEARCHER_PASSWORD.',
+      });
+      return;
+    }
+    if (!claimedPasswordHash) {
+      res.status(400).json({ error: 'Password peneliti belum diatur.' });
+      return;
+    }
+
+    const currentPassword =
+      typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    if (!verifyPasswordAgainstRecord(currentPassword, claimedPasswordHash)) {
+      res.status(401).json({ error: 'Password saat ini tidak cocok.' });
+      return;
+    }
+    if (newPassword.trim().length < 6 || newPassword.length > 128) {
+      res.status(400).json({
+        error: 'Password baru minimal 6 karakter dan maksimal 128 karakter.',
+      });
+      return;
+    }
+
+    const updatedRecord = hashPassword(newPassword);
+    try {
+      savePersistedPasswordHash(updatedRecord);
+    } catch (err) {
+      console.error('Failed to update persisted researcher auth hash:', err);
+      res.status(500).json({ error: 'Gagal memperbarui password peneliti di server.' });
+      return;
+    }
+    claimedPasswordHash = updatedRecord;
+    res.json({ ok: true, mode: 'claimed', persisted: true });
   });
 
   app.post('/api/researcher-auth/login', (req: Request, res: Response) => {

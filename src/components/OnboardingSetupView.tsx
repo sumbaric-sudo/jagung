@@ -12,16 +12,31 @@ import {
   Sprout,
   Sun,
 } from 'lucide-react';
+import {
+  getVarietyCatalogItem,
+  PLANTING_SPACING_PRESETS,
+} from '../data/fertilizerKnowledge';
 import type { UserCoordinates } from '../store/useFarmStore';
 import { GardenLocationPicker } from './GardenLocationPicker';
+import { CornVarietySelector } from './pupuk/CornVarietySelector';
+import { fetchOpenMeteoWeather } from '../utils/weatherService';
 import type {
   BlockProfile,
+  PlantingSpacingId,
   SeedStatus,
+  SeedVarietyType,
   SoilType,
   Topography,
   TreatmentCohort,
+  WeatherForecastDay,
   WeatherWindowStatus,
 } from '../types/agronomy';
+
+interface WeatherExtras {
+  forecast_days?: WeatherForecastDay[];
+  forecast_48h_mm?: number;
+  drying_window_label?: string;
+}
 
 interface OnboardingSetupViewProps {
   initialCloudLoaded: boolean;
@@ -35,7 +50,8 @@ interface OnboardingSetupViewProps {
     status: WeatherWindowStatus,
     rainfall7d: number,
     dryDays: number,
-    coords: UserCoordinates | null
+    coords: UserCoordinates | null,
+    extras?: WeatherExtras
   ) => void;
   onCreateBlock: (block: Omit<BlockProfile, 'id' | 'created_at'>) => void;
   onBackToLocation?: () => void;
@@ -49,12 +65,7 @@ interface WeatherPreview {
   dryDays: number;
   coords: UserCoordinates | null;
   sourceLabel: string;
-}
-
-function classifyWeather(rainfall7d: number, dryDays: number): WeatherWindowStatus {
-  if (rainfall7d > 120) return 'DELAY_HEAVY_RAIN';
-  if (dryDays >= 10 || (dryDays >= 7 && rainfall7d < 15)) return 'DELAY_DROUGHT';
-  return 'OPTIMAL';
+  extras?: WeatherExtras;
 }
 
 export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
@@ -71,37 +82,62 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   onOpenResearcherAuth,
   onSignOut,
 }) => {
-  // Step 1: Location & Weather state
   const [detectingLoc, setDetectingLoc] = useState(false);
   const [locError, setLocError] = useState('');
   const [weatherPreview, setWeatherPreview] = useState<WeatherPreview | null>(null);
   const [showManualWeather, setShowManualWeather] = useState(false);
 
-  // Step 2: Garden Info state
+  const initialVariety = getVarietyCatalogItem(undefined, 'hibrida');
+
+  // Step 2: Corn Plot Info state
   const [farmerName, setFarmerName] = useState(userDisplayName || '');
   const [blockName, setBlockName] = useState('');
   const [villageName, setVillageName] = useState('');
-  const [groupCode, setGroupCode] = useState('MANDIRI-01');
-  const [cohort, setCohort] = useState<TreatmentCohort>('PERLAKUAN_PMH_UTAMA');
-  const [areaHa, setAreaHa] = useState('2.0');
-  const [totalPalms, setTotalPalms] = useState('272');
-  const [plantingYear, setPlantingYear] = useState('2018');
-  const [soilType, setSoilType] = useState<SoilType>('pmk');
+  const [groupCode, setGroupCode] = useState('KT-JAGUNG-01');
+  const [cohort, setCohort] = useState<TreatmentCohort>('PERLAKUAN_BUDIDAYA_TERPADU');
+  const [areaHa, setAreaHa] = useState('1.0');
+  const [plantingDate, setPlantingDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [varietyType, setVarietyType] = useState<SeedVarietyType>('hibrida');
+  const [varietyCode, setVarietyCode] = useState<string>(initialVariety.code);
+  const [varietyName, setVarietyName] = useState<string>(initialVariety.name);
+  const [plantingSpacing, setPlantingSpacing] = useState<PlantingSpacingId>('75x20');
+  const [totalPlants, setTotalPlants] = useState(() =>
+    String(Math.round(1.0 * PLANTING_SPACING_PRESETS['75x20'].plantsPerHa))
+  );
+  const [soilType, setSoilType] = useState<SoilType>('mineral_fertile');
   const [topography, setTopography] = useState<Topography>('flat');
   const [seedStatus, setSeedStatus] = useState<SeedStatus>('certified');
   const [coords, setCoords] = useState<UserCoordinates | null>(initialCoords);
   const [formError, setFormError] = useState('');
 
+  const handleAreaChange = (val: string) => {
+    setAreaHa(val);
+    const num = Number(val);
+    if (Number.isFinite(num) && num > 0) {
+      const pop = Math.round(num * PLANTING_SPACING_PRESETS[plantingSpacing].plantsPerHa);
+      setTotalPlants(String(pop));
+    }
+  };
+
+  const handleSpacingChange = (nextSpacing: PlantingSpacingId) => {
+    setPlantingSpacing(nextSpacing);
+    const num = Number(areaHa);
+    if (Number.isFinite(num) && num > 0) {
+      const pop = Math.round(num * PLANTING_SPACING_PRESETS[nextSpacing].plantsPerHa);
+      setTotalPlants(String(pop));
+    }
+  };
+
   if (!initialCloudLoaded) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-8 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-[#1B4332] text-white flex items-center justify-center mx-auto">
+      <div className="min-h-dvh bg-[#FAFAF7] flex items-center justify-center p-4 sm:p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-[#E5E2D9] p-6 sm:p-8 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#2C4A1E] text-white flex items-center justify-center mx-auto">
             <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
           </div>
-          <h1 className="text-lg font-extrabold text-[#0F172A]">Buku Pintar Sawit</h1>
-          <p className="text-sm text-slate-600">
-            Menyiapkan data kebun dan profil akun Google Anda...
+          <h1 className="text-lg font-extrabold text-[#141815]">Buku Pintar Jagung</h1>
+          <p className="text-sm text-[#57534E]">
+            Menyiapkan data petak lahan jagung dan profil akun Google Anda...
           </p>
         </div>
       </div>
@@ -127,40 +163,23 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
         setCoords(resolvedCoords);
 
         try {
-          const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&daily=precipitation_sum&past_days=7&forecast_days=1&timezone=auto`;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error('Gagal mengambil data curah hujan');
-          const data = (await res.json()) as {
-            daily?: { precipitation_sum?: Array<number | null> };
-          };
-          const rawSums = data.daily?.precipitation_sum ?? [];
-          // Take up to the last 7 recorded days (excluding trailing forecast if >7)
-          const past7 = rawSums.slice(0, 7).map((v) => (typeof v === 'number' ? v : 0));
-          const rainfall7d = Math.round(past7.reduce((sum, v) => sum + v, 0));
-
-          // Count consecutive dry days (< 1 mm rain) from the most recent day backwards
-          let dryDays = 0;
-          for (let i = past7.length - 1; i >= 0; i--) {
-            if (past7[i] < 1) {
-              dryDays++;
-            } else {
-              break;
-            }
-          }
-
-          const status = classifyWeather(rainfall7d, dryDays);
+          const snap = await fetchOpenMeteoWeather(lat, lng);
           setWeatherPreview({
-            status,
-            rainfall7d,
-            dryDays,
+            status: snap.status,
+            rainfall7d: snap.rainfall_7d_mm,
+            dryDays: snap.dry_days_consecutive,
             coords: resolvedCoords,
-            sourceLabel: `Deteksi otomatis cuaca setempat (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+            sourceLabel: `Deteksi otomatis cuaca & prakiraan 5 hari (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+            extras: {
+              forecast_days: snap.forecast_days,
+              forecast_48h_mm: snap.forecast_48h_mm,
+              drying_window_label: snap.drying_window_label,
+            },
           });
         } catch {
-          // GPS succeeded, weather API unreachable -> safe optimal fallback with coords saved
           setWeatherPreview({
             status: 'OPTIMAL',
-            rainfall7d: 54,
+            rainfall7d: 48,
             dryDays: 2,
             coords: resolvedCoords,
             sourceLabel: `Lokasi GPS aktif (${lat.toFixed(4)}, ${lng.toFixed(4)}) — estimasi cuaca normal`,
@@ -173,7 +192,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
       () => {
         setDetectingLoc(false);
         setLocError(
-          'Izin lokasi ditolak atau GPS tidak tersedia. Anda dapat memilih kondisi cuaca kebun saat ini secara manual.'
+          'Izin lokasi ditolak atau GPS tidak tersedia. Anda dapat memilih kondisi cuaca lahan saat ini secara manual.'
         );
         setShowManualWeather(true);
       },
@@ -187,7 +206,8 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
       weatherPreview.status,
       weatherPreview.rainfall7d,
       weatherPreview.dryDays,
-      weatherPreview.coords
+      weatherPreview.coords,
+      weatherPreview.extras
     );
   };
 
@@ -199,7 +219,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     onCompleteLocation(status, rainfall7d, dryDays, coords);
   };
 
-  const handleSubmitGarden = (e: React.FormEvent) => {
+  const handleSubmitPlot = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
 
@@ -208,31 +228,30 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     const cleanVillage = villageName.trim();
     const cleanGroup = groupCode.trim() || 'MANDIRI-01';
     const areaNum = Number(areaHa);
-    const palmsNum = Math.round(Number(totalPalms));
-    const yearNum = Math.round(Number(plantingYear));
+    const plantsNum = Math.round(Number(totalPlants));
 
     if (!cleanFarmer) {
-      setFormError('Nama pemilik kebun wajib diisi.');
+      setFormError('Nama pemilik lahan wajib diisi.');
       return;
     }
     if (!cleanBlock) {
-      setFormError('Nama blok / kebun wajib diisi.');
+      setFormError('Nama petak / lahan jagung wajib diisi.');
       return;
     }
     if (!cleanVillage) {
-      setFormError('Nama desa / kecamatan kebun wajib diisi.');
+      setFormError('Nama desa / kecamatan lahan wajib diisi.');
       return;
     }
     if (!Number.isFinite(areaNum) || areaNum <= 0 || areaNum > 10000) {
       setFormError('Luas lahan (Ha) harus lebih dari 0.');
       return;
     }
-    if (!Number.isFinite(palmsNum) || palmsNum <= 0 || palmsNum > 1000000) {
-      setFormError('Jumlah pokok sawit harus lebih dari 0.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(plantingDate)) {
+      setFormError('Tanggal tanam wajib diisi (YYYY-MM-DD).');
       return;
     }
-    if (!Number.isFinite(yearNum) || yearNum < 1970 || yearNum > 2100) {
-      setFormError('Tahun tanam harus antara 1970 hingga 2100.');
+    if (!Number.isFinite(plantsNum) || plantsNum <= 0 || plantsNum > 500000000) {
+      setFormError('Populasi tanaman jagung harus lebih dari 0.');
       return;
     }
 
@@ -243,8 +262,12 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
       treatment_cohort: cohort,
       block_name: cleanBlock.slice(0, 120),
       area_ha: areaNum,
-      planting_year: yearNum,
-      total_palms: palmsNum,
+      planting_date: plantingDate,
+      planting_spacing: plantingSpacing,
+      variety_type: varietyType,
+      variety_code: varietyCode,
+      variety_name: varietyName,
+      total_plants: plantsNum,
       soil_type: soilType,
       topography,
       seed_status: seedStatus,
@@ -257,13 +280,12 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   const totalSteps = hasBlocks ? 1 : 2;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-between p-4 md:p-8">
+    <div className="min-h-dvh bg-[#FAFAF7] flex flex-col justify-between px-3 sm:px-4 md:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="max-w-2xl w-full mx-auto space-y-5 my-auto">
-        {/* Top account bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-600">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#57534E]">
           <div className="flex flex-wrap items-center gap-1.5 font-semibold min-w-0">
-            <Sprout className="w-4 h-4 text-[#1B4332] shrink-0" aria-hidden="true" />
-            <span className="text-[#1B4332] font-extrabold shrink-0">Buku Pintar Sawit</span>
+            <Sprout className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <span className="text-[#2C4A1E] font-extrabold shrink-0">Buku Pintar Jagung</span>
             <span aria-hidden="true">·</span>
             <span className="break-all">{userEmail || userDisplayName}</span>
           </div>
@@ -273,7 +295,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenResearcherAuth}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white font-bold flex items-center gap-1.5 text-left"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white font-bold flex items-center gap-1.5 text-left"
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Pemantauan Peneliti / Owner</span>
@@ -282,7 +304,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 flex items-center gap-1.5"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] font-semibold text-[#141815] flex items-center gap-1.5"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Keluar</span>
@@ -290,20 +312,19 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
           </div>
         </div>
 
-        {/* Progress indicator */}
-        <div className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-6 md:p-8 space-y-6">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-6 md:p-8 space-y-6">
+          <div className="flex items-center justify-between gap-3 border-b border-[#E5E2D9] pb-4">
             <div>
-              <div className="text-xs font-extrabold uppercase tracking-wide text-[#2D6A4F]">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-[#B45309]">
                 Langkah {stepNumber} dari {totalSteps}
               </div>
-              <h1 className="text-xl md:text-2xl font-extrabold text-[#0F172A] mt-0.5">
+              <h1 className="text-xl md:text-2xl font-extrabold text-[#141815] mt-0.5">
                 {!locationConfigured
                   ? 'Aktifkan Lokasi & Kondisi Cuaca Setempat'
-                  : 'Lengkapi Data Informasi Kebun Anda'}
+                  : 'Lengkapi Data Petak Lahan Jagung'}
               </h1>
             </div>
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-[#2D6A4F]/30 text-[#1B4332] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#EEF4EA] border border-[#2C4A1E]/25 text-[#2C4A1E] flex items-center justify-center shrink-0">
               {!locationConfigured ? (
                 <MapPin className="w-5 h-5" aria-hidden="true" />
               ) : (
@@ -313,10 +334,9 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
           </div>
 
           {!locationConfigured ? (
-            /* STEP 1: LOCATION & WEATHER */
             <div className="space-y-5">
-              <p className="text-sm text-slate-700 leading-relaxed">
-                Izinkan akses lokasi agar aplikasi otomatis membaca curah hujan 7 hari terakhir di wilayah kebun Anda dan menyesuaikan jendela waktu pemupukan (<em>Weather Gatekeeper</em>).
+              <p className="text-sm text-[#57534E] leading-relaxed">
+                Izinkan akses lokasi agar aplikasi otomatis membaca curah hujan 7 hari terakhir di wilayah lahan jagung Anda dan menyesuaikan jendela waktu pemupukan (<em>Weather Gatekeeper</em>).
               </p>
 
               {!weatherPreview ? (
@@ -324,7 +344,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   type="button"
                   onClick={handleActivateLocation}
                   disabled={detectingLoc}
-                  className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] disabled:opacity-60 text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2.5 transition-colors"
+                  className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-60 text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2.5 transition-colors"
                 >
                   {detectingLoc ? (
                     <>
@@ -341,12 +361,12 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               ) : (
                 <div className="space-y-4">
                   <div
-                    className={`rounded-xl border-[1.5px] p-4 space-y-2 ${
+                    className={`rounded-xl border p-4 space-y-2 ${
                       weatherPreview.status === 'OPTIMAL'
-                        ? 'bg-emerald-50 border-[#2D6A4F] text-[#1B4332]'
-                        : weatherPreview.status === 'DELAY_HEAVY_RAIN'
+                        ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                        : weatherPreview.status === 'HEAVY_RAIN'
                         ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
-                        : 'bg-[#FDF6E7] border-[#B58328] text-[#7A5512]'
+                        : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F]'
                     }`}
                   >
                     <div className="text-xs font-bold uppercase">
@@ -354,8 +374,8 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     </div>
                     <div className="text-base font-extrabold">
                       {weatherPreview.status === 'OPTIMAL'
-                        ? 'Cuaca Optimal untuk Pemupukan'
-                        : weatherPreview.status === 'DELAY_HEAVY_RAIN'
+                        ? 'Cuaca Optimal untuk Pemupukan Jagung'
+                        : weatherPreview.status === 'HEAVY_RAIN'
                         ? 'Peringatan Hujan Lebat — Tunda Pemupukan'
                         : 'Peringatan Lahan Kering — Tunda Pemupukan'}
                     </div>
@@ -367,13 +387,13 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmWeather}
-                    className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
+                    className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
                   >
                     <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                     <span>
                       {hasBlocks
                         ? 'Gunakan Cuaca Ini & Masuk ke Aplikasi'
-                        : 'Lanjut Isi Informasi Kebun'}
+                        : 'Lanjut Isi Informasi Lahan Jagung'}
                     </span>
                   </button>
                 </div>
@@ -382,17 +402,17 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               {locError && (
                 <div
                   role="alert"
-                  className="p-3.5 rounded-xl bg-[#FDF6E7] border border-[#B58328] text-xs sm:text-sm font-medium text-[#7A5512]"
+                  className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#B45309] text-xs sm:text-sm font-medium text-[#78350F]"
                 >
                   {locError}
                 </div>
               )}
 
-              <div className="pt-2 border-t border-slate-200 space-y-3">
+              <div className="pt-2 border-t border-[#E5E2D9] space-y-3">
                 <button
                   type="button"
                   onClick={() => setShowManualWeather((v) => !v)}
-                  className="text-xs font-bold text-[#1B4332] underline"
+                  className="text-xs font-bold text-[#2C4A1E] underline"
                 >
                   {showManualWeather
                     ? 'Sembunyikan pilihan cuaca manual'
@@ -403,24 +423,24 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => handleSelectManualWeather('OPTIMAL', 54, 2)}
-                      className="min-h-[52px] p-3 rounded-xl border-[1.5px] border-[#2D6A4F] bg-emerald-50/70 hover:bg-emerald-100/70 text-[#1B4332] text-xs font-bold flex items-center justify-center gap-2"
+                      onClick={() => handleSelectManualWeather('OPTIMAL', 48, 2)}
+                      className="min-h-[52px] p-3 rounded-xl border border-[#2C4A1E]/40 bg-[#EEF4EA] hover:bg-[#E1ECDC] text-[#2C4A1E] text-xs font-bold flex items-center justify-center gap-2"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Lembap / Optimal</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleSelectManualWeather('DELAY_HEAVY_RAIN', 148, 0)}
-                      className="min-h-[52px] p-3 rounded-xl border-[1.5px] border-[#9B2226] bg-[#FDECEC] hover:bg-red-100 text-[#9B2226] text-xs font-bold flex items-center justify-center gap-2"
+                      onClick={() => handleSelectManualWeather('HEAVY_RAIN', 148, 0)}
+                      className="min-h-[52px] p-3 rounded-xl border border-[#9B2226] bg-[#FDECEC] hover:bg-red-100 text-[#9B2226] text-xs font-bold flex items-center justify-center gap-2"
                     >
                       <CloudRain className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Hujan Lebat (&gt;120 mm)</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleSelectManualWeather('DELAY_DROUGHT', 4, 14)}
-                      className="min-h-[52px] p-3 rounded-xl border-[1.5px] border-[#B58328] bg-[#FDF6E7] hover:bg-amber-100 text-[#7A5512] text-xs font-bold flex items-center justify-center gap-2"
+                      onClick={() => handleSelectManualWeather('DROUGHT', 4, 14)}
+                      className="min-h-[52px] p-3 rounded-xl border border-[#B45309] bg-[#FEF3C7] hover:bg-amber-100 text-[#78350F] text-xs font-bold flex items-center justify-center gap-2"
                     >
                       <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Kemarau / Kering</span>
@@ -430,26 +450,25 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               </div>
             </div>
           ) : (
-            /* STEP 2: GARDEN INFO */
-            <form onSubmit={handleSubmitGarden} className="space-y-4">
+            <form onSubmit={handleSubmitPlot} className="space-y-4">
               {onBackToLocation && (
                 <button
                   type="button"
                   onClick={onBackToLocation}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 bg-[#F8FAFC] hover:bg-slate-100 text-xs font-bold text-[#1B4332] inline-flex items-center gap-1.5"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#EAE7DE] text-xs font-bold text-[#2C4A1E] inline-flex items-center gap-1.5"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Ubah Lokasi &amp; Cuaca Setempat</span>
                 </button>
               )}
-              <p className="text-sm text-slate-700 leading-relaxed">
-                Isi data kebun sawit Anda sendiri. Seluruh perhitungan dosis pupuk Smart PMH, catatan panen, buku kas, dan Field Log Dokter Sawit akan otomatis menyesuaikan dengan data kebun ini.
+              <p className="text-sm text-[#57534E] leading-relaxed">
+                Isi data petak jagung Anda. Perhitungan jadwal pupuk Dasar &amp; Susulan (berdasar HST), konversi panen pipilan kering 14% KA, buku kas, dan Field Log Dokter Jagung akan otomatis menyesuaikan data ini.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 [&>div]:min-w-0">
                 <div>
-                  <label htmlFor="onb-farmer" className="block text-xs font-bold text-slate-700 mb-1">
-                    Nama Petani / Pemilik Kebun
+                  <label htmlFor="onb-farmer" className="block text-xs font-bold text-[#141815] mb-1">
+                    Nama Petani / Pemilik Lahan
                   </label>
                   <input
                     id="onb-farmer"
@@ -458,13 +477,13 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     value={farmerName}
                     onChange={(e) => setFarmerName(e.target.value)}
                     placeholder="Nama lengkap Anda"
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="onb-block" className="block text-xs font-bold text-slate-700 mb-1">
-                    Nama Blok / Kebun
+                  <label htmlFor="onb-block" className="block text-xs font-bold text-[#141815] mb-1">
+                    Nama Petak / Lahan Jagung
                   </label>
                   <input
                     id="onb-block"
@@ -472,14 +491,14 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     required
                     value={blockName}
                     onChange={(e) => setBlockName(e.target.value)}
-                    placeholder="Contoh: Blok A - Kebun Utama"
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                    placeholder="Contoh: Petak A - Sawah Tadah Hujan"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="onb-village" className="block text-xs font-bold text-slate-700 mb-1">
-                    Desa / Kecamatan Kebun
+                  <label htmlFor="onb-village" className="block text-xs font-bold text-[#141815] mb-1">
+                    Desa / Kecamatan Lahan
                   </label>
                   <input
                     id="onb-village"
@@ -488,13 +507,13 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     value={villageName}
                     onChange={(e) => setVillageName(e.target.value)}
                     placeholder="Contoh: Desa Sukamaju"
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="onb-group" className="block text-xs font-bold text-slate-700 mb-1">
-                    Kelompok Tani / KUD
+                  <label htmlFor="onb-group" className="block text-xs font-bold text-[#141815] mb-1">
+                    Kelompok Tani / Poktan
                   </label>
                   <input
                     id="onb-group"
@@ -502,13 +521,41 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     required
                     value={groupCode}
                     onChange={(e) => setGroupCode(e.target.value)}
-                    placeholder="Contoh: KT-MAKMUR-01 atau MANDIRI"
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                    placeholder="Contoh: KT-JAGUNG-01 atau MANDIRI"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-semibold text-[#141815]"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <CornVarietySelector
+                    idPrefix="onb"
+                    varietyType={varietyType}
+                    varietyCode={varietyCode}
+                    compact
+                    onChange={(next) => {
+                      setVarietyType(next.varietyType);
+                      setVarietyCode(next.varietyCode);
+                      setVarietyName(next.varietyName);
+                    }}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="onb-area" className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="onb-planting-date" className="block text-xs font-bold text-[#141815] mb-1">
+                    Tanggal Tanam
+                  </label>
+                  <input
+                    id="onb-planting-date"
+                    type="date"
+                    required
+                    value={plantingDate}
+                    onChange={(e) => setPlantingDate(e.target.value)}
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="onb-area" className="block text-xs font-bold text-[#141815] mb-1">
                     Luas Lahan (Hektar)
                   </label>
                   <input
@@ -518,103 +565,107 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     step="0.1"
                     required
                     value={areaHa}
-                    onChange={(e) => setAreaHa(e.target.value)}
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
+                    onChange={(e) => handleAreaChange(e.target.value)}
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="onb-palms" className="block text-xs font-bold text-slate-700 mb-1">
-                    Jumlah Pokok Sawit (Pohon)
+                  <label htmlFor="onb-spacing" className="block text-xs font-bold text-[#141815] mb-1">
+                    Jarak Tanam
+                  </label>
+                  <select
+                    id="onb-spacing"
+                    value={plantingSpacing}
+                    onChange={(e) => handleSpacingChange(e.target.value as PlantingSpacingId)}
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+                  >
+                    {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        {sp.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="onb-plants" className="block text-xs font-bold text-[#141815] mb-1">
+                    Estimasi Populasi Tanaman
                   </label>
                   <input
-                    id="onb-palms"
+                    id="onb-plants"
                     type="number"
                     min="1"
                     required
-                    value={totalPalms}
-                    onChange={(e) => setTotalPalms(e.target.value)}
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
+                    value={totalPlants}
+                    onChange={(e) => setTotalPlants(e.target.value)}
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] text-sm font-bold tabular-nums text-[#141815]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="onb-year" className="block text-xs font-bold text-slate-700 mb-1">
-                    Tahun Tanam
-                  </label>
-                  <input
-                    id="onb-year"
-                    type="number"
-                    min="1970"
-                    max="2100"
-                    required
-                    value={plantingYear}
-                    onChange={(e) => setPlantingYear(e.target.value)}
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-bold tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="onb-soil" className="block text-xs font-bold text-slate-700 mb-1">
-                    Jenis Tanah
+                  <label htmlFor="onb-soil" className="block text-xs font-bold text-[#141815] mb-1">
+                    Jenis Tanah / Tipologi
                   </label>
                   <select
                     id="onb-soil"
                     value={soilType}
                     onChange={(e) => setSoilType(e.target.value as SoilType)}
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                   >
-                    <option value="pmk">PMK / Podsolik Merah Kuning</option>
-                    <option value="mineral_fertile">Mineral Subur (Aluvial)</option>
-                    <option value="sandy">Tanah Berpasir</option>
-                    <option value="peat">Lahan Gambut</option>
+                    <option value="mineral_fertile">Mineral Subur / Irigasi</option>
+                    <option value="pmk">Lahan Kering Masam / PMK</option>
+                    <option value="sandy">Tanah Berpasir / Tadah Hujan Kering</option>
+                    <option value="tidal_swamp">Lahan Pasang Surut / Rawa Lebak</option>
                   </select>
                 </div>
 
                 <div>
-                  <label htmlFor="onb-topo" className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="onb-topo" className="block text-xs font-bold text-[#141815] mb-1">
                     Topografi Lahan
                   </label>
                   <select
                     id="onb-topo"
                     value={topography}
                     onChange={(e) => setTopography(e.target.value as Topography)}
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                   >
-                    <option value="flat">Datar</option>
-                    <option value="undulating">Bergelombang</option>
-                    <option value="hilly">Berbukit / Teras</option>
+                    <option value="flat">Datar (&lt;8%)</option>
+                    <option value="undulating">Bergelombang (8–15%)</option>
+                    <option value="hilly">Berbukit / Teras (&gt;15%)</option>
                   </select>
                 </div>
 
-                <div>
-                  <label htmlFor="onb-seed" className="block text-xs font-bold text-slate-700 mb-1">
-                    Asal Bibit
+                <div className="sm:col-span-2">
+                  <label htmlFor="onb-seed" className="block text-xs font-bold text-[#141815] mb-1">
+                    Mutu Benih
                   </label>
                   <select
                     id="onb-seed"
                     value={seedStatus}
                     onChange={(e) => setSeedStatus(e.target.value as SeedStatus)}
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                   >
-                    <option value="certified">Bibit Unggul Bersertifikat (DxP)</option>
-                    <option value="non_certified">Bibit Non-Sertifikat / Asal Tidak Diketahui</option>
+                    <option value="certified">Benih Unggul Bersertifikat (F1 / Komposit)</option>
+                    <option value="non_certified">Benih Turunan / Non-Sertifikat (Kalibrasi 75%)</option>
                   </select>
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label htmlFor="onb-cohort" className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="onb-cohort" className="block text-xs font-bold text-[#141815] mb-1">
                     Program Pendampingan
                   </label>
                   <select
                     id="onb-cohort"
                     value={cohort}
                     onChange={(e) => setCohort(e.target.value as TreatmentCohort)}
-                    className="w-full min-h-[48px] px-3 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-semibold"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                   >
-                    <option value="PERLAKUAN_PMH_UTAMA">Pemupukan Smart PMH</option>
-                    <option value="DEMPLOT_PENDAMPINGAN">Demplot Pendampingan</option>
-                    <option value="BLOK_KONTROL_SWADAYA">Kebun Swadaya / Mandiri</option>
+                    <option value="PERLAKUAN_BUDIDAYA_TERPADU">
+                      Perlakuan Budidaya Terpadu (BWD + PUTK)
+                    </option>
+                    <option value="DEMPLOT_PENDAMPINGAN">Demplot Pendampingan Kelompok</option>
+                    <option value="BLOK_KONTROL_SWADAYA">Petak Kontrol Swadaya / Mandiri</option>
                   </select>
                 </div>
               </div>
@@ -622,7 +673,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               <GardenLocationPicker
                 coords={coords}
                 onChangeCoords={setCoords}
-                helperText="Opsional, namun sangat membantu untuk menandai letak kebun di Google Maps atau memasukkan koordinat lahan secara langsung."
+                helperText="Opsional, namun sangat membantu untuk menandai letak petak jagung di Google Maps atau memasukkan koordinat lahan secara langsung."
               />
 
               {formError && (
@@ -636,19 +687,19 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
+                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-                <span>Simpan Informasi Kebun &amp; Mulai Aplikasi</span>
+                <span>Simpan Data Lahan &amp; Mulai Aplikasi</span>
               </button>
             </form>
           )}
         </div>
 
-        <div className="text-center text-xs text-slate-500 space-y-1">
+        <div className="text-center text-xs text-[#57534E] space-y-1">
           <div className="flex items-center justify-center gap-1.5">
             <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Data kebun Anda tersimpan pribadi pada akun Google Anda sendiri.</span>
+            <span>Data lahan jagung Anda tersimpan pribadi pada akun Google Anda sendiri.</span>
           </div>
           <div className="font-medium">
             Created and developed by Pebri Adrianto Prasetia

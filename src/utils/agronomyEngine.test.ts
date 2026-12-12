@@ -1,599 +1,381 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculateSmartPmhPlan,
+  calculateCornFertilizationPlan,
+  calculateCornHst,
   checkFertilizerIncompatibility,
   classifyLand,
-  convertSingleFertilizer,
   convertSingleFertilizerByOption,
   convertToCompoundNpk,
-  getAgeGroup,
+  getCornPhase,
 } from './agronomyEngine';
-import {
-  addMonthsToIsoDate,
-  calculateEvidenceScore,
-  evaluateHaraScreening,
-  evaluateOptScreening,
-  getOptTreatmentCard,
-  getSafetyGateTier,
-  mapHaraToReportBase,
-  mapOptToReportBase,
-  resolveDiagnosticDisplay,
-} from './diagnosticEngine';
-import {
-  DEF_CARD_DATA,
-  HAMA_VISUAL_DATA,
-  HARA_DIAGNOSIS_DATA,
-  OPT_DIAGNOSIS_DATA,
-  type HaraNutrientId,
-  type OptConditionId,
-} from '../data/dokterSawitKnowledge';
 import {
   aggregateResearchMetrics,
   buildMonthlyChartData,
-  calculateBlockMetrics,
+  calculateDryShelled14Kg,
   calculateHarvestPreview,
-  generateResearchCsv,
+  computeBlockMetrics,
 } from './farmMetrics';
-import type { BlockProfile, FertilizationLog, HarvestLog } from '../types/agronomy';
+import {
+  evaluateHaraScreening,
+  evaluateOptScreening,
+} from './diagnosticEngine';
+import {
+  SEED_BLOCKS,
+  SEED_CASHBOOK,
+  SEED_DIAGNOSTICS,
+  SEED_FERTILIZATIONS,
+  SEED_HARVESTS,
+} from '../data/seedData';
+import {
+  CORN_VARIETY_CATALOG,
+  getVarietyCatalogItem,
+} from '../data/fertilizerKnowledge';
+import type { BlockProfile, FertilizationLog } from '../types/agronomy';
 
-test('classifyLand follows PRD soil and topography rules', () => {
-  assert.equal(classifyLand('peat', 'flat'), 'GAMBUT');
-  assert.equal(classifyLand('peat', 'hilly'), 'GAMBUT');
-  assert.equal(classifyLand('sandy', 'flat'), 'S3');
-  assert.equal(classifyLand('pmk', 'hilly'), 'S3');
+test('CORN_VARIETY_CATALOG includes researched active Indonesian corn varieties across all 4 categories with strengths & weaknesses', () => {
+  assert.ok(CORN_VARIETY_CATALOG.length >= 25);
+  const categories = new Set(CORN_VARIETY_CATALOG.map((item) => item.category));
+  assert.ok(categories.has('hibrida'));
+  assert.ok(categories.has('komposit'));
+  assert.ok(categories.has('jagung_manis'));
+  assert.ok(categories.has('jagung_pulut'));
+
+  for (const variety of CORN_VARIETY_CATALOG) {
+    assert.ok(variety.code.length > 0);
+    assert.ok(variety.name.length > 0);
+    assert.ok(variety.strengths.length >= 2, `${variety.code} must list strengths`);
+    assert.ok(variety.weaknesses.length >= 2, `${variety.code} must list weaknesses`);
+    assert.ok(variety.potentialTonHa > 0);
+  }
+
+  assert.equal(getVarietyCatalogItem('PIONEER_P32').category, 'hibrida');
+  assert.equal(getVarietyCatalogItem('LAMURU').category, 'komposit');
+  assert.equal(getVarietyCatalogItem('BONANZA_F1').category, 'jagung_manis');
+  assert.equal(getVarietyCatalogItem('PULUT_URI_1').category, 'jagung_pulut');
+});
+
+test('classifyLand classifies corn land classes including PASANG_SURUT', () => {
   assert.equal(classifyLand('mineral_fertile', 'flat'), 'S1');
-  assert.equal(classifyLand('mineral_fertile', 'undulating'), 'S2');
-  assert.equal(classifyLand('pmk', 'flat'), 'S2');
+  assert.equal(classifyLand('pmk', 'undulating'), 'S2');
+  assert.equal(classifyLand('sandy', 'flat'), 'S3');
+  assert.equal(classifyLand('mineral_fertile', 'hilly'), 'S3');
+  assert.equal(classifyLand('tidal_swamp', 'flat'), 'PASANG_SURUT');
 });
 
-test('getAgeGroup resolves TBM and TM brackets accurately', () => {
-  assert.equal(getAgeGroup(2025, 2026).ageGroup, 'TBM_1');
-  assert.equal(getAgeGroup(2024, 2026).ageGroup, 'TBM_2');
-  assert.equal(getAgeGroup(2023, 2026).ageGroup, 'TBM_3');
-  assert.equal(getAgeGroup(2020, 2026).ageGroup, 'TM_MUDA');
-  assert.equal(getAgeGroup(2015, 2026).ageGroup, 'TM_PRIMA');
-  assert.equal(getAgeGroup(2008, 2026).ageGroup, 'TM_TUA');
+test('calculateCornHst and getCornPhase compute accurate HST & vegetative/reproductive phases', () => {
+  assert.equal(calculateCornHst('2026-03-01', '2026-03-01'), 0);
+  assert.equal(calculateCornHst('2026-03-01', '2026-03-26'), 25);
+
+  assert.equal(getCornPhase('2026-03-01', '2026-03-01').phaseCode, 'PRA_TANAM');
+  assert.equal(getCornPhase('2026-03-01', '2026-03-16').phaseCode, 'V1_V5');
+  assert.equal(getCornPhase('2026-03-01', '2026-03-31').phaseCode, 'V6_VT');
+  assert.equal(getCornPhase('2026-03-01', '2026-05-05').phaseCode, 'R1_R3');
+  assert.equal(getCornPhase('2026-03-01', '2026-06-05').phaseCode, 'R4_R6');
 });
 
-test('calculateSmartPmhPlan applies TM Prima base matrix, 0.75 calibration, split rules, and sack rounding', () => {
-  const planS2Certified = calculateSmartPmhPlan(
-    {
-      area_ha: 2,
-      planting_year: 2015, // 11 yrs -> TM Prima
-      total_palms: 270, // SPH = 135
-      soil_type: 'pmk',
-      topography: 'flat',
-      seed_status: 'certified',
+test('calculateCornFertilizationPlan handles 2x vs 3x splits, jagung_pulut, variety_code scaling, BWD/PUTK & K-Mg antagonism', () => {
+  const hybridBlock: BlockProfile = {
+    ...SEED_BLOCKS[0],
+    variety_type: 'hibrida',
+    variety_code: 'NK_7328_SUMO',
+    soil_type: 'mineral_fertile',
+    topography: 'flat',
+    seed_status: 'certified',
+    lab_correction: {
+      bwdScore: 3.1,
+      earLeafKPercent: 2.6,
+      earLeafMgPercent: 0.16,
     },
-    { currentYear: 2026 }
-  );
+  };
 
-  assert.equal(planS2Certified.landClass, 'S2');
-  assert.equal(planS2Certified.sph, 135);
-  assert.equal(planS2Certified.splitsPerYear, 2);
-  assert.equal(planS2Certified.isHypotheticalBlanket, false);
-  assert.equal(planS2Certified.targetYieldTonHaYr, 26.0);
+  const hybridPlan = calculateCornFertilizationPlan(hybridBlock, {
+    referenceDate: '2026-03-26',
+    applyLabCorrection: true,
+  });
+  assert.equal(hybridPlan.landClass, 'S1');
+  assert.equal(hybridPlan.splitsPerSeason, 3);
+  assert.equal(hybridPlan.isHypotheticalBlanket, false);
+  assert.ok(hybridPlan.labAdjustmentNotes.some((n) => n.includes('BWD rendah')));
+  assert.ok(hybridPlan.antagonismAlerts.some((a) => a.includes('Antagonisme K–Mg')));
 
-  const urea = planS2Certified.doses.find((d) => d.type === 'UREA')!;
-  const borat = planS2Certified.doses.find((d) => d.type === 'BORAT')!;
-  assert.equal(urea.kgPerPalmPerYear, 2.5);
-  assert.equal(urea.totalKgYear, 675);
-  assert.equal(urea.totalSacksYear, 14); // ceil(675/50)
-  assert.equal(borat.sackWeightKg, 25);
-  assert.equal(borat.totalKgYear, 27);
-  assert.equal(borat.totalSacksYear, 2); // ceil(27/25)
+  const kompositFlat: BlockProfile = {
+    ...hybridBlock,
+    variety_type: 'komposit',
+    variety_code: 'LAMURU',
+    seed_status: 'non_certified',
+    lab_correction: undefined,
+  };
+  const kompositPlan = calculateCornFertilizationPlan(kompositFlat, {
+    referenceDate: '2026-03-26',
+  });
+  assert.equal(kompositPlan.splitsPerSeason, 2);
+  assert.equal(kompositPlan.isHypotheticalBlanket, true);
+  assert.equal(kompositPlan.calibrationFactor, 0.75);
+  assert.ok(kompositPlan.targetDryGrainTonHa < hybridPlan.targetDryGrainTonHa);
 
-  // Non-certified seed + peat -> GAMBUT, 0.75 calibration, 3 splits/yr
-  const planGambutNonCert = calculateSmartPmhPlan(
-    {
-      area_ha: 2,
-      planting_year: 2015,
-      total_palms: 280,
-      soil_type: 'peat',
-      topography: 'flat',
-      seed_status: 'non_certified',
-    },
-    { currentYear: 2026 }
-  );
-
-  assert.equal(planGambutNonCert.landClass, 'GAMBUT');
-  assert.equal(planGambutNonCert.splitsPerYear, 3);
-  assert.equal(planGambutNonCert.isHypotheticalBlanket, true);
-  assert.equal(planGambutNonCert.calibrationFactor, 0.75);
-  assert.equal(planGambutNonCert.targetYieldTonHaYr, 17.3); // 23.0 * 0.75 = 17.25 -> 17.3
-  const mopGambut = planGambutNonCert.doses.find((d) => d.type === 'MOP')!;
-  assert.equal(mopGambut.kgPerPalmPerYear, 2.63); // 3.5 * 0.75 = 2.625 -> 2.63
+  const pulutFlat: BlockProfile = {
+    ...hybridBlock,
+    variety_type: 'jagung_pulut',
+    variety_code: 'PULUT_URI_1',
+    seed_status: 'certified',
+    lab_correction: undefined,
+  };
+  const pulutPlan = calculateCornFertilizationPlan(pulutFlat, {
+    referenceDate: '2026-03-26',
+  });
+  assert.equal(pulutPlan.splitsPerSeason, 2);
+  const pulutUrea = pulutPlan.doses.find((d) => d.type === 'UREA')!.kgPerHaSeason;
+  const hybridUrea = hybridPlan.doses.find((d) => d.type === 'UREA')!.kgPerHaSeason;
+  assert.ok(pulutUrea < hybridUrea);
 });
 
-test('calculateSmartPmhPlan detects K-Mg antagonism when lab correction is enabled', () => {
-  const plan = calculateSmartPmhPlan(
+test('checkFertilizerIncompatibility enforces 21d HIGH_BLOCK Dolomit-Urea, 14d MEDIUM_WARN Dolomit-SP36, and 0d NO_PHYSICAL_MIX Urea+ZnSO4', () => {
+  const dolomitLog: FertilizationLog[] = [
     {
-      area_ha: 2,
-      planting_year: 2015,
-      total_palms: 270,
-      soil_type: 'pmk',
-      topography: 'flat',
-      seed_status: 'certified',
-      lab_correction: {
-        lsuNPercent: 2.6,
-        lsuPPercent: 0.16,
-        lsuKPercent: 1.35,
-        lsuMgPercent: 0.2,
-        ssuPh: 4.3,
-      },
-    },
-    { currentYear: 2026, applyLabCorrection: true }
-  );
-
-  assert.equal(plan.antagonismAlerts.length, 1);
-  assert.ok(plan.antagonismAlerts[0].includes('K–Mg'));
-  assert.ok(plan.labAdjustmentNotes.some((n) => n.includes('Dolomit')));
-});
-
-test('checkFertilizerIncompatibility guards 21-day Dolomit-Urea/ZA, 14-day Dolomit-RP/SP36, and NO_PHYSICAL_MIX Borat-Urea', () => {
-  const existingLogs: FertilizationLog[] = [
-    {
-      id: 'f1',
-      block_id: 'b1',
+      id: 'f-dol-1',
+      block_id: 'blk-1',
       date: '2026-03-01',
       fertilizer_type: 'DOLOMIT',
-      total_kg: 200,
-      sacks_used: 4,
-      fertilizer_cost_idr: 360000,
-      labor_cost_idr: 100000,
-      split_phase: 'Semester 1',
+      total_kg: 300,
+      sacks_used: 6,
+      fertilizer_cost_idr: 480000,
+      labor_cost_idr: 150000,
+      split_phase: 'Dasar (0–7 HST)',
       risk_override_confirmed: false,
     },
   ];
 
-  // Dolomit vs Urea: day 20 must STILL be blocked (HIGH_BLOCK, min 21 days)
-  const day13 = checkFertilizerIncompatibility('UREA', '2026-03-14', existingLogs);
-  assert.equal(day13.hasConflict, true);
-  assert.equal(day13.riskLevel, 'HIGH_BLOCK');
-  assert.equal(day13.conflictingLogs[0].daysApart, 13);
+  // 10 days apart -> HIGH_BLOCK (min 21 days)
+  const ureaConflict = checkFertilizerIncompatibility('UREA', '2026-03-11', dolomitLog);
+  assert.equal(ureaConflict.hasConflict, true);
+  assert.equal(ureaConflict.riskLevel, 'HIGH_BLOCK');
+  assert.equal(ureaConflict.requiredMinGapDays, 21);
 
-  const day20Urea = checkFertilizerIncompatibility('UREA', '2026-03-21', existingLogs);
-  assert.equal(day20Urea.hasConflict, true);
-  assert.equal(day20Urea.riskLevel, 'HIGH_BLOCK');
-  assert.equal(day20Urea.requiredMinGapDays, 21);
+  // 21 days apart -> Safe
+  const ureaSafe = checkFertilizerIncompatibility('UREA', '2026-03-22', dolomitLog);
+  assert.equal(ureaSafe.hasConflict, false);
 
-  const day20Za = checkFertilizerIncompatibility('ZA', '2026-03-21', existingLogs);
-  assert.equal(day20Za.hasConflict, true);
-  assert.equal(day20Za.riskLevel, 'HIGH_BLOCK');
+  // 7 days apart SP36 vs Dolomit -> MEDIUM_WARN (min 14 days)
+  const sp36Conflict = checkFertilizerIncompatibility('SP36', '2026-03-08', dolomitLog);
+  assert.equal(sp36Conflict.hasConflict, true);
+  assert.equal(sp36Conflict.riskLevel, 'MEDIUM_WARN');
+  assert.equal(sp36Conflict.requiredMinGapDays, 14);
 
-  const day21Safe = checkFertilizerIncompatibility('UREA', '2026-03-22', existingLogs);
-  assert.equal(day21Safe.hasConflict, false);
-
-  // Dolomit vs RP / SP36: 14-day window (MEDIUM_WARN)
-  const rpDay13 = checkFertilizerIncompatibility('RP', '2026-03-14', existingLogs);
-  assert.equal(rpDay13.hasConflict, true);
-  assert.equal(rpDay13.riskLevel, 'MEDIUM_WARN');
-  assert.equal(rpDay13.requiredMinGapDays, 14);
-
-  const rpDay14Safe = checkFertilizerIncompatibility('RP', '2026-03-15', existingLogs);
-  assert.equal(rpDay14Safe.hasConflict, false);
-
-  const sp36Day10 = checkFertilizerIncompatibility('SP36', '2026-03-11', existingLogs);
-  assert.equal(sp36Day10.hasConflict, true);
-  assert.ok(sp36Day10.summary.includes('fiksasi fosfat'));
-
-  const mopSameDay = checkFertilizerIncompatibility('MOP', '2026-03-01', existingLogs);
-  assert.equal(mopSameDay.hasConflict, false);
-
-  // Borat & Urea same day allowed on disk (0 days), but NO_PHYSICAL_MIX warning active
-  const boratSameDay = checkFertilizerIncompatibility('BORAT', '2026-03-01', [
+  // 0 days apart Urea + ZnSO4 -> NO_PHYSICAL_MIX notice (not blocking)
+  const znLog: FertilizationLog[] = [
     {
-      ...existingLogs[0],
-      id: 'f2',
-      fertilizer_type: 'UREA',
-    },
-  ]);
-  assert.equal(boratSameDay.hasConflict, false);
-  assert.equal(boratSameDay.riskLevel, 'NO_PHYSICAL_MIX');
-  assert.ok((boratSameDay.noPhysicalMixNotices ?? []).some((n) => n.includes('DILARANG dicampur kering')));
-});
-
-test('Kiosk fertilizer converter handles single substitution and limiting-nutrient NPK without overdose', () => {
-  const ureaToZa = convertSingleFertilizer('UREA_TO_ZA', 100);
-  assert.equal(ureaToZa.pureNutrientKg, 46);
-  assert.equal(ureaToZa.targetKg, 219.05);
-  assert.equal(ureaToZa.targetSacks, 5);
-
-  const npkRes = convertToCompoundNpk(
-    { ureaKg: 675, rpKg: 405, mopKg: 742.5, dolomitKg: 405 },
-    'NPK_13_6_27_4'
-  );
-  // Ensure NO nutrient supplied by NPK exceeds required nutrient
-  assert.ok(npkRes.suppliedByNpkKg.N <= npkRes.requiredNutrientsKg.N + 0.05);
-  assert.ok(npkRes.suppliedByNpkKg.P2O5 <= npkRes.requiredNutrientsKg.P2O5 + 0.05);
-  assert.ok(npkRes.suppliedByNpkKg.K2O <= npkRes.requiredNutrientsKg.K2O + 0.05);
-  assert.ok(npkRes.suppliedByNpkKg.MgO <= npkRes.requiredNutrientsKg.MgO + 0.05);
-  assert.equal(npkRes.limitingNutrient, 'K₂O');
-  assert.ok(npkRes.suppliedByNpkKg.B2O3 > 0);
-  assert.equal(npkRes.evaluation.suitability, 'optimal');
-
-  // Flexible single substitutions: TSP (46%), RP 27%, RP 26%, SP-36 (36%)
-  const rpToTsp = convertSingleFertilizerByOption('RP_28', 'TSP_46', 100);
-  assert.equal(rpToTsp.isCompatibleGroup, true);
-  assert.equal(rpToTsp.pureNutrientKg, 28);
-  assert.equal(rpToTsp.targetKg, 60.87);
-  assert.equal(rpToTsp.targetSacks, 2);
-
-  const rpToRp27 = convertSingleFertilizerByOption('RP_28', 'RP_27', 100);
-  assert.equal(rpToRp27.targetKg, 103.7);
-  assert.equal(rpToRp27.targetSacks, 3);
-
-  const rpToRp26 = convertSingleFertilizerByOption('RP_28', 'RP_26', 100);
-  assert.equal(rpToRp26.targetKg, 107.69);
-  assert.equal(rpToRp26.targetSacks, 3);
-
-  const sp36ToRp27 = convertSingleFertilizerByOption('SP36_36', 'RP_27', 150);
-  assert.equal(sp36ToRp27.pureNutrientKg, 54);
-  assert.equal(sp36ToRp27.targetKg, 200);
-  assert.equal(sp36ToRp27.targetSacks, 4);
-
-  // Mismatched nutrient group protection (N cannot substitute P2O5)
-  const invalidSwap = convertSingleFertilizerByOption('UREA_46', 'TSP_46', 100);
-  assert.equal(invalidSwap.isCompatibleGroup, false);
-  assert.equal(invalidSwap.targetKg, 0);
-
-  // NPK 16-16-16 (MgO: 0 -> no NaN/Infinity; 0% MgO and 0 B2O3 coverage)
-  const npk16 = convertToCompoundNpk(
-    { ureaKg: 675, rpKg: 405, mopKg: 742.5, dolomitKg: 405 },
-    'NPK_16_16_16',
-    { isTbm: false }
-  );
-  assert.ok(Number.isFinite(npk16.npkKg));
-  assert.ok(npk16.npkKg > 0);
-  assert.equal(npk16.coveragePct.MgO, 0);
-  assert.equal(npk16.suppliedByNpkKg.B2O3, 0);
-  assert.equal(npk16.evaluation.suitability, 'partial_substitution');
-
-  // NPK 15-15-6-4 evaluation: mismatch_warning on TM, optimal on TBM
-  const npk15OnTm = convertToCompoundNpk(
-    { ureaKg: 675, rpKg: 405, mopKg: 742.5, dolomitKg: 405 },
-    'NPK_15_15_6_4',
-    { isTbm: false }
-  );
-  assert.equal(npk15OnTm.evaluation.suitability, 'mismatch_warning');
-
-  const npk15OnTbm = convertToCompoundNpk(
-    { ureaKg: 200, rpKg: 200, mopKg: 100, dolomitKg: 150 },
-    'NPK_15_15_6_4',
-    { isTbm: true }
-  );
-  assert.equal(npk15OnTbm.evaluation.suitability, 'optimal');
-});
-
-test('Dokter Sawit v1.9 evidence score & 3-tier safety gate boundaries', () => {
-  // Zone (20) + Symptom (25) = 45 -> LOCKED_SAFE_MODE
-  const score45 = calculateEvidenceScore({
-    block_id: 'b1',
-    zone: 'lower_old_fronds',
-    symptom: 'k_deficiency_orange_spots',
-    spread_pattern: null,
-    has_gps_photo: false,
-    has_fertilizer_history_12m: false,
-    differential_checks_verified: [],
-  });
-  assert.equal(score45.totalScore, 45);
-  assert.equal(getSafetyGateTier(score45.totalScore), 'LOCKED_SAFE_MODE');
-
-  // + Spread (15) = 60 -> PROVISIONAL_HYPOTHESIS
-  const score60 = calculateEvidenceScore({
-    block_id: 'b1',
-    zone: 'lower_old_fronds',
-    symptom: 'k_deficiency_orange_spots',
-    spread_pattern: 'clustered',
-    has_gps_photo: false,
-    has_fertilizer_history_12m: false,
-    differential_checks_verified: [],
-  });
-  assert.equal(score60.totalScore, 60);
-  assert.equal(getSafetyGateTier(score60.totalScore), 'PROVISIONAL_HYPOTHESIS');
-
-  // Threshold checks
-  assert.equal(getSafetyGateTier(49), 'LOCKED_SAFE_MODE');
-  assert.equal(getSafetyGateTier(50), 'PROVISIONAL_HYPOTHESIS');
-  assert.equal(getSafetyGateTier(74), 'PROVISIONAL_HYPOTHESIS');
-  assert.equal(getSafetyGateTier(75), 'VERIFIED_FIELD_SCREENING');
-
-  // Full score = 100
-  const score100 = calculateEvidenceScore({
-    block_id: 'b1',
-    zone: 'lower_old_fronds',
-    symptom: 'k_deficiency_orange_spots',
-    spread_pattern: 'clustered',
-    has_gps_photo: true,
-    has_fertilizer_history_12m: true,
-    differential_checks_verified: ['k_translucent', 'k_old_fronds_first'],
-  });
-  assert.equal(score100.totalScore, 100);
-  assert.equal(addMonthsToIsoDate('2026-03-15', 3), '2026-06-15');
-});
-
-test('Harvest preview, HPP calculation, researcher filter, and CSV export', () => {
-  const prevHarvests: HarvestLog[] = [
-    {
-      id: 'h1',
-      block_id: 'b1',
-      date: '2026-03-01',
-      bunches_count: 100,
-      total_weight_kg: 1800,
-      price_per_kg_idr: 2700,
-      bjr: 18,
-      rotation_days: null,
-      gross_revenue_idr: 4860000,
+      id: 'f-zn-1',
+      block_id: 'blk-1',
+      date: '2026-03-22',
+      fertilizer_type: 'ZNSO4',
+      total_kg: 15,
+      sacks_used: 1,
+      fertilizer_cost_idr: 277500,
+      labor_cost_idr: 50000,
+      split_phase: 'Dasar (0–7 HST)',
+      risk_override_confirmed: false,
     },
   ];
-  const preview = calculateHarvestPreview(120, 2400, 2850, '2026-03-15', prevHarvests);
-  assert.equal(preview.bjr, 20);
-  assert.equal(preview.rotationDays, 14);
-  assert.equal(preview.grossRevenueIdr, 6840000);
+  const ureaZn = checkFertilizerIncompatibility('UREA', '2026-03-22', znLog);
+  assert.equal(ureaZn.hasConflict, false);
+  assert.equal(ureaZn.riskLevel, 'NO_PHYSICAL_MIX');
+  assert.ok(ureaZn.noPhysicalMixNotices.some((n) => n.includes('NO_PHYSICAL_MIX')));
+});
 
-  const block: BlockProfile = {
-    id: 'b1',
-    farmer_name: 'Pak Budi',
-    village_name: 'Desa Sukamaju',
-    farmer_group_code: 'KT-MAKMUR-01',
-    treatment_cohort: 'PERLAKUAN_PMH_UTAMA',
-    block_name: 'Blok A',
-    area_ha: 2,
-    planting_year: 2015,
-    total_palms: 270,
-    soil_type: 'pmk',
+test('convertSingleFertilizerByOption converts Urea <-> ZA and SP-36 <-> TSP accurately and blocks cross-group', () => {
+  const ureaToZa = convertSingleFertilizerByOption('UREA_46', 'ZA_21', 100);
+  assert.equal(ureaToZa.isCompatibleGroup, true);
+  assert.equal(ureaToZa.pureNutrientKg, 46);
+  assert.equal(ureaToZa.targetKg, 219.05);
+
+  const sp36ToTsp = convertSingleFertilizerByOption('SP36_36', 'TSP_46', 100);
+  assert.equal(sp36ToTsp.isCompatibleGroup, true);
+  assert.equal(sp36ToTsp.pureNutrientKg, 36);
+  assert.equal(sp36ToTsp.targetKg, 78.26);
+
+  const invalid = convertSingleFertilizerByOption('UREA_46', 'TSP_46', 100);
+  assert.equal(invalid.isCompatibleGroup, false);
+  assert.equal(invalid.targetKg, 0);
+});
+
+test('convertToCompoundNpk distinguishes NPK Phonska 15-10-12 Subsidi (50kg) vs Phonska Plus 15-15-15+9%S+0.2%Zn Non-Subsidi (25kg)', () => {
+  const subsidiRes = convertToCompoundNpk(
+    { ureaKg: 350, sp36Kg: 200, kclKg: 150 },
+    'NPK_PHONSKA_15_10_12'
+  );
+  assert.equal(subsidiRes.limitingNutrient, 'P₂O₅');
+  assert.equal(subsidiRes.npkKg, 720);
+  assert.equal(subsidiRes.subsidyStatus, 'SUBSIDI');
+  assert.equal(subsidiRes.sackWeightKg, 50);
+  assert.ok(subsidiRes.suppliedByNpkKg.S > 0);
+  assert.equal(subsidiRes.suppliedByNpkKg.Zn, 0);
+  assert.equal(subsidiRes.topUpSingleKg.SP36, 0);
+  assert.ok(subsidiRes.topUpSingleKg.UREA > 0);
+
+  const plusRes = convertToCompoundNpk(
+    { ureaKg: 350, sp36Kg: 200, kclKg: 150 },
+    'NPK_PHONSKA_PLUS_15_15_15'
+  );
+  assert.equal(plusRes.subsidyStatus, 'NON_SUBSIDI');
+  assert.equal(plusRes.sackWeightKg, 25);
+  assert.ok(plusRes.suppliedByNpkKg.Zn > 0);
+});
+
+test('calculateDryShelled14Kg and calculateHarvestPreview apply SNI 14% moisture & form rendemen', () => {
+  // 1000 kg pipilan at 14% KA -> exact 1000 kg
+  assert.equal(calculateDryShelled14Kg(1000, 14, 'pipilan'), 1000);
+  // 1000 kg pipilan at 26% KA -> 1000 * (74 / 86) = 860.5 kg
+  assert.equal(calculateDryShelled14Kg(1000, 26, 'pipilan'), 860.5);
+  // 1000 kg tongkol_kupas at 20% KA -> 1000 * 0.78 * (80 / 86) = 725.6 kg
+  assert.equal(calculateDryShelled14Kg(1000, 20, 'tongkol_kupas'), 725.6);
+
+  const preview = calculateHarvestPreview({
+    grossWeightKg: 2000,
+    moisturePct: 18,
+    harvestForm: 'tongkol_klobot',
+    pricePerKgIdr: 4200,
+    plantingDate: '2026-01-01',
+    harvestDate: '2026-04-16',
+  });
+  assert.ok(preview.dryShelled14Kg > 0 && preview.dryShelled14Kg < 2000);
+  assert.equal(preview.grossRevenueIdr, 8400000);
+  assert.equal(preview.hstAtHarvest, 105);
+});
+
+test('evaluateHaraScreening and evaluateOptScreening enforce red flags & required key signs', () => {
+  // N screening with confirming checks -> VERIFIED_FIELD_SCREENING
+  const haraOk = evaluateHaraScreening('N', [0, 1, 2], 'simple');
+  assert.equal(haraOk.treatmentUnlocked, true);
+  assert.equal(haraOk.gateTier, 'VERIFIED_FIELD_SCREENING');
+
+  // N screening with red flag (flooding index 4) -> locks treatment even with positive checks
+  const haraRedFlag = evaluateHaraScreening('N', [0, 1, 2, 4], 'simple');
+  assert.equal(haraRedFlag.treatmentUnlocked, false);
+  assert.ok(haraRedFlag.redScore > 0);
+
+  // Bulai without required key sign (indices 2 and 3 only, requiredAny is [0, 1]) -> chemicalUnlocked false
+  const bulaiNoKey = evaluateOptScreening('bulai', [2, 3], 'simple');
+  assert.equal(bulaiNoKey.hasRequired, false);
+  assert.equal(bulaiNoKey.chemicalUnlocked, false);
+
+  // Bulai with key signs (0 & 1, weight 2 + 3 = 5 >= minSimple 5) -> chemicalUnlocked true
+  const bulaiVerified = evaluateOptScreening('bulai', [0, 1], 'simple');
+  assert.equal(bulaiVerified.hasRequired, true);
+  assert.equal(bulaiVerified.chemicalUnlocked, true);
+  assert.equal(bulaiVerified.gateTier, 'VERIFIED_FIELD_SCREENING');
+});
+
+test('computeBlockMetrics, buildMonthlyChartData, and aggregateResearchMetrics work across seed dataset', () => {
+  const firstBlock = SEED_BLOCKS[0];
+  const m = computeBlockMetrics(
+    firstBlock,
+    SEED_HARVESTS,
+    SEED_FERTILIZATIONS,
+    SEED_CASHBOOK,
+    SEED_DIAGNOSTICS
+  );
+  assert.equal(m.blockId, firstBlock.id);
+  assert.ok(m.targetYieldTonHa > 0);
+  assert.ok(m.compliancePct >= 0 && m.compliancePct <= 100);
+
+  const chart = buildMonthlyChartData(firstBlock.id, SEED_HARVESTS, SEED_CASHBOOK);
+  assert.ok(chart.length > 0);
+
+  const aggAll = aggregateResearchMetrics(
+    SEED_BLOCKS,
+    SEED_HARVESTS,
+    SEED_FERTILIZATIONS,
+    SEED_CASHBOOK,
+    SEED_DIAGNOSTICS,
+    { village_name: 'ALL', farmer_group_code: 'ALL', treatment_cohort: 'ALL' }
+  );
+  assert.equal(aggAll.totalFarmers, SEED_BLOCKS.length);
+  assert.equal(aggAll.cohortSummaries.length, 3);
+  assert.ok(aggAll.totalAreaHa > 0);
+});
+
+test('computeBlockMetrics measures elemental N/P/K compliance rather than raw kg and isolates planting seasons & resolved OPT', () => {
+  const testBlock: BlockProfile = {
+    ...SEED_BLOCKS[0],
+    id: 'blk-nutrient-test',
+    area_ha: 1,
+    soil_type: 'mineral_fertile',
     topography: 'flat',
     seed_status: 'certified',
-    center_lat: -0.5,
-    center_lng: 101.4,
-    created_at: '2026-01-01',
+    variety_type: 'hibrida',
+    variety_code: 'PIONEER_P32',
+    active_season: 2,
   };
+  const plan = calculateCornFertilizationPlan(testBlock, { referenceDate: '2026-04-01' });
+  const targetN = plan.targetNutrientsBlock.N;
+  const zaKgExactForTargetN = Math.round((targetN / 0.21) * 10) / 10;
 
-  const metrics = calculateBlockMetrics(
-    block,
-    prevHarvests,
-    [],
-    [
-      {
-        id: 'c1',
-        block_id: 'b1',
-        date: '2026-03-01',
-        type: 'income',
-        category: 'harvest',
-        description: 'Panen TBS',
-        amount_idr: 4860000,
-      },
-      {
-        id: 'c2',
-        block_id: 'b1',
-        date: '2026-03-01',
-        type: 'expense',
-        category: 'fertilizer',
-        description: 'Pupuk',
-        amount_idr: 1800000,
-      },
-    ],
-    []
-  );
-
-  assert.equal(metrics.hppPerKgTbsIdr, 1000); // 1,800,000 / 1,800 kg
-  assert.equal(metrics.weightedAvgBjr, 18);
-
-  const agg = aggregateResearchMetrics(
-    [block],
-    prevHarvests,
-    [],
-    [],
-    [],
+  // Season 1 old logs must NOT pollute Season 2 KPIs, while ZA in Season 2 hits 100% N compliance (not inflated >100%)
+  const logs: FertilizationLog[] = [
     {
-      village_name: 'Desa Sukamaju',
-      farmer_group_code: 'KT-MAKMUR-01',
-      treatment_cohort: 'PERLAKUAN_PMH_UTAMA',
-    }
-  );
-  assert.equal(agg.totalFarmers, 1);
-  const csv = generateResearchCsv(agg.rows);
-  assert.ok(csv.includes('Pak Budi'));
-  assert.ok(csv.includes('KT-MAKMUR-01'));
-});
+      id: 'f-s1',
+      block_id: testBlock.id,
+      season_number: 1,
+      date: '2026-01-10',
+      fertilizer_type: 'SP36',
+      total_kg: 500,
+      sacks_used: 10,
+      fertilizer_cost_idr: 2000000,
+      labor_cost_idr: 150000,
+      split_phase: 'Dasar (0–7 HST)',
+      risk_override_confirmed: false,
+    },
+    {
+      id: 'f-s2-za',
+      block_id: testBlock.id,
+      season_number: 2,
+      date: '2026-03-10',
+      fertilizer_type: 'ZA',
+      total_kg: zaKgExactForTargetN,
+      sacks_used: Math.ceil(zaKgExactForTargetN / 50),
+      fertilizer_cost_idr: 1200000,
+      labor_cost_idr: 100000,
+      split_phase: 'Susulan I (21–25 HST)',
+      risk_override_confirmed: false,
+    },
+  ];
 
-test('v1.9 Hara screening enforces Simple/Expert thresholds, 2-level confirmation, and red flag gating', () => {
-  assert.equal(DEF_CARD_DATA.length, 7);
-  assert.equal(Object.keys(HARA_DIAGNOSIS_DATA).length, 10);
-
-  // Simple mode: threshold = 5, expert checks excluded -> treatment stays locked without expert confirm item
-  const simpleMatch = evaluateHaraScreening('B', [0, 1], 'simple');
-  assert.equal(simpleMatch.score, 5);
-  assert.equal(simpleMatch.threshold, 5);
-  assert.equal(simpleMatch.tier, 'mid');
-  assert.equal(simpleMatch.treatmentUnlocked, false);
-  assert.equal(simpleMatch.status, 'Pola kompatibel untuk skrining');
-
-  // Red flag holds correction even when positive score >= threshold
-  const withRedFlag = evaluateHaraScreening('B', [0, 1, 2, 4, 5], 'expert');
-  assert.equal(withRedFlag.score, 11); // 2+3+2+4
-  assert.equal(withRedFlag.redScore, 5); // idx 4 is red flag w=5
-  assert.equal(withRedFlag.tier, 'mid');
-  assert.equal(withRedFlag.treatmentUnlocked, false);
-  assert.equal(withRedFlag.status, 'Pola kompatibel + faktor pembeda/koeksis');
-
-  // Red flag with low positive score
-  const redOnly = evaluateHaraScreening('B', [4], 'simple');
-  assert.equal(redOnly.redScore, 5);
-  assert.equal(redOnly.tier, 'low');
-  assert.equal(redOnly.status, 'Faktor pembeda/koeksis terdeteksi');
-
-  // Full verified confirmation in Expert mode unlocks high tier without red flags
-  const verifiedB = evaluateHaraScreening('B', [0, 1, 2, 5], 'expert');
-  assert.equal(verifiedB.score, 11);
-  assert.equal(verifiedB.confirmationChecked, true);
-  assert.equal(verifiedB.tier, 'high');
-  assert.equal(verifiedB.treatmentUnlocked, true);
-  assert.equal(verifiedB.gateTier, 'VERIFIED_FIELD_SCREENING');
-  assert.equal(verifiedB.status, 'Didukung bukti lapang + konfirmasi');
-
-  // Expert-only elements marked simpleHidden
-  assert.equal(HARA_DIAGNOSIS_DATA.Cu.simpleHidden, true);
-  assert.equal(HARA_DIAGNOSIS_DATA.Zn.simpleHidden, true);
-  assert.equal(HARA_DIAGNOSIS_DATA.Fe.simpleHidden, true);
-  assert.equal(HARA_DIAGNOSIS_DATA.S.simpleHidden, true);
-});
-
-test('v1.9 OPT screening covers all 13 OPTs and enforces requiredAny + threshold chemical gate', () => {
-  assert.equal(HAMA_VISUAL_DATA.length, 13);
-  const optIds = Object.keys(OPT_DIAGNOSIS_DATA) as OptConditionId[];
-  assert.equal(optIds.length, 13);
-
-  // Ganoderma: minSimple = 7, requiredAny = [0, 1]
-  // Only checking index 2 (w=2) -> score 2 < 5 -> Belum cukup bukti
-  const ganoLow = evaluateOptScreening('ganoderma', [2], 'simple');
-  assert.equal(ganoLow.tier, 'low');
-  assert.equal(ganoLow.chemicalUnlocked, false);
-
-  // Checking index 0 (w=5) -> score 5 >= max(3, 7-2)=5 -> Terduga, still locked
-  const ganoMid = evaluateOptScreening('ganoderma', [0], 'simple');
-  assert.equal(ganoMid.tier, 'mid');
-  assert.equal(ganoMid.status, 'Terduga');
-  assert.equal(ganoMid.chemicalUnlocked, false);
-
-  // Checking index 0 (w=5) + index 2 (w=2) = 7 >= 7 + requiredAny -> Terbukti kuat
-  const ganoHigh = evaluateOptScreening('ganoderma', [0, 2], 'simple');
-  assert.equal(ganoHigh.score, 7);
-  assert.equal(ganoHigh.tier, 'high');
-  assert.equal(ganoHigh.status, 'Terbukti kuat');
-  assert.equal(ganoHigh.chemicalUnlocked, true);
-
-  // Check all 13 OPTs with all checks selected reach 'high' and map 1-to-1 to their PHT card
-  for (const id of optIds) {
-    const allIdx = OPT_DIAGNOSIS_DATA[id].checks.map((_, i) => i);
-    const res = evaluateOptScreening(id, allIdx, 'expert');
-    assert.equal(res.tier, 'high', `Expected ${id} to reach high when all checks active`);
-    assert.equal(res.chemicalUnlocked, true);
-    const card = getOptTreatmentCard(id);
-    assert.equal(card.optId, id, `Expected PHT treatment card optId to match ${id}`);
-  }
-
-  // Report mapping & display resolution
-  const haraMeta = mapHaraToReportBase('CuZn' as HaraNutrientId);
-  assert.equal(haraMeta.zone, 'spear_young_fronds');
-  const optMeta = mapOptToReportBase('tirathaba');
-  assert.equal(optMeta.severity, 'moderate');
-  assert.equal(
-    resolveDiagnosticDisplay({
-      id: 'd-test',
-      block_id: 'b1',
-      date: '2026-12-04',
-      zone: optMeta.zone,
-      symptom: optMeta.symptom,
-      spread_pattern: 'clustered',
-      has_gps_photo: true,
-      has_fertilizer_history_12m: true,
-      differential_checks_verified: ['0'],
-      evidence_score: 85,
-      gate_tier: 'VERIFIED_FIELD_SCREENING',
-      recheck_date: '2027-03-04',
-      condition_title: optMeta.title,
-      severity_level: optMeta.severity,
-    }).title,
-    'Tirathaba spp. / ulat penggerek tandan'
-  );
-});
-
-test('farmMetrics safely ignores malformed dates and negative numeric inputs', () => {
-  const block: BlockProfile = {
-    id: 'b-safe',
-    farmer_name: 'Petani Uji',
-    village_name: 'Desa Uji',
-    farmer_group_code: 'KT-01',
-    treatment_cohort: 'PERLAKUAN_PMH_UTAMA',
-    block_name: 'Blok Uji',
-    area_ha: 2,
-    planting_year: 2016,
-    total_palms: 270,
-    soil_type: 'pmk',
-    topography: 'flat',
-    seed_status: 'certified',
-    center_lat: null,
-    center_lng: null,
-    created_at: '2026-01-01',
-  };
-
-  const chart = buildMonthlyChartData(
-    'b-safe',
+  const metricsS2 = computeBlockMetrics(
+    testBlock,
+    [],
+    logs,
+    [],
     [
       {
-        id: 'h-valid',
-        block_id: 'b-safe',
-        date: '2026-04-10',
-        bunches_count: 50,
-        total_weight_kg: 1000,
-        price_per_kg_idr: 2500,
-        bjr: 20,
-        rotation_days: null,
-        gross_revenue_idr: 2500000,
-      },
-      {
-        id: 'h-bad',
-        block_id: 'b-safe',
-        date: 'invalid-date',
-        bunches_count: 10,
-        total_weight_kg: 200,
-        price_per_kg_idr: 2500,
-        bjr: 20,
-        rotation_days: null,
-        gross_revenue_idr: 500000,
+        id: 'd-resolved',
+        block_id: testBlock.id,
+        season_number: 2,
+        date: '2026-03-20',
+        zone: 'whorl_young_leaves',
+        symptom: 'faw_whorl_damage',
+        severity_level: 'critical',
+        spread_pattern: 'clustered',
+        has_gps_photo: true,
+        has_fertilizer_history_12m: true,
+        differential_checks_verified: ['0', '1'],
+        evidence_score: 7,
+        gate_tier: 'VERIFIED_FIELD_SCREENING',
+        recheck_date: '2026-03-27',
+        resolution_status: 'resolved',
+        resolved_at: '2026-03-28',
       },
     ],
-    [
-      {
-        id: 'c-bad-month',
-        block_id: 'b-safe',
-        date: '2026-99-01',
-        type: 'expense',
-        category: 'maintenance',
-        description: 'Invalid month',
-        amount_idr: 100000,
-      },
-    ]
+    { referenceDate: '2026-03-25', seasonNumber: 2 }
   );
 
-  assert.equal(chart.length, 1);
-  assert.equal(chart[0].monthKey, '2026-04');
-  assert.equal(chart[0].monthLabel, "Apr '26");
-
-  const metrics = calculateBlockMetrics(
-    block,
-    [
-      {
-        id: 'h-1',
-        block_id: 'b-safe',
-        date: 'bad-date-1',
-        bunches_count: 20,
-        total_weight_kg: 400,
-        price_per_kg_idr: 2500,
-        bjr: 20,
-        rotation_days: null,
-        gross_revenue_idr: 1000000,
-      },
-      {
-        id: 'h-2',
-        block_id: 'b-safe',
-        date: 'bad-date-2',
-        bunches_count: 25,
-        total_weight_kg: 500,
-        price_per_kg_idr: 2500,
-        bjr: 20,
-        rotation_days: null,
-        gross_revenue_idr: 1250000,
-      },
-    ],
-    [],
-    [],
-    []
-  );
-
-  assert.equal(Number.isFinite(metrics.annualizedProductivityTonHaYr), true);
-  assert.equal(metrics.annualizedProductivityTonHaYr, 0);
+  assert.equal(metricsS2.activeSeasonNumber, 2);
+  // P and K from Season 1 were isolated out -> 0% P and 0% K in Season 2, while N hit 100%
+  assert.equal(metricsS2.complianceBreakdown.nPct, 100);
+  assert.equal(metricsS2.complianceBreakdown.pPct, 0);
+  assert.equal(metricsS2.complianceBreakdown.kPct, 0);
+  assert.ok(metricsS2.compliancePct < 100 && metricsS2.compliancePct >= 45);
+  // Resolved FAW alert no longer forces healthStatus to MERAH
+  assert.notEqual(metricsS2.healthStatus, 'MERAH');
 });
 

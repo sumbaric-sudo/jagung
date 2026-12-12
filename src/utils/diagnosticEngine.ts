@@ -1,11 +1,3 @@
-import type {
-  DiagnosticGateTier,
-  DiagnosticInput,
-  DiagnosticReport,
-  FrondZone,
-  SpreadPattern,
-  VisualSymptomId,
-} from '../types/agronomy';
 import {
   HAMA_TREATMENT_DATA,
   HARA_DIAGNOSIS_DATA,
@@ -15,13 +7,21 @@ import {
   type HaraNutrientId,
   type OptConditionId,
   type OptDiagnosisProtocol,
-} from '../data/dokterSawitKnowledge';
+} from '../data/dokterJagungKnowledge';
+import type {
+  CornZone,
+  DiagnosticGateTier,
+  DiagnosticInput,
+  DiagnosticReport,
+  SpreadPattern,
+  VisualSymptomId,
+} from '../types/agronomy';
 
 export interface SymptomProtocol {
   id: VisualSymptomId;
   title: string;
   category: 'Hara' | 'Hama' | 'Penyakit';
-  recommendedZone: FrondZone;
+  recommendedZone: CornZone;
   visualDescription: string;
   differentialChecks: Array<{ id: string; label: string }>;
   differentialComparison: string;
@@ -31,238 +31,228 @@ export interface SymptomProtocol {
   severityLevel: 'critical' | 'moderate';
 }
 
-export const ZONE_OPTIONS: Array<{ id: FrondZone; label: string; hint: string }> = [
+export const ZONE_OPTIONS: Array<{ id: CornZone; label: string; hint: string }> = [
   {
-    id: 'lower_old_fronds',
-    label: 'Pelepah Bawah / Tua',
-    hint: 'Pelepah nomor 25 ke bawah (indikasi hara mobil: K, Mg, atau ulat pemakan daun tua)',
+    id: 'lower_old_leaves',
+    label: 'Daun Bawah / Tua',
+    hint: 'Daun paling bawah (indikasi hara mobil N, P, K, Mg atau awal hawar daun)',
   },
   {
-    id: 'middle_fronds',
-    label: 'Pelepah Tengah',
-    hint: 'Pelepah produktif nomor 9–24 (indikasi hama pemakan daun atau gejala transisi)',
+    id: 'middle_ear_leaves',
+    label: 'Daun Tengah / Daun Tongkol',
+    hint: 'Daun sekitar posisi tongkol utama (krusial untuk pengisian biji & penyakit daun)',
   },
   {
-    id: 'spear_young_fronds',
-    label: 'Pucuk / Daun Tombak',
-    hint: 'Daun muda & titik tumbuh (indikasi defisiensi Boron atau serangan Kumbang Tanduk)',
+    id: 'whorl_young_leaves',
+    label: 'Pucuk / Corong Whorl & Daun Muda',
+    hint: 'Titik tumbuh muda (indikasi Ulat Grayak FAW, Bulai, Lalat Bibit, Sulfur, atau Zn)',
   },
   {
-    id: 'trunk_base_roots',
-    label: 'Pangkal Batang & Akar',
-    hint: 'Leher akar hingga 1 m pangkal batang (indikasi busuk pangkal batang Ganoderma)',
+    id: 'stalk_base_roots',
+    label: 'Batang & Pangkal Akar',
+    hint: 'Ruas batang & leher akar (indikasi Penggerek Batang atau Busuk Batang Fusarium)',
+  },
+  {
+    id: 'ear_cob_tassel',
+    label: 'Tongkol, Rambut & Malai',
+    hint: 'Bunga jantan & tongkol (indikasi Penggerek Tongkol, Tikus, Busuk Tongkol, atau Boron)',
   },
 ];
 
 export const SPREAD_OPTIONS: Array<{ id: SpreadPattern; label: string; hint: string }> = [
-  { id: 'single_random', label: '1 Pokok Acak', hint: 'Hanya terlihat pada individu terpisah' },
-  { id: 'clustered', label: 'Berkelompok (Spot)', hint: 'Beberapa pokok berdekatan membentuk klaster' },
-  { id: 'uniform', label: 'Merata di Blok', hint: 'Menyerang hampir seluruh hamparan blok' },
+  { id: 'single_random', label: 'Tanaman Acak (<5%)', hint: 'Hanya terlihat pada individu terpisah' },
+  { id: 'clustered', label: 'Berkelompok / Spot', hint: 'Beberapa tanaman berdekatan di area tertentu (mis. cekungan basah / pinggir lahan)' },
+  { id: 'uniform', label: 'Merata di Satu Blok', hint: 'Menyerang luas hampir seluruh hamparan tanaman jagung' },
 ];
 
 export const SYMPTOM_PROTOCOLS: Record<VisualSymptomId, SymptomProtocol> = {
-  k_deficiency_orange_spots: {
-    id: 'k_deficiency_orange_spots',
-    title: 'Defisiensi Kalium (K)',
+  n_deficiency_v_yellow: {
+    id: 'n_deficiency_v_yellow',
+    title: 'Defisiensi Nitrogen (N) — Pola Kuning "V"',
     category: 'Hara',
-    recommendedZone: 'lower_old_fronds',
-    visualDescription: 'Bercak oranye pada anak daun tua yang meluas dari ujung daun.',
+    recommendedZone: 'lower_old_leaves',
+    visualDescription: 'Kuning berbentuk huruf V terbalik dari ujung daun tua sepanjang tulang daun tengah.',
     differentialChecks: [
-      {
-        id: 'k_translucent',
-        label: 'Bercak oranye tembus cahaya saat anak daun diterawang ke arah langit',
-      },
-      {
-        id: 'k_old_fronds_first',
-        label: 'Gejala muncul paling parah di pelepah tua/bawah sebelum naik ke tengah',
-      },
+      { id: 'n_v_shape', label: 'Kuning mengarah membentuk huruf V di tulang tengah daun tua' },
+      { id: 'n_bwd_low', label: 'Skor Bagan Warna Daun (BWD) < 3,5 atau belum susulan Urea' },
     ],
-    differentialComparison:
-      'Bandingkan dengan Genetic Orange Spotting (bercak tidak tembus cahaya dan tidak mengering di ujung daun) serta Cercospora (ada halo kuning pucat).',
+    differentialComparison: 'Bedakan dengan Kalium (gosong di tepi daun) dan Sulfur (kuning merata di daun muda pucuk).',
     safeObservationSteps: [
-      'Tandai 5 pokok sampel dengan pita berwarna dan catat nomor blok.',
-      'Ambil foto anak daun pelepah bawah dengan cahaya matahari di belakang daun (backlight).',
-      'Jangan menebas pelepah sehat atau memberi pupuk MOP tambahan sebelum skor bukti ≥ 75%.',
+      'Amati 10 tanaman berurutan dan ukur warna daun memakai kartu BWD.',
+      'Pastikan lahan tidak tergenang air hujan > 4 hari yang membuat akar gagal menyerap N.',
     ],
     provisionalSanitationSteps: [
-      'Lakukan penyiangan piringan manual agar kompetisi gulma terhadap kalium berkurang.',
-      'Kumpulkan janjang kosong (jika tersedia) sebagai mulsa organik di sekitar piringan.',
-      'Verifikasi ulang cek diferensial tembus cahaya & riwayat pemupukan MOP 12 bulan terakhir.',
+      'Perbaiki alur drainase bila ada air menggenang di sela bedengan.',
+      'Siapkan jadwal pemupukan tugal Urea atau ZA jika skor bukti sudah terkonfirmasi.',
     ],
     verifiedProtocolSteps: [
-      'Berikan koreksi MOP / KCl terkalibrasi (+0.50 kg/pokok di atas dosis dasar atau sesuai LSU #17) pada piringan bersih.',
-      'Jika kondisi tanah gambut/berpasir, bagi koreksi menjadi 2 kali tabur berjarak 2 bulan.',
-      'Periksa kadar Mg (Dolomit) sebelum menambah MOP tinggi untuk mencegah antagonisme K–Mg.',
+      'Jika masih di fase V4–V10 (15–42 HST), aplikasikan Urea tugal 5–7 cm dari batang lalu timbun tanah.',
+      'Jika BWD sangat rendah (<3,0), tambah +15% dosis Urea susulan agar tongkol terisi maksimal.',
     ],
     severityLevel: 'moderate',
   },
-  mg_deficiency_ochre_yellow: {
-    id: 'mg_deficiency_ochre_yellow',
-    title: 'Defisiensi Magnesium (Mg)',
+  p_deficiency_purple_leaf: {
+    id: 'p_deficiency_purple_leaf',
+    title: 'Defisiensi Fosfor (P) — Daun Ungu Bibit',
     category: 'Hara',
-    recommendedZone: 'lower_old_fronds',
-    visualDescription: 'Daun tua berwarna kuning oker cerah terutama pada sisi yang terpapar sinar matahari.',
+    recommendedZone: 'lower_old_leaves',
+    visualDescription: 'Tepi dan helaian daun tua fase bibit (V2–V6) berwarna ungu kemerahan disertai kerdil.',
     differentialChecks: [
-      {
-        id: 'mg_shaded_green',
-        label: 'Anak daun yang ternaungi pelepah di atasnya tetap berwarna hijau segar',
-      },
-      {
-        id: 'mg_sun_exposed',
-        label: 'Kuning oker paling kontras di sisi pelepah yang menghadap matahari langsung',
-      },
+      { id: 'p_purple', label: 'Warna ungu kemerahan merata di helaian daun tua fase bibit' },
+      { id: 'p_missing_basal', label: 'Belum aplikasi SP-36/NPK Dasar atau tanah masam pH < 5,2' },
     ],
-    differentialComparison:
-      'Bandingkan dengan Defisiensi N (kuning pucat merata termasuk daun muda & ternaungi) atau kekeringan parah (mengering cokelat kusam).',
+    differentialComparison: 'Bedakan dari sifat genetik batang agak ungu pada varietas tertentu yang pertumbuhannya tetap subur.',
     safeObservationSteps: [
-      'Periksa apakah bagian anak daun yang saling tumpang tindih masih hijau.',
-      'Catat jumlah pokok dengan gejala serupa per baris tanam.',
-      'Tunda aplikasi pupuk N (Urea/ZA) dan P (SP-36) sementara sampai diagnosis Mg terkonfirmasi.',
+      'Cek apakah tanaman benar-benar kerdil dibanding tanaman lain di blok yang sama.',
+      'Catat apakah pupuk SP-36 atau NPK sudah diberikan saat tanam (0–7 HST).',
     ],
     provisionalSanitationSteps: [
-      'Bersihkan piringan radius 1,5–2 m dari gulma berkayu dan anak kayu.',
-      'Cek riwayat pemberian Dolomit & MOP dalam 12 bulan terakhir (waspada antagonisme K–Mg).',
+      'Gemburkan tanah sekitar perakaran saat pendangiran agar akar lebih cepat berkembang.',
     ],
     verifiedProtocolSteps: [
-      'Aplikasikan Dolomit / Kieserit terkalibrasi 1.0–1.5 kg/pokok merata di piringan.',
-      'WAJIB beri jeda minimal 14 hari sebelum/sesudah aplikasi Urea, ZA, atau SP-36.',
-      'Jadwalkan evaluasi visual pelepah baru pada bulan ke-3 setelah aplikasi.',
+      'Berikan susulan pupuk sumber P cepat larut (SP-36/TSP atau NPK) tugal di samping bibit lalu siram/tutup tanah.',
+      'Catat hasil PUTK/pH tanah untuk persiapan Dolomit sebelum tanam musim berikutnya.',
     ],
     severityLevel: 'moderate',
   },
-  b_deficiency_hook_leaf: {
-    id: 'b_deficiency_hook_leaf',
-    title: 'Defisiensi Boron (B)',
+  k_deficiency_edge_scorch: {
+    id: 'k_deficiency_edge_scorch',
+    title: 'Defisiensi Kalium (K) — Gosong Tepi Daun',
     category: 'Hara',
-    recommendedZone: 'spear_young_fronds',
-    visualDescription: 'Ujung anak daun pucuk melipat seperti kait (Hook Leaf) atau mengkerut (Crinkle Leaf).',
+    recommendedZone: 'lower_old_leaves',
+    visualDescription: 'Kuning lalu mengering kecokelatan di tepi luar daun tua sementara tengah tetap hijau.',
     differentialChecks: [
-      {
-        id: 'b_hook_shape',
-        label: 'Ujung anak daun kaku dan membengkok tajam menyerupai mata kail',
-      },
-      {
-        id: 'b_no_chewing',
-        label: 'Tidak ada bekas gigitan atau lubang serangga di pangkal pucuk',
-      },
+      { id: 'k_margin_scorch', label: 'Nekrosis kering hanya di pinggir daun tua luar' },
+      { id: 'k_low_kcl', label: 'Dosis KCl rendah atau jerami musim sebelumnya diangkut/dibakar habis' },
     ],
-    differentialComparison:
-      'Bandingkan dengan serangan Kumbang Tanduk (terpotong simetris berbentuk huruf V) atau kerusakan herbisida hormon (daun melintir lunak).',
+    differentialComparison: 'Bedakan dengan Hawar Daun (bercak memanjang abu-abu di tengah daun, bukan tepi).',
     safeObservationSteps: [
-      'Periksa pucuk tanpa memotong daun tombak.',
-      'Ambil foto makro ujung anak daun berbentuk kait dan catat koordinat GPS pokok.',
-      'JANGAN aplikasikan Borat melebihi dosis karena rentan keracunan (boron toxicity).',
+      'Periksa apakah gejala muncul mulai dari daun paling bawah dekat tanah.',
     ],
     provisionalSanitationSteps: [
-      'Catat sebaran gejala di seluruh blok apakah terpusat di area berpasir atau merata.',
-      'Pastikan tidak ada semprotan herbisida berlebih mengenai pucuk tanaman muda.',
+      'Gunakan sisa jerami/gulma bersih sebagai mulsa penahan kalium & kelembapan.',
     ],
     verifiedProtocolSteps: [
-      'Aplikasikan Borat (HGFB 46% B₂O₃) tepat takaran 50–100 gram/pokok di pangkal ketiak pelepah atau piringan dalam.',
-      'Gunakan takaran sendok kalibrasi khusus (dilarang menabur kira-kira) karena margin aman Boron sempit.',
-      'Pantau pertumbuhan 2 daun tombak berikutnya dalam 3 bulan ke depan.',
+      'Lengkapi dosis KCl (MOP) pada Susulan I (21–25 HST) dan evaluasi kadar K dengan PUTK.',
     ],
     severityLevel: 'moderate',
   },
-  oryctes_v_cut: {
-    id: 'oryctes_v_cut',
-    title: 'Serangan Kumbang Tanduk (Oryctes rhinoceros)',
+  mg_deficiency_striped_leaf: {
+    id: 'mg_deficiency_striped_leaf',
+    title: 'Defisiensi Magnesium / Sulfur (Garis / Kuning Pucat)',
+    category: 'Hara',
+    recommendedZone: 'lower_old_leaves',
+    visualDescription: 'Garis kuning interveinal di daun tua (Mg) atau kuning merata di daun muda (S).',
+    differentialChecks: [
+      { id: 'mg_stripe', label: 'Garis kuning sejajar antar tulang daun pada daun tua (Mg) / pucuk pucat merata (S)' },
+      { id: 'mg_acid_soil', label: 'Lahan kering masam / pasang surut belum diberi Dolomit atau belum memakai ZA/Phonska' },
+    ],
+    differentialComparison: 'Bedakan dari Bulai (ada tepung spora putih jamur di bawah daun pagi hari).',
+    safeObservationSteps: ['Periksa balik daun pagi hari untuk memastikan bukan penyakit Bulai.'],
+    provisionalSanitationSteps: ['Catat riwayat pemberian kapur Dolomit & sumber Sulfur (ZA/Phonska).'],
+    verifiedProtocolSteps: [
+      'Aplikasikan Dolomit untuk Mg (jaga jeda ≥21 hari dari Urea) atau gunakan ZA/NPK Phonska untuk koreksi Sulfur.',
+    ],
+    severityLevel: 'moderate',
+  },
+  zn_deficiency_white_bud: {
+    id: 'zn_deficiency_white_bud',
+    title: 'Defisiensi Seng (Zn) / Boron (B) — Pita Putih Pangkal Daun',
+    category: 'Hara',
+    recommendedZone: 'whorl_young_leaves',
+    visualDescription: 'Pita klorotik lebar berwarna kuning-keputihan di pangkal daun muda (white bud) atau daun pucuk kaku.',
+    differentialChecks: [
+      { id: 'zn_basal_band', label: 'Pita putih lebar hanya di pangkal daun muda, tanpa serbuk spora di bawah daun' },
+      { id: 'zn_high_ph_swamp', label: 'Terjadi di lahan pasang surut, bekas sawah, atau habis pengapuran berat' },
+    ],
+    differentialComparison: 'Paling penting dibedakan dari Bulai (tepung putih di balik daun & garis penuh sampai ujung).',
+    safeObservationSteps: ['Periksa permukaan bawah daun pada pukul 05.30–07.00 pagi sebelum menyimpulkan defisiensi Zn.'],
+    provisionalSanitationSteps: ['Hindari penambahan kapur/Dolomit berlebih di fase vegetatif.'],
+    verifiedProtocolSteps: [
+      'Semprot foliar ZnSO₄ 0,3–0,5% pada umur 15–25 HST dan jadwalkan ZnSO₄ pada pemupukan Dasar musim depan.',
+    ],
+    severityLevel: 'moderate',
+  },
+  faw_whorl_damage: {
+    id: 'faw_whorl_damage',
+    title: 'Serangan Ulat Grayak Jagung (Spodoptera frugiperda / FAW)',
     category: 'Hama',
-    recommendedZone: 'spear_young_fronds',
-    visualDescription: 'Pelepah muda terpotong simetris membentuk huruf "V" saat daun tombak membuka.',
+    recommendedZone: 'whorl_young_leaves',
+    visualDescription: 'Lubang daun simetris dan kotoran basah mirip serbuk gergaji di corong pucuk.',
     differentialChecks: [
-      {
-        id: 'oryctes_symmetrical_v',
-        label: 'Potongan anak daun kiri dan kanan simetris membentuk huruf V atau kipas terpotong',
-      },
-      {
-        id: 'oryctes_bore_hole',
-        label: 'Ditemukan lubang gerekan segar atau serbuk kayu di pangkal pelepah pucuk',
-      },
+      { id: 'faw_frass', label: 'Kotoran basah di corong pucuk & tanda Y terbalik / 4 titik ekor pada larva' },
+      { id: 'faw_threshold', label: 'Sensus ≥ 20% tanaman menunjukkan kerusakan pucuk aktif pada V2–V8' },
     ],
-    differentialComparison:
-      'Bandingkan dengan Defisiensi Boron (ujung daun melipat utuh seperti kait, bukan terpotong) atau serangan tikus pada tanaman TBM 1.',
+    differentialComparison: 'Bedakan dengan Penggerek Batang (lubang di ruas batang dengan serbuk kering).',
     safeObservationSteps: [
-      'Hitung persentase pokok terserang per baris tanpa menyemprot insektisida secara acak.',
-      'Periksa tumpukan batang lapuk, janjang kosong menumpuk, atau kompos sekitar kebun sebagai sarang larva.',
+      'Hitung persentase tanaman terserang pada 20 sampel acak pola huruf W sebelum menyemprot.',
     ],
     provisionalSanitationSteps: [
-      'Bongkar dan ratakan tumpukan janjang kosong atau kayu lapuk agar tidak menjadi sarang berkembang biak larva Oryctes.',
-      'Lakukan pengutipan kumbang dewasa secara manual (hand picking) dengan kawat kait di pangkal pucuk.',
+      'Siapkan aplikasi agens hayati Bt atau Metarhizium rileyi ke corong pucuk pada sore hari.',
     ],
     verifiedProtocolSteps: [
-      'Terapkan PHT: pasang perangkap feromon agregasi (1 unit per 2 ha) di tepi blok untuk memantau & menangkap imago.',
-      'Taburkan agens hayati Metarhizium anisopliae pada tempat perkembangbiakan bahan organik lapuk.',
-      'Pada TBM kritis, aplikasi butiran insektisida terukur di pucuk hanya bila intensitas serangan > 5% pokok.',
+      'Bila melewati ambang ≥ 20%, aplikasikan insektisida selektif (Spinetoram / Emamectin / Klorantraniliprol) tepat ke corong pucuk dan rotasi kode IRAC.',
     ],
-    severityLevel: 'moderate',
+    severityLevel: 'critical',
   },
-  ganoderma_bsr: {
-    id: 'ganoderma_bsr',
-    title: 'Penyakit Busuk Pangkal Batang (Ganoderma)',
+  bulai_downy_mildew: {
+    id: 'bulai_downy_mildew',
+    title: 'Penyakit Bulai Jagung (Peronosclerospora spp.)',
     category: 'Penyakit',
-    recommendedZone: 'trunk_base_roots',
-    visualDescription:
-      'Tubuh buah jamur kipas bertepi putih di pangkal batang, >3 daun tombak menumpuk, atau pelepah bawah patah menggantung seperti rok.',
+    recommendedZone: 'whorl_young_leaves',
+    visualDescription: 'Garis klorosis kuning-putih penuh memanjang & spora tepung putih di bawah daun pagi hari.',
     differentialChecks: [
-      {
-        id: 'gano_basidiocarp',
-        label: 'Terlihat tubuh buah jamur keras seperti kipas berwarna cokelat kemerahan bertepi putih di pangkal batang',
-      },
-      {
-        id: 'gano_skirt_spear',
-        label: 'Minimal 3 daun tombak tidak membuka disertai pelepah bawah patah menggantung seperti rok',
-      },
+      { id: 'bulai_spores', label: 'Lapisan tepung spora putih di permukaan bawah daun pada pagi hari' },
+      { id: 'bulai_streak', label: 'Garis putih-kuning penuh dari pangkal sampai ujung daun muda + kerdil' },
     ],
-    differentialComparison:
-      'Bandingkan dengan kekeringan musiman (banyak tombak menumpuk tetapi tidak ada pembusukan jaringan pangkal batang maupun tubuh buah jamur).',
+    differentialComparison: 'Defisiensi Zn tidak menimbulkan spora putih beludru di bawah daun.',
     safeObservationSteps: [
-      'Tandai pokok suspek dengan cat silang kuning untuk pemantauan, JANGAN langsung menebang sebelum terverifikasi.',
-      'Foto pangkal batang dari 2 sisi beserta koordinat GPS.',
+      'Inspeksi tanaman pada pukul 05.30–07.00 pagi saat embun masih menempel untuk melihat konidia jamur.',
     ],
     provisionalSanitationSteps: [
-      'Bersihkan pangkal batang dari semak/pelepah kering agar bagian leher akar terlihat jelas.',
-      'Buat parit isolasi sementara atau hindari perlukaan mekanis akar oleh cangkul dari pokok sakit ke pokok sehat.',
+      'Tandai tanaman suspek segera dan hindari menyentuh tanaman sehat setelah memegang daun bertepung.',
     ],
     verifiedProtocolSteps: [
-      'ISOLASI & SANITASI PHT: Lakukan pembongkaran (eradikasi) bonggol akar pokok terinfeksi berat hingga tuntas (lubang sanitasi 1,5 × 1,5 × 0,8 m) dan musnahkan sumber inokulum.',
-      'Jika masih stadium awal (gejala ringan), lakukan pembumbunan tanah (mounding) + aplikasi agens hayati Trichoderma sp. di sekitar perakaran.',
-      'DILARANG keras menyemprot fungisida sembarangan karena tidak efektif menembus jaringan kayu terinfeksi.',
+      'ROGUING SEGERA: Cabut seluruh tanaman positif ke dalam karung tertutup dan benamkan/musnahkan jauh dari lahan.',
+      'Wajib gunakan varietas tahan & seed treatment anti-bulai (Dimetomorf/Mefenoksam) pada tanam berikutnya.',
     ],
     severityLevel: 'critical',
   },
-  nettle_caterpillar_ulat_api: {
-    id: 'nettle_caterpillar_ulat_api',
-    title: 'Serangan Ulat Api (Setothosea / Setora)',
+  stem_ear_borer: {
+    id: 'stem_ear_borer',
+    title: 'Penggerek Batang / Tongkol & Hama Tikus',
     category: 'Hama',
-    recommendedZone: 'lower_old_fronds',
-    visualDescription: 'Helaian daun berlubang memanjang hingga tersisa tulang lidi (melidi) dari pelepah bawah.',
+    recommendedZone: 'stalk_base_roots',
+    visualDescription: 'Lubang gerekan di ruas batang/klobot atau kerusakan fisik pada tongkol.',
     differentialChecks: [
-      {
-        id: 'ulat_live_larvae',
-        label: 'Ditemukan ulat berduri atau kepompong di permukaan bawah daun / piringan',
-      },
-      {
-        id: 'ulat_skeletonized',
-        label: 'Daun dimakan menyisakan lidi secara bertahap dari pelepah bawah ke tengah',
-      },
+      { id: 'borer_hole', label: 'Lubang gerekan di batang/rambut tongkol atau klobot tersobek kasar (tikus)' },
+      { id: 'borer_count', label: 'Kerusakan melebihi ambang ekonomi (>10% batang/tongkol atau >5% tikus)' },
     ],
-    differentialComparison:
-      'Bandingkan dengan Ulat Kantong (kerusakan mulai berupa jendela transparan kecil disertai kantong menggantung) atau belalang (tepi daun bergerigi acak).',
-    safeObservationSteps: [
-      'Hitung rata-rata jumlah ulat hidup pada 1 pelepah sampel (ambang kritis: ≥ 5–10 ekor/pelepah tergantung jenis ulat).',
-      'JANGAN menyemprot insektisida kimia spektrum luas sebelum sensus populasi ulat selesai agar musuh alami tidak mati.',
-    ],
-    provisionalSanitationSteps: [
-      'Kutip kepompong di sekitar piringan pokok terserang secara manual.',
-      'Tanam tanaman inang musuh alami (Turnera subulata / Antigonon) di tepi jalan koleksi blok.',
-    ],
+    differentialComparison: 'Bedakan lubang ulat rapi di batang/rambut tongkol dengan sobekan kasar gigi tikus di tepi lahan.',
+    safeObservationSteps: ['Belah 2–3 batang patah atau periksa rambut tongkol fase R1–R2.'],
+    provisionalSanitationSteps: ['Bersihkan pematang dari semak belukar dan kutip manual ulat di ujung tongkol.'],
     verifiedProtocolSteps: [
-      'Terapkan PHT: jika di atas ambang kritis (≥ 5 ekor/pelepah), gunakan biopestisida Bacillus thuringiensis (Bt) atau ekstrak virus HaNPV terlebih dahulu.',
-      'Pertahankan tanaman Turnera subulata sebagai habitat predator Sycanus dan parasitoid.',
-      'Lakukan sensus ulang 14 hari setelah pengendalian untuk memastikan populasi turun di bawah ambang ekonomi.',
+      'Untuk penggerek: lepaskan Trichogramma / aplikasi Bt atau granul tepat waktu sebelum larva masuk batang. Untuk tikus: gropyokan + perangkap bubu (Trap Barrier System) / kotak umpan.',
     ],
     severityLevel: 'critical',
+  },
+  leaf_blight_rust: {
+    id: 'leaf_blight_rust',
+    title: 'Penyakit Daun (Hawar / Karat / Bercak) & Busuk Batang/Tongkol',
+    category: 'Penyakit',
+    recommendedZone: 'middle_ear_leaves',
+    visualDescription: 'Bercak cerutu abu-abu, pustul serbuk karat, atau batang/tongkol membusuk jamur.',
+    differentialChecks: [
+      { id: 'foliar_lesion', label: 'Tampak lesi penyakit khas (cerutu abu-abu, pustul karat, atau miselium Fusarium)' },
+      { id: 'foliar_ear_level', label: 'Infeksi naik mendekati Daun Tongkol sebelum pengisian biji selesai' },
+    ],
+    differentialComparison: 'Karat daun meninggalkan serbuk oranye saat diusap; defisiensi Kalium hanya gosong di pinggir daun.',
+    safeObservationSteps: ['Amati apakah bercak masih terbatas di daun paling bawah atau sudah naik ke Daun Tongkol.'],
+    provisionalSanitationSteps: ['Perbaiki drainase alur, jaga kecukupan KCl, dan pangkas daun paling bawah yang sudah tua mengering.'],
+    verifiedProtocolSteps: [
+      'Untuk Hawar/Karat aktif pra-R3: aplikasikan fungisida rotasi FRAC terarah. Untuk Busuk Batang/Tongkol: sortir ketat saat panen & keringkan pipilan hingga ≤ 14% KA.',
+    ],
+    severityLevel: 'moderate',
   },
 };
 
@@ -293,11 +283,7 @@ export function calculateEvidenceScore(input: DiagnosticInput): {
   }
 
   const totalScore = Math.min(100, zone + symptom + spread + photo + history + differential);
-
-  return {
-    totalScore,
-    breakdown: { zone, symptom, spread, photo, history, differential },
-  };
+  return { totalScore, breakdown: { zone, symptom, spread, photo, history, differential } };
 }
 
 export function getSafetyGateTier(score: number): DiagnosticGateTier {
@@ -306,10 +292,10 @@ export function getSafetyGateTier(score: number): DiagnosticGateTier {
   return 'LOCKED_SAFE_MODE';
 }
 
-export function addMonthsToIsoDate(isoDate: string, months: number): string {
+export function addDaysToIsoDate(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return isoDate;
-  d.setUTCMonth(d.getUTCMonth() + months);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
@@ -339,7 +325,7 @@ export function evaluateHaraScreening(
   mode: ScreeningMode
 ): HaraScreeningResult {
   const item = HARA_DIAGNOSIS_DATA[nutrientId] ?? HARA_DIAGNOSIS_DATA.N;
-  const threshold = mode === 'expert' ? 7 : 5;
+  const threshold = mode === 'expert' ? 6 : 4;
   const selectedSet = new Set(checkedOriginalIndices);
 
   let score = 0;
@@ -366,35 +352,34 @@ export function evaluateHaraScreening(
   let status = 'Bukti belum cukup';
   let tier: ScreeningConfidenceTier = 'low';
   let message =
-    'Observasi belum lengkap. Tambahkan posisi pelepah, pola blok, pembeda non-hara, riwayat agronomi, dan bila relevan data analitik.';
+    'Observasi belum lengkap. Tambahkan posisi daun, pola di hamparan, skor BWD/PUTK, serta cek faktor pembeda (red flag).';
 
   if (redScore > 0) {
     if (score >= threshold) {
-      status = 'Pola kompatibel + faktor pembeda/koeksis';
+      status = 'Pola kompatibel + faktor pembeda terdeteksi';
       tier = 'mid';
       message =
-        'Sebagian bukti hara cocok, tetapi ada faktor lain yang dapat berdampingan atau lebih dominan. Tahan koreksi sampai faktor tersebut dievaluasi.';
+        'Sebagian gejala hara cocok, tetapi ada faktor pembeda (genangan/OPT/hara lain) yang perlu dievaluasi sebelum menambah pupuk.';
     } else {
-      status = 'Faktor pembeda/koeksis terdeteksi';
+      status = 'Faktor pembeda / penyebab non-hara lebih kuat';
       tier = 'low';
       message =
-        'Data hara belum cukup dan ada penyebab lain yang perlu dievaluasi. Red flag tidak membuktikan bahwa defisiensi hara mustahil terjadi bersamaan.';
+        'Tanda pembeda terdeteksi (mis. genangan, gejala Bulai, atau hara lain). Periksa faktor tersebut dahulu sebelum memberi pupuk koreksi.';
     }
   } else if (score >= threshold && confirmationChecked) {
     status = 'Didukung bukti lapang + konfirmasi';
     tier = 'high';
     message =
-      'Pola lapang dan butir konfirmasi konsisten. Keputusan bahan/dosis tetap mengikuti interpretasi laboratorium, SOP setempat, umur/lokasi, dan rekomendasi agronom.';
+      'Pola gejala di daun dan butir konfirmasi konsisten. Lanjutkan pemupukan terukur sesuai fase pertumbuhan (HST) jagung.';
   } else if (score >= threshold) {
-    status = 'Pola kompatibel untuk skrining';
+    status = 'Indikasi kuat untuk skrining';
     tier = 'mid';
-    message = item.treatmentConfirmationRequired
-      ? 'Bukti visual/konteks cukup untuk skrining, tetapi konfirmasi teknis/analitik tetap diperlukan sebelum corrective treatment.'
-      : 'Pola cukup kompatibel untuk skrining, tetapi belum merupakan diagnosis final.';
-  } else if (score >= Math.max(3, threshold - 2)) {
+    message =
+      'Bukti visual cukup kuat, lengkapi minimal satu butir konfirmasi (mis. riwayat pupuk/BWD/PUTK) untuk membuka rekomendasi koreksi penuh.';
+  } else if (score >= Math.max(2, threshold - 2)) {
     status = 'Indikasi awal';
     tier = 'mid';
-    message = 'Ada sebagian kecocokan. Dokumentasikan pola blok dan lanjutkan validasi.';
+    message = 'Ada sebagian kecocokan gejala. Lanjutkan pemeriksaan daun atas/bawah serta cek red flag.';
   }
 
   const treatmentUnlocked = tier === 'high' && redScore === 0;
@@ -453,7 +438,7 @@ export function evaluateOptScreening(
   checkedOriginalIndices: number[],
   mode: ScreeningMode
 ): OptScreeningResult {
-  const item = OPT_DIAGNOSIS_DATA[optId] ?? OPT_DIAGNOSIS_DATA.pestalotiopsis;
+  const item = OPT_DIAGNOSIS_DATA[optId] ?? OPT_DIAGNOSIS_DATA.faw_ulat_grayak;
   const threshold = mode === 'expert' ? item.minExpert : item.minSimple;
   const selectedSet = new Set(checkedOriginalIndices);
 
@@ -477,18 +462,18 @@ export function evaluateOptScreening(
   let status = 'Belum cukup bukti';
   let tier: ScreeningConfidenceTier = 'low';
   let message =
-    'Bukti minimum belum terpenuhi. Ambil foto tambahan dan cek ulang tanda khas sebelum tindakan.';
+    'Bukti minimum belum terpenuhi. Sensus 20 tanaman acak dan verifikasi tanda khas OPT sebelum menyemprot pestisida.';
 
   if (hasRequired && score >= threshold) {
     status = 'Terbukti kuat';
     tier = 'high';
     message =
-      'Bukti minimum terpenuhi. Tindakan lapangan dapat dipertimbangkan secara bertahap sesuai PHT.';
+      'Bukti lapangan & tanda kunci terpenuhi. Jalankan pengendalian PHT bertahap (hayati/sanitasi dahulu, lalu kimiawi jika di atas ambang).';
   } else if (score >= Math.max(3, threshold - 2)) {
     status = 'Terduga';
     tier = 'mid';
     message =
-      'Ada indikasi, tetapi belum cukup untuk membuka tindakan kimiawi. Lanjutkan validasi lapangan.';
+      'Ada indikasi awal, tetapi tanda kunci atau ambang belum lengkap. Lanjutkan inspeksi 5 langkah di blok.';
   }
 
   const chemicalUnlocked = tier === 'high';
@@ -525,32 +510,26 @@ export function evaluateOptScreening(
 
 export function mapHaraToReportBase(nutrientId: HaraNutrientId): {
   symptom: VisualSymptomId;
-  zone: FrondZone;
+  zone: CornZone;
   severity: 'critical' | 'moderate';
   title: string;
 } {
   const item = HARA_DIAGNOSIS_DATA[nutrientId];
-  const zone: FrondZone =
-    nutrientId === 'B' ||
-    nutrientId === 'CuZn' ||
-    nutrientId === 'Cu' ||
-    nutrientId === 'Zn' ||
-    nutrientId === 'Fe' ||
-    nutrientId === 'S'
-      ? 'spear_young_fronds'
-      : nutrientId === 'P'
-        ? 'middle_fronds'
-        : 'lower_old_fronds';
+  const zone: CornZone =
+    nutrientId === 'S' || nutrientId === 'Zn' || nutrientId === 'B'
+      ? 'whorl_young_leaves'
+      : 'lower_old_leaves';
 
   const symptom: VisualSymptomId =
-    nutrientId === 'Mg'
-      ? 'mg_deficiency_ochre_yellow'
-      : nutrientId === 'B' ||
-          nutrientId === 'CuZn' ||
-          nutrientId === 'Cu' ||
-          nutrientId === 'Zn'
-        ? 'b_deficiency_hook_leaf'
-        : 'k_deficiency_orange_spots';
+    nutrientId === 'N'
+      ? 'n_deficiency_v_yellow'
+      : nutrientId === 'P'
+        ? 'p_deficiency_purple_leaf'
+        : nutrientId === 'K'
+          ? 'k_deficiency_edge_scorch'
+          : nutrientId === 'Mg' || nutrientId === 'S'
+            ? 'mg_deficiency_striped_leaf'
+            : 'zn_deficiency_white_bud';
 
   return {
     symptom,
@@ -562,37 +541,37 @@ export function mapHaraToReportBase(nutrientId: HaraNutrientId): {
 
 export function mapOptToReportBase(optId: OptConditionId): {
   symptom: VisualSymptomId;
-  zone: FrondZone;
+  zone: CornZone;
   severity: 'critical' | 'moderate';
   title: string;
 } {
   const item = OPT_DIAGNOSIS_DATA[optId];
   const criticalOpts: OptConditionId[] = [
-    'ganoderma',
-    'busuk_pucuk',
-    'ulat_api',
-    'ulat_kantong',
-    'rayap',
+    'faw_ulat_grayak',
+    'bulai',
+    'penggerek_batang',
+    'penggerek_tongkol',
+    'busuk_batang_tongkol',
+    'tikus',
   ];
 
-  const zone: FrondZone =
-    optId === 'ganoderma' || optId === 'rayap'
-      ? 'trunk_base_roots'
-      : optId === 'oryctes' || optId === 'busuk_pucuk'
-        ? 'spear_young_fronds'
-        : optId === 'marasmius' ||
-            optId === 'tirathaba' ||
-            optId === 'tikus' ||
-            optId === 'rhabdocelus'
-          ? 'middle_fronds'
-          : 'lower_old_fronds';
+  const zone: CornZone =
+    optId === 'faw_ulat_grayak' || optId === 'bulai' || optId === 'lalat_bibit' || optId === 'kutu_wereng'
+      ? 'whorl_young_leaves'
+      : optId === 'penggerek_batang' || optId === 'busuk_batang_tongkol'
+        ? 'stalk_base_roots'
+        : optId === 'penggerek_tongkol' || optId === 'tikus'
+          ? 'ear_cob_tassel'
+          : 'middle_ear_leaves';
 
   const symptom: VisualSymptomId =
-    optId === 'ganoderma' || optId === 'rayap'
-      ? 'ganoderma_bsr'
-      : optId === 'oryctes' || optId === 'busuk_pucuk'
-        ? 'oryctes_v_cut'
-        : 'nettle_caterpillar_ulat_api';
+    optId === 'faw_ulat_grayak' || optId === 'lalat_bibit' || optId === 'kutu_wereng'
+      ? 'faw_whorl_damage'
+      : optId === 'bulai'
+        ? 'bulai_downy_mildew'
+        : optId === 'penggerek_batang' || optId === 'penggerek_tongkol' || optId === 'tikus'
+          ? 'stem_ear_borer'
+          : 'leaf_blight_rust';
 
   return {
     symptom,
@@ -608,7 +587,7 @@ export function resolveDiagnosticDisplay(report: DiagnosticReport): {
 } {
   const proto = SYMPTOM_PROTOCOLS[report.symptom];
   return {
-    title: report.condition_title || proto?.title || 'Skrining Lapangan',
+    title: report.condition_title || proto?.title || 'Skrining Lapangan Jagung',
     severityLevel: report.severity_level || proto?.severityLevel || 'moderate',
   };
 }
@@ -619,4 +598,3 @@ export function getOptTreatmentCard(optId: OptConditionId): HamaTreatmentCard {
     HAMA_TREATMENT_DATA[0]
   );
 }
-

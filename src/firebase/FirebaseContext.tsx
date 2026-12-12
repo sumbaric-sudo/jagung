@@ -8,7 +8,7 @@ import {
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import {
   auth,
-  BOOTSTRAPPED_ADMIN_EMAIL,
+  BOOTSTRAPPED_ADMIN_EMAILS,
   db,
   googleProvider,
   testConnection,
@@ -73,7 +73,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       try {
         const emailLower = (nextUser.email ?? '').toLowerCase();
         const isBootstrapAdmin =
-          Boolean(nextUser.emailVerified) && emailLower === BOOTSTRAPPED_ADMIN_EMAIL;
+          Boolean(nextUser.emailVerified) &&
+          BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower);
 
         let adminRegistryExists = false;
         try {
@@ -91,7 +92,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           const displayName = (
             nextUser.displayName ||
             nextUser.email ||
-            'Petani Sawit'
+            'Petani Jagung'
           ).slice(0, 120);
           const userDocRef = doc(db, 'users', nextUser.uid);
           try {

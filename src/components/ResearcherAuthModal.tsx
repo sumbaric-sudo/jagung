@@ -9,12 +9,16 @@ interface AuthStatusResponse {
 
 interface ResearcherAuthModalProps {
   isOpen: boolean;
+  userEmail?: string;
+  isFirebaseAdmin?: boolean;
   onClose: () => void;
   onAuthenticated: (token: string) => void;
 }
 
 export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
   isOpen,
+  userEmail = '',
+  isFirebaseAdmin = false,
   onClose,
   onAuthenticated,
 }) => {
@@ -107,20 +111,20 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="researcher-auth-title"
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
+      className="fixed inset-0 z-50 bg-[#141815]/60 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
     >
-      <div className="bg-white w-full md:max-w-md rounded-t-3xl md:rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="md:hidden w-10 h-1 bg-slate-300 rounded-full mx-auto mt-2.5" aria-hidden="true" />
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-[#2D6A4F]/30 flex items-center justify-center text-[#1B4332] shrink-0">
+      <div className="bg-[#FAFAF7] w-full md:max-w-md rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] overflow-hidden max-h-[92dvh] flex flex-col">
+        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+        <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] bg-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/25 flex items-center justify-center text-[#2C4A1E] shrink-0">
               {isSetupMode ? <KeyRound className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
             </div>
-            <div>
-              <h2 id="researcher-auth-title" className="text-base font-extrabold text-[#0F172A]">
+            <div className="min-w-0">
+              <h2 id="researcher-auth-title" className="font-display text-base font-extrabold text-[#141815]">
                 {isSetupMode ? 'Buat Password Owner / Peneliti' : 'Akses Terkunci — Peneliti / Owner'}
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#57534E]">
                 Melindungi kerahasiaan data panen &amp; kas antar-petani
               </p>
             </div>
@@ -130,38 +134,50 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog password peneliti"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#57534E] hover:bg-[#F4F3EE] shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto space-y-4">
           {statusLoading ? (
-            <div className="py-6 text-center text-sm text-slate-600">
+            <div className="py-6 text-center text-sm text-[#57534E]">
               Memeriksa status keamanan server...
             </div>
           ) : (
             <>
-              <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5 text-xs text-slate-700 leading-relaxed">
+              <div className="rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] p-3.5 text-xs text-[#57534E] leading-relaxed">
                 {isSetupMode ? (
                   <>
-                    <strong className="text-[#1B4332] block mb-1">
+                    <strong className="text-[#2C4A1E] block mb-1">
                       Pengaturan Awal Password Peneliti (Owner)
                     </strong>
-                    Password peneliti belum dikonfigurasi pada server. Buat password owner sekarang agar hanya Anda yang dapat memantau seluruh data petani binaan.
+                    Password peneliti belum dikonfigurasi pada server. Buat password owner sekarang agar tersimpan permanen di server dan melindungi seluruh data petani binaan.
                   </>
                 ) : (
                   <>
                     Data semua petani binaan bersifat rahasia. Masukkan password Peneliti / Owner untuk membuka dasbor pemantauan lintas petani.
+                    {mode === 'claimed' && (
+                      <span className="block mt-1 text-[#2C4A1E] font-medium">
+                        Password aktif tersimpan permanen di server dan dapat diubah setelah login.
+                      </span>
+                    )}
                   </>
                 )}
               </div>
 
+              {!isFirebaseAdmin && (
+                <div className="rounded-xl bg-[#FEF3C7] border border-[#B45309]/50 p-3 text-xs text-[#78350F] leading-relaxed break-words">
+                  <strong>Catatan Izin Cloud Co-Admin:</strong> Akun Google{' '}
+                  <span className="font-mono break-all">{userEmail || 'saat ini'}</span> belum terdaftar di daftar admin cloud (<span className="font-mono">/admins</span>). Anda tetap dapat membuka antarmuka peneliti, namun pembacaan penuh data seluruh petani di cloud memerlukan penambahan Co-Admin oleh Owner Utama.
+                </div>
+              )}
+
               <div>
                 <label
                   htmlFor="researcher-password-input"
-                  className="block text-xs font-bold text-slate-700 mb-1"
+                  className="block text-xs font-bold text-[#141815] mb-1"
                 >
                   {isSetupMode ? 'Password Baru Peneliti (min. 6 karakter)' : 'Password Peneliti / Owner'}
                 </label>
@@ -174,14 +190,14 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
                     autoFocus
                     autoComplete={isSetupMode ? 'new-password' : 'current-password'}
                     placeholder="Masukkan password..."
-                    className="w-full min-h-[48px] pl-3.5 pr-12 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                    className="w-full min-h-[48px] pl-3.5 pr-12 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#57534E] hover:bg-[#F4F3EE]"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -192,7 +208,7 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
                 <div>
                   <label
                     htmlFor="researcher-password-confirm"
-                    className="block text-xs font-bold text-slate-700 mb-1"
+                    className="block text-xs font-bold text-[#141815] mb-1"
                   >
                     Konfirmasi Password
                   </label>
@@ -203,7 +219,7 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     autoComplete="new-password"
                     placeholder="Ulangi password..."
-                    className="w-full min-h-[48px] px-3.5 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold"
+                    className="w-full min-h-[48px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
                     required
                   />
                 </div>
@@ -222,14 +238,14 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-[48px] px-4 py-2 rounded-xl border-[1.5px] border-[#CBD5E1] text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#57534E] hover:bg-[#F4F3EE]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2"
+                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2"
                 >
                   <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>

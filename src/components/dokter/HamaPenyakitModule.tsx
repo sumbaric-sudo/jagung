@@ -4,39 +4,61 @@ import {
   CalendarClock,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Lock,
+  MapPin,
   ShieldAlert,
+  Trash2,
   Unlock,
 } from 'lucide-react';
 import {
-  HAMA_COMPARISON_ROWS,
-  HAMA_FARMER_MESSAGES,
-  HAMA_VISUAL_DATA,
   OPT_DIAGNOSIS_DATA,
   type OptConditionId,
-} from '../../data/dokterSawitKnowledge';
+} from '../../data/dokterJagungKnowledge';
 import type { BlockProfile, DiagnosticReport } from '../../types/agronomy';
 import {
-  addMonthsToIsoDate,
+  addDaysToIsoDate,
   evaluateOptScreening,
   getOptTreatmentCard,
   mapOptToReportBase,
   type ScreeningMode,
 } from '../../utils/diagnosticEngine';
-import { DiagnosticImage, FormattedRichText } from './FormattedRichText';
+import {
+  compressFieldPhotoFile,
+  deleteFieldPhoto,
+  getFieldPhoto,
+  isValidFieldPhotoUrl,
+  migrateFieldPhoto,
+  saveFieldPhoto,
+} from '../../utils/fieldPhotoStorage';
+import type { CardCheckDraft, HamaCategoryFilter } from './dokterDraftStorage';
+import { DiagnosticImage } from './FormattedRichText';
 
 interface HamaPenyakitModuleProps {
   block: BlockProfile;
   mode: ScreeningMode;
   hasFertHistory12m: boolean;
+  categoryFilter: HamaCategoryFilter;
+  expandedOpt: OptConditionId | null;
+  cardsDraft: Partial<Record<OptConditionId, CardCheckDraft>>;
+  onChangeCategoryFilter: (next: HamaCategoryFilter) => void;
+  onChangeExpanded: (next: OptConditionId | null) => void;
+  onUpdateCardDraft: (optId: OptConditionId, patch: Partial<CardCheckDraft>) => void;
   onChangeMode: (mode: ScreeningMode) => void;
-  onSaveDiagnosticReport: (report: Omit<DiagnosticReport, 'id'>) => void;
+  onSaveDiagnosticReport: (report: Omit<DiagnosticReport, 'id'>) => string | void;
 }
 
 export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
   block,
   mode,
   hasFertHistory12m,
+  categoryFilter,
+  expandedOpt,
+  cardsDraft,
+  onChangeCategoryFilter,
+  onChangeExpanded,
+  onUpdateCardDraft,
   onChangeMode,
   onSaveDiagnosticReport,
 }) => {
@@ -48,163 +70,187 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
     []
   );
 
-  const [selectedOpt, setSelectedOpt] = useState<OptConditionId>('pestalotiopsis');
-  const [checkedIndices, setCheckedIndices] = useState<number[]>([]);
-  const [hasGpsPhoto, setHasGpsPhoto] = useState(false);
-  const [photoCoords, setPhotoCoords] = useState('');
-  const [notes, setNotes] = useState('');
-  const [savedMsg, setSavedMsg] = useState('');
+  const [gpsLoadingId, setGpsLoadingId] = useState<OptConditionId | null>(null);
+  const [photoErrorByCard, setPhotoErrorByCard] = useState<Partial<Record<OptConditionId, string>>>({});
+  const [gpsNoticeByCard, setGpsNoticeByCard] = useState<Partial<Record<OptConditionId, string>>>({});
+  const [savedMsgByCard, setSavedMsgByCard] = useState<Partial<Record<OptConditionId, string>>>({});
 
-  const evalResult = useMemo(
-    () => evaluateOptScreening(selectedOpt, checkedIndices, mode),
-    [selectedOpt, checkedIndices, mode]
+  const getDraftPhotoKey = (optId: OptConditionId) => `draft-${block.id}-hama-${optId}`;
+
+  const visibleEntries = useMemo(
+    () =>
+      categoryFilter === 'ALL'
+        ? optEntries
+        : optEntries.filter(([, card]) => card.cat === categoryFilter),
+    [optEntries, categoryFilter]
   );
 
-  const activeTreatment = useMemo(
-    () => getOptTreatmentCard(selectedOpt),
-    [selectedOpt]
-  );
-
-  const handleSelectOpt = (nextId: OptConditionId) => {
-    setSelectedOpt(nextId);
-    setCheckedIndices([]);
-    setSavedMsg('');
+  const toggleExpandOpt = (id: OptConditionId) => {
+    onChangeExpanded(expandedOpt === id ? null : id);
   };
 
-  const handleToggleCheck = (origIndex: number) => {
-    setCheckedIndices((prev) =>
-      prev.includes(origIndex)
-        ? prev.filter((i) => i !== origIndex)
-        : [...prev, origIndex]
+  const handleToggleCheck = (optId: OptConditionId, origIndex: number) => {
+    const current = cardsDraft[optId]?.checked ?? [];
+    const next = current.includes(origIndex)
+      ? current.filter((i) => i !== origIndex)
+      : [...current, origIndex];
+    onUpdateCardDraft(optId, { checked: next });
+    setSavedMsgByCard((prev) => ({ ...prev, [optId]: '' }));
+  };
+
+  const handleCaptureLiveGps = (optId: OptConditionId) => {
+    setGpsNoticeByCard((prev) => ({ ...prev, [optId]: '' }));
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      const lat = block.center_lat ?? -7.54;
+      const lng = block.center_lng ?? 111.65;
+      onUpdateCardDraft(optId, {
+        gps: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+        gpsSource: 'block_center',
+      });
+      setGpsNoticeByCard((prev) => ({
+        ...prev,
+        [optId]: 'GPS perangkat tidak tersedia; menggunakan titik pusat petak.',
+      }));
+      return;
+    }
+
+    setGpsLoadingId(optId);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsLoadingId(null);
+        const coords = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+        onUpdateCardDraft(optId, {
+          gps: coords,
+          gpsSource: 'device',
+        });
+        setGpsNoticeByCard((prev) => ({
+          ...prev,
+          [optId]: `GPS aktual lapangan terekam (akurasi ±${Math.round(pos.coords.accuracy)} m).`,
+        }));
+      },
+      () => {
+        setGpsLoadingId(null);
+        const lat = block.center_lat ?? -7.54;
+        const lng = block.center_lng ?? 111.65;
+        onUpdateCardDraft(optId, {
+          gps: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+          gpsSource: 'block_center',
+        });
+        setGpsNoticeByCard((prev) => ({
+          ...prev,
+          [optId]: 'Izin GPS ditolak/timeout; memakai koordinat titik pusat petak.',
+        }));
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
     );
-    setSavedMsg('');
   };
 
-  const handleAttachPhotoGps = () => {
-    const lat = block.center_lat ?? 0.4612;
-    const lng = block.center_lng ?? 100.8145;
-    setHasGpsPhoto(true);
-    setPhotoCoords(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+  const handlePhotoSelect = async (
+    optId: OptConditionId,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoErrorByCard((prev) => ({ ...prev, [optId]: '' }));
+    try {
+      const compressed = await compressFieldPhotoFile(file, 480, 0.72);
+      const ok = saveFieldPhoto(getDraftPhotoKey(optId), compressed);
+      if (!ok) {
+        setPhotoErrorByCard((prev) => ({
+          ...prev,
+          [optId]: 'Gagal menyimpan foto ke penyimpanan lokal browser.',
+        }));
+        return;
+      }
+      onUpdateCardDraft(optId, { hasPhoto: true });
+    } catch (err) {
+      setPhotoErrorByCard((prev) => ({
+        ...prev,
+        [optId]: err instanceof Error ? err.message : 'Gagal memproses foto lapangan.',
+      }));
+    }
   };
 
-  const handleSaveToFieldLog = () => {
-    const base = mapOptToReportBase(selectedOpt);
+  const handleRemovePhoto = (optId: OptConditionId) => {
+    deleteFieldPhoto(getDraftPhotoKey(optId));
+    onUpdateCardDraft(optId, { hasPhoto: false });
+  };
+
+  const handleSaveToFieldLog = (optId: OptConditionId) => {
+    const draft = cardsDraft[optId];
+    const checkedIndices = draft?.checked ?? [];
+    const evalResult = evaluateOptScreening(optId, checkedIndices, mode);
+    const base = mapOptToReportBase(optId);
     const today = new Date().toISOString().slice(0, 10);
-    const recheckDate = addMonthsToIsoDate(today, 3);
-    onSaveDiagnosticReport({
+    const recheckDate = addDaysToIsoDate(today, 7);
+    const photoCoords = draft?.gps;
+    const draftPhotoKey = getDraftPhotoKey(optId);
+    const hasLocalPhoto = Boolean(getFieldPhoto(draftPhotoKey));
+    const customNotes = (draft?.notes ?? '').trim();
+
+    const createdId = onSaveDiagnosticReport({
       block_id: block.id,
       date: today,
       zone: base.zone,
       symptom: base.symptom,
       spread_pattern: 'clustered',
-      has_gps_photo: hasGpsPhoto,
+      has_gps_photo: Boolean(photoCoords || hasLocalPhoto),
       photo_coords: photoCoords || undefined,
+      gps_source: photoCoords ? draft?.gpsSource ?? 'block_center' : undefined,
       has_fertilizer_history_12m: hasFertHistory12m,
-      differential_checks_verified: checkedIndices.map((idx) => `opt_${selectedOpt}_${idx}`),
+      differential_checks_verified: checkedIndices.map((idx) => `opt_${optId}_${idx}`),
       evidence_score: evalResult.evidencePercent,
       gate_tier: evalResult.gateTier,
       recheck_date: recheckDate,
       source_module: 'hama',
-      condition_code: selectedOpt,
+      condition_code: optId,
       condition_title: base.title,
       severity_level: base.severity,
-      notes: notes.trim() || `${evalResult.status}: ${evalResult.item.mainAction}`,
+      notes: customNotes || `${evalResult.status}: ${evalResult.item.action}`,
     });
-    setSavedMsg(
-      `Tersimpan ke Field Log (${evalResult.status}). Cek ulang dijadwalkan pada ${recheckDate}.`
-    );
+
+    if (createdId && hasLocalPhoto) {
+      migrateFieldPhoto(draftPhotoKey, createdId);
+    }
+    onUpdateCardDraft(optId, { hasPhoto: false });
+
+    setSavedMsgByCard((prev) => ({
+      ...prev,
+      [optId]: `Tersimpan ke Field Log (${evalResult.status}). Evaluasi ulang PHT pada ${recheckDate} (7 hari).`,
+    }));
   };
 
   return (
     <div className="space-y-6">
-      {/* Header & Image Reading Guide */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-        <div className="space-y-2">
-          <h2 className="text-xl font-extrabold text-[#0F172A]">
-            Pembeda Awal Defisiensi, Hama, dan Penyakit (13 OPT)
-          </h2>
-          <p className="text-sm text-slate-700 leading-relaxed">
-            Bagian ini berfungsi sebagai alarm awal. Bila gejala cepat memburuk, menyebar dalam kelompok, menyerang pucuk, atau muncul tanda busuk dan tubuh buah jamur, jangan hanya menambah pupuk.
-          </p>
-        </div>
-
-        <div className="pt-1 border-t border-slate-200">
-          <div className="p-4 rounded-xl bg-[#F8FAFC] text-xs sm:text-sm text-slate-700 leading-relaxed">
-            <strong className="text-[#0F172A] block mb-1">Cara membaca gambar</strong>
-            Cocokkan bentuk kerusakan utama, lalu cek tanda pembeda lapang. Bila terlihat busuk, lubang gerekan, larva, kantong, rayap, atau tubuh buah jamur, jangan hanya menambah pupuk.
-          </div>
-        </div>
-      </section>
-
-      {/* 13 OPT Visual Cards */}
-      <section aria-label="Galeri Visual 13 Hama dan Penyakit" className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 className="text-lg font-extrabold text-[#0F172A]">
-            Referensi Visual Hama &amp; Penyakit ({HAMA_VISUAL_DATA.length} OPT)
-          </h3>
-          <span className="text-xs font-medium text-slate-600">
-            Cocokkan bentuk kerusakan · Verifikasi tanda pembeda lapang
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {HAMA_VISUAL_DATA.map((card) => (
-            <article
-              key={card.title}
-              className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] overflow-hidden flex flex-col"
-            >
-              <DiagnosticImage
-                src={card.img}
-                alt={`Visual ${card.title}`}
-                className="w-full h-44 object-cover bg-slate-100"
-              />
-              <div className="p-4 space-y-2 flex-1 flex flex-col">
-                <div className="text-xs font-bold text-[#9B2226]">{card.badge}</div>
-                <h4 className="text-base font-extrabold text-[#0F172A] leading-snug">
-                  {card.title}
-                </h4>
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  <strong>Gejala terlihat:</strong> {card.gejala}
-                </p>
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  <strong>Cek pembeda:</strong> {card.cek}
-                </p>
-                {card.imgNote && (
-                  <p className="mt-auto pt-2 border-t border-slate-200 text-xs text-slate-600 leading-relaxed">
-                    <strong>Status gambar:</strong> {card.imgNote}
-                  </p>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* Mode Switch & Tiered Diagnosis Checklist */}
-      <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-          <div>
-            <h3 className="text-lg font-extrabold text-[#0F172A]">
-              Diagnosis Bertahap Sebelum Tindakan (Gembok Kimiawi PHT)
-            </h3>
-            <p className="text-sm text-slate-600 mt-0.5">
-              Jawab checklist lapangan terlebih dahulu. Aplikasi hanya membuka saran kimiawi bila bukti minimum cukup kuat dan tanda wajib terpenuhi.
+      {/* Header & Controls */}
+      <section className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#B45309]">
+              Skrining Inline PHT · 11 OPT Utama Jagung
+            </div>
+            <h2 className="text-xl font-extrabold text-[#141815]">
+              Hama, Penyakit &amp; Tikus Kebun (Checklist Per Kartu)
+            </h2>
+            <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
+              Pilih kartu OPT di bawah untuk membuka <strong>Checklist Verifikasi &amp; Gerbang Kimiawi PHT</strong> serta <strong>Protokol Pengendalian Terpadu (IRAC/FRAC)</strong> langsung di dalam kartu masing-masing.
             </p>
           </div>
 
           <div
             role="group"
             aria-label="Mode tampilan hama dan penyakit"
-            className="inline-flex max-w-full overflow-x-auto bg-[#F8FAFC] border-[1.5px] border-[#CBD5E1] rounded-xl p-1 shrink-0 self-start"
+            className="inline-flex flex-wrap sm:flex-nowrap max-w-full bg-[#F4F3EE] border border-[#E5E2D9] rounded-xl p-1 gap-1 shrink-0 self-start"
           >
             <button
               type="button"
               onClick={() => onChangeMode('simple')}
               aria-pressed={mode === 'simple'}
-              className={`min-h-[44px] px-4 py-2 text-sm font-bold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
                 mode === 'simple'
-                  ? 'bg-[#1B4332] text-white'
-                  : 'text-slate-700 hover:bg-slate-200/70'
+                  ? 'bg-[#2C4A1E] text-white'
+                  : 'text-[#57534E] hover:bg-[#E5E2D9]/60'
               }`}
             >
               Mode Sederhana
@@ -213,388 +259,398 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
               type="button"
               onClick={() => onChangeMode('expert')}
               aria-pressed={mode === 'expert'}
-              className={`min-h-[44px] px-4 py-2 text-sm font-bold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
                 mode === 'expert'
-                  ? 'bg-[#1B4332] text-white'
-                  : 'text-slate-700 hover:bg-slate-200/70'
+                  ? 'bg-[#2C4A1E] text-white'
+                  : 'text-[#57534E] hover:bg-[#E5E2D9]/60'
               }`}
             >
-              Mode Pakar
+              Mode Pakar (IRAC/FRAC)
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: OPT Selector & Checklist */}
-          <div className="lg:col-span-6 space-y-4">
-            <div>
-              <label
-                htmlFor="diagSelect"
-                className="block text-sm font-bold text-[#0F172A] mb-1.5"
-              >
-                Pilih hama atau penyakit
-              </label>
-              <select
-                id="diagSelect"
-                value={selectedOpt}
-                onChange={(e) => handleSelectOpt(e.target.value as OptConditionId)}
-                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border-[1.5px] border-[#CBD5E1] bg-white text-sm font-bold text-[#0F172A]"
-              >
-                {optEntries.map(([id, item]) => (
-                  <option key={id} value={id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2.5">
-              {evalResult.item.checks.map((chk, origIndex) => {
-                if (mode !== 'expert' && chk.expert) return null;
-                const isChecked = checkedIndices.includes(origIndex);
-                const isRequiredSign = evalResult.item.requiredAny.includes(origIndex);
-                return (
-                  <label
-                    key={`${selectedOpt}-${origIndex}`}
-                    className={`flex items-start gap-3 min-h-[48px] p-3.5 rounded-xl border-[1.5px] cursor-pointer transition-colors ${
-                      isChecked
-                        ? 'bg-emerald-50/70 border-[#2D6A4F]'
-                        : 'bg-[#F8FAFC] border-[#CBD5E1] hover:bg-slate-100/70'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => handleToggleCheck(origIndex)}
-                      className="w-5 h-5 mt-0.5 shrink-0 accent-[#1B4332]"
-                    />
-                    <span className="text-sm text-[#0F172A] leading-snug">
-                      <span className="font-semibold block">{chk.q}</span>
-                      <span className="text-xs text-slate-600 block mt-1 tabular-nums">
-                        {chk.sign} · Bobot: {chk.w}
-                        {isRequiredSign ? ' · Salah satu tanda kunci wajib' : ''}
-                      </span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Right: Live Result, Chemical Gate & Field Log */}
-          <div className="lg:col-span-6 space-y-4">
-            <div
-              role="status"
-              aria-live="polite"
-              className={`p-4 rounded-xl border-[1.5px] space-y-2 ${
-                evalResult.tier === 'high'
-                  ? 'bg-emerald-50 border-[#1B4332] text-[#1B4332]'
-                  : evalResult.tier === 'mid'
-                    ? 'bg-[#FDF6E7] border-[#B58328] text-[#7A5512]'
-                    : 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  {evalResult.chemicalUnlocked ? (
-                    <Unlock className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  ) : evalResult.tier === 'mid' ? (
-                    <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Lock className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  )}
-                  <div>
-                    <div className="text-base font-extrabold">{evalResult.status}</div>
-                    <div className="text-xs font-bold">{evalResult.item.name}</div>
-                  </div>
-                </div>
-
-                <div className="text-right tabular-nums shrink-0">
-                  <div className="text-[11px] font-bold">Skor / Ambang</div>
-                  <div className="text-xl font-extrabold">
-                    {evalResult.score} / {evalResult.threshold}
-                  </div>
-                </div>
-              </div>
-
-              <p className="text-sm font-medium">{evalResult.message}</p>
-            </div>
-
-            <div
-              className={`p-4 rounded-xl border-[1.5px] space-y-3 text-sm ${
-                evalResult.chemicalUnlocked
-                  ? 'bg-white border-[#2D6A4F] text-[#0F172A]'
-                  : 'bg-[#F8FAFC] border-[#CBD5E1] text-slate-800'
-              }`}
-            >
-              <div>
-                <strong className="text-[#0F172A]">Tindakan utama:</strong>{' '}
-                {evalResult.item.mainAction}
-              </div>
-              <div
-                className={`p-3 rounded-lg border text-xs font-bold ${
-                  evalResult.chemicalUnlocked
-                    ? 'bg-emerald-50 border-[#2D6A4F] text-[#1B4332]'
-                    : 'bg-[#FDECEC] border-[#9B2226]/50 text-[#9B2226]'
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E5E2D9]">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'ALL', label: `Semua (${optEntries.length})` },
+                { id: 'Hama', label: 'Hama Serangga (4)' },
+                { id: 'Penyakit', label: 'Penyakit Jamur (6)' },
+                { id: 'Vertebrata', label: 'Vertebrata / Tikus (1)' },
+              ] as Array<{ id: HamaCategoryFilter; label: string }>
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => onChangeCategoryFilter(f.id)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                  categoryFilter === f.id
+                    ? 'bg-[#B45309] border-[#B45309] text-white'
+                    : 'bg-[#F4F3EE] border-[#E5E2D9] text-[#57534E] hover:border-[#B45309]/50'
                 }`}
               >
-                <strong>Status kimiawi:</strong>{' '}
-                {evalResult.chemicalUnlocked
-                  ? 'Panel kimiawi boleh dibaca sebagai opsi terakhir. Tetap wajib mengikuti label resmi produk yang berlaku.'
-                  : 'Panel kimiawi terkunci secara keputusan. Gunakan monitoring, sanitasi, dan validasi ulang terlebih dahulu.'}
-              </div>
-            </div>
-
-            {mode === 'expert' && (
-              <div className="p-4 rounded-xl bg-sky-50 border border-sky-200 text-xs text-slate-800 leading-relaxed">
-                <strong>Catatan pakar:</strong> {evalResult.item.expertNote}
-              </div>
-            )}
-
-            {/* Integrated GPS Photo + Save to Block Field Log */}
-            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleAttachPhotoGps}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-xl border-[1.5px] text-xs font-bold flex items-center gap-2 max-w-full whitespace-normal text-left ${
-                    hasGpsPhoto
-                      ? 'bg-[#1B4332] border-[#1B4332] text-white'
-                      : 'bg-white border-[#CBD5E1] text-[#0F172A] hover:bg-slate-50'
-                  }`}
-                >
-                  <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {hasGpsPhoto
-                      ? `GPS Terlampir (${photoCoords})`
-                      : 'Lampirkan Koordinat GPS Blok'}
-                  </span>
-                </button>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="opt-log-notes"
-                  className="block text-xs font-bold text-slate-700 mb-1"
-                >
-                  Catatan pengamatan OPT blok (opsional)
-                </label>
-                <input
-                  id="opt-log-notes"
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Mis. 3 pokok di klaster baris 7 terindikasi"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#CBD5E1] bg-white text-sm"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSaveToFieldLog}
-                disabled={checkedIndices.length === 0}
-                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center gap-2"
-              >
-                <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Simpan Temuan OPT ke Field Log Blok</span>
+                {f.label}
               </button>
-
-              {savedMsg && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-[#2D6A4F] text-xs font-bold text-[#1B4332] flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{savedMsg}</span>
-                </div>
-              )}
-            </div>
+            ))}
           </div>
+
+          <span className="text-xs font-semibold text-[#92400E] bg-[#FEF3C7] border border-[#D97706]/40 px-3 py-1.5 rounded-lg">
+            Bulai wajib roguing · FAW ambang ≥ 20% sensus pola W
+          </span>
         </div>
       </section>
 
-      {/* PHT Action Card Synchronized with Selected OPT */}
-      <section
-        aria-labelledby="opt-pht-heading"
-        data-testid="opt-synchronized-treatment"
-        className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-          <div className="space-y-1">
-            <h3 id="opt-pht-heading" className="text-lg font-extrabold text-[#0F172A]">
-              Penanganan Terpadu (PHT) Setelah Diagnosis Terbukti Benar
-            </h3>
-            <p className="text-sm text-slate-600">
-              Prinsip: monitoring, tindakan mekanis dan sanitasi, dukung pengendalian hayati, lalu kimiawi hanya sebagai opsi terakhir. Kandidat kontak/protektan dipisahkan dari sistemik/penetran.
-            </p>
-          </div>
-          <div className="text-xs font-bold text-[#1B4332] bg-emerald-50 px-3 py-1.5 rounded-lg max-w-full whitespace-normal break-words self-start">
-            Sinkron: {activeTreatment.title}
-          </div>
-        </div>
+      {/* 11 Corn OPT Cards with Embedded Per-Card PHT Verification & Protocol */}
+      <section aria-label="Galeri Visual & PHT 11 OPT Jagung">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+          {visibleEntries.map(([id, card]) => {
+            const isExpanded = expandedOpt === id;
+            const draft = cardsDraft[id];
+            const checkedIndices = draft?.checked ?? [];
+            const evalResult = evaluateOptScreening(id, checkedIndices, mode);
+            const activeTreatment = getOptTreatmentCard(id);
+            const photoCoords = draft?.gps ?? '';
+            const gpsSource = draft?.gpsSource;
+            const hasGps = Boolean(photoCoords);
+            const localPhoto = getFieldPhoto(getDraftPhotoKey(id));
+            const notes = draft?.notes ?? '';
+            const savedMsg = savedMsgByCard[id] ?? '';
+            const photoError = photoErrorByCard[id] ?? '';
+            const gpsNotice = gpsNoticeByCard[id] ?? '';
 
-        <div className="p-3.5 rounded-xl bg-[#FDECEC] text-xs sm:text-sm text-[#9B2226] flex items-start gap-2.5">
-          <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
-            <strong>Catatan keamanan &amp; registrasi:</strong> nama bahan aktif di bawah adalah kandidat berbasis literatur, bukan bukti bahwa produk tersebut otomatis terdaftar untuk kelapa sawit di Indonesia. Dosis, formulasi, interval, REI dan PHI sengaja tidak dipatok. Sebelum aplikasi, wajib cek label/registrasi yang masih berlaku, kecocokan sasaran, APD, perlindungan penyerbuk (<em>Elaeidobius kamerunicus</em>) dan musuh alami, serta arahan POPT/agronom/perusahaan.
-          </div>
-        </div>
+            return (
+              <article
+                key={id}
+                className={`bg-white rounded-2xl border-[1.5px] overflow-hidden flex flex-col transition-all ${
+                  isExpanded
+                    ? 'md:col-span-2 xl:col-span-3 border-[#2C4A1E] ring-2 ring-[#2C4A1E]/15'
+                    : 'border-[#E5E2D9] hover:border-[#B45309]/60'
+                }`}
+              >
+                {/* Top Visual + Key Diagnostic Identity */}
+                <div className={`grid ${isExpanded ? 'grid-cols-1 lg:grid-cols-12' : 'grid-cols-1'}`}>
+                  <div
+                    className={`p-2.5 bg-[#F4F3EE] border-b ${
+                      isExpanded ? 'lg:col-span-4 lg:border-b-0 lg:border-r' : ''
+                    } border-[#E5E2D9]`}
+                  >
+                    <DiagnosticImage
+                      src={card.img}
+                      diagramId={card.diagramId}
+                      alt={`Visual ${card.name}`}
+                      className={`w-full ${isExpanded ? 'h-56 lg:h-full lg:min-h-[240px]' : 'h-52'} object-cover ${card.imgPositionClass ?? 'object-center'} rounded-xl`}
+                    />
+                  </div>
 
-        <article
-          key={activeTreatment.optId}
-          aria-live="polite"
-          data-testid={`opt-treatment-card-${activeTreatment.optId}`}
-          className="p-5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`font-extrabold ${
-                    activeTreatment.type === 'Hama' ? 'text-[#B58328]' : 'text-[#9B2226]'
-                  }`}
-                >
-                  {activeTreatment.type}
-                </span>
-                <span aria-hidden="true" className="text-slate-400">
-                  ·
-                </span>
-                <span className="text-xs font-semibold text-slate-600">
-                  {activeTreatment.chemicalStatus}
-                </span>
-              </div>
-              <h4 className="text-base sm:text-lg font-extrabold text-[#0F172A] mt-0.5">
-                {activeTreatment.title}
-              </h4>
-            </div>
-          </div>
+                  <div className={`p-4 space-y-2.5 flex flex-col justify-between ${isExpanded ? 'lg:col-span-8' : ''}`}>
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span
+                          className={`text-xs font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
+                            card.cat === 'Penyakit'
+                              ? 'bg-[#FDECEC] text-[#9B2226]'
+                              : card.cat === 'Vertebrata'
+                                ? 'bg-[#FEF3C7] text-[#B45309]'
+                                : 'bg-[#EEF5E9] text-[#2C4A1E]'
+                          }`}
+                        >
+                          {card.cat}
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#57534E] text-left sm:text-right min-w-0 break-words">
+                          {card.part}
+                        </span>
+                      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <p>
-              <strong className="text-[#0F172A]">Kapan dianggap terbukti:</strong>{' '}
-              <FormattedRichText text={activeTreatment.confirm} />
-            </p>
-            <p>
-              <strong className="text-[#0F172A]">Langkah cepat:</strong>{' '}
-              <FormattedRichText text={activeTreatment.quick} />
-            </p>
-            <p>
-              <strong className="text-[#0F172A]">Hayati atau biologis:</strong>{' '}
-              <FormattedRichText text={activeTreatment.bioDetail || activeTreatment.bio} />
-            </p>
-            <p>
-              <strong className="text-[#0F172A]">Fisik dan mekanis:</strong>{' '}
-              <FormattedRichText text={activeTreatment.mech} />
-            </p>
-          </div>
+                      <h3 className="text-base sm:text-lg font-extrabold text-[#141815] leading-snug">
+                        {card.name}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[#141815]/90 leading-relaxed">
+                        <strong>Pembeda:</strong> {card.diff}
+                      </p>
+                      <p className="pt-2 border-t border-[#E5E2D9] text-xs text-[#2C4A1E] leading-relaxed">
+                        <strong>Penanganan awal:</strong> {card.action}
+                      </p>
+                    </div>
 
-          <div className="pt-3 border-t border-slate-200 space-y-2">
-            <div>
-              <strong className="text-[#9B2226]">Kimiawi (opsi terakhir):</strong>{' '}
-              <FormattedRichText text={activeTreatment.chem} />
-            </div>
-            {activeTreatment.chemContact && (
-              <div>
-                <strong className="text-[#0F172A]">Kontak / protektan / ingesti:</strong>{' '}
-                <FormattedRichText text={activeTreatment.chemContact} />
-              </div>
-            )}
-            {activeTreatment.chemSystemic && (
-              <div>
-                <strong className="text-[#0F172A]">Sistemik / penetran:</strong>{' '}
-                <FormattedRichText text={activeTreatment.chemSystemic} />
-              </div>
-            )}
-            {activeTreatment.chemCaution && (
-              <div>
-                <strong className="text-[#0F172A]">Batasan penting:</strong>{' '}
-                <FormattedRichText text={activeTreatment.chemCaution} />
-              </div>
-            )}
-            {mode === 'expert' && (
-              <>
-                <div>
-                  <strong className="text-[#0F172A]">Rotasi / MoA (IRAC / FRAC):</strong>{' '}
-                  <FormattedRichText text={activeTreatment.moa || activeTreatment.irac} />. Jangan mengulang bahan aktif satu-situs terus-menerus dan jangan memakai produk tanpa label sah pada sawit.
+                    <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      {checkedIndices.length > 0 && (
+                        <span
+                          className={`text-xs font-bold px-2.5 py-1 rounded-md border self-start sm:self-auto ${
+                            evalResult.chemicalUnlocked
+                              ? 'bg-[#EEF5E9] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                              : 'bg-[#FEF3C7] border-[#D97706]/50 text-[#92400E]'
+                          }`}
+                        >
+                          {checkedIndices.length} ceklis · Skor {evalResult.score}/{evalResult.threshold}
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => toggleExpandOpt(id)}
+                        aria-expanded={isExpanded}
+                        className={`w-full sm:w-auto sm:ml-auto justify-center min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-colors ${
+                          isExpanded
+                            ? 'bg-[#F4F3EE] border border-[#E5E2D9] text-[#141815] hover:bg-[#E5E2D9]/60'
+                            : 'bg-[#2C4A1E] hover:bg-[#3D632B] text-white'
+                        }`}
+                      >
+                        <span>
+                          {isExpanded ? 'Tutup Verifikasi PHT' : 'Checklist & Gerbang PHT'}
+                        </span>
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 shrink-0" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                {activeTreatment.sources && (
-                  <div>
-                    <strong className="text-[#0F172A]">Sumber ringkas:</strong>{' '}
-                    <FormattedRichText text={activeTreatment.sources} />
+
+                {/* Inline Expandable Verification Checklist + Chemical Gate + PHT Protocol */}
+                {isExpanded && (
+                  <div className="border-t border-[#E5E2D9] bg-[#FAFAF7] p-4 sm:p-5 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5E2D9]">
+                      <div>
+                        <h4 className="text-sm sm:text-base font-extrabold text-[#141815]">
+                          Checklist Verifikasi &amp; Gerbang Kimiawi PHT — {card.name}
+                        </h4>
+                        <p className="text-xs text-[#57534E]">
+                          Opsi kimiawi (IRAC / FRAC) hanya terbuka bila bukti tanda kunci &amp; ambang sensus 20 tanaman terpenuhi.
+                        </p>
+                      </div>
+                      <span className="font-mono text-xs font-bold text-[#2C4A1E] bg-[#EEF5E9] px-2.5 py-1 rounded-md self-start">
+                        {activeTreatment.badge}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                      {/* Left: Checkboxes */}
+                      <div className="lg:col-span-6 space-y-2.5">
+                        {card.checks.map((chk, origIndex) => {
+                          if (mode !== 'expert' && chk.expert) return null;
+                          const isChecked = checkedIndices.includes(origIndex);
+                          const isRequiredSign = card.requiredAny.includes(origIndex);
+                          return (
+                            <label
+                              key={`${id}-${origIndex}`}
+                              className={`flex items-start gap-3 min-h-[46px] p-3 rounded-xl border-[1.5px] cursor-pointer transition-colors ${
+                                isChecked
+                                  ? 'bg-[#EEF5E9] border-[#2C4A1E]'
+                                  : 'bg-white border-[#E5E2D9] hover:border-[#B45309]/60'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => handleToggleCheck(id, origIndex)}
+                                className="w-5 h-5 mt-0.5 shrink-0 accent-[#2C4A1E]"
+                              />
+                              <span className="text-xs sm:text-sm text-[#141815] leading-snug min-w-0 flex-1 break-words">
+                                <span className="font-semibold block">{chk.t}</span>
+                                <span className="text-[11px] text-[#57534E] block mt-1 tabular-nums">
+                                  Bobot bukti: {chk.w}
+                                  {isRequiredSign ? ' · Tanda kunci wajib' : ''}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      {/* Right: Live Result, Gate Status & Save Log */}
+                      <div className="lg:col-span-6 space-y-3.5">
+                        <div
+                          role="status"
+                          aria-live="polite"
+                          className={`p-3.5 rounded-xl border-[1.5px] space-y-1.5 ${
+                            evalResult.tier === 'high'
+                              ? 'bg-[#EEF5E9] border-[#2C4A1E] text-[#2C4A1E]'
+                              : evalResult.tier === 'mid'
+                                ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E]'
+                                : 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                              {evalResult.chemicalUnlocked ? (
+                                <Unlock className="w-5 h-5 shrink-0" />
+                              ) : evalResult.tier === 'mid' ? (
+                                <AlertTriangle className="w-5 h-5 shrink-0" />
+                              ) : (
+                                <Lock className="w-5 h-5 shrink-0" />
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-sm font-extrabold break-words">{evalResult.status}</div>
+                                <div className="text-xs font-semibold break-words">{card.name}</div>
+                              </div>
+                            </div>
+                            <div className="text-right tabular-nums shrink-0">
+                              <div className="text-[10px] font-bold uppercase">Skor / Ambang</div>
+                              <div className="font-mono text-lg font-extrabold">
+                                {evalResult.score} / {evalResult.threshold}
+                              </div>
+                            </div>
+                          </div>
+                          <p className="text-xs sm:text-sm font-medium">{evalResult.message}</p>
+                        </div>
+
+                        <div
+                          className={`p-3.5 rounded-xl border text-xs font-bold ${
+                            evalResult.chemicalUnlocked
+                              ? 'bg-[#EEF5E9] border-[#2C4A1E] text-[#2C4A1E]'
+                              : 'bg-[#FDECEC] border-[#9B2226]/50 text-[#9B2226]'
+                          }`}
+                        >
+                          <strong>Status gerbang kontrol kimiawi:</strong>{' '}
+                          {evalResult.chemicalUnlocked
+                            ? 'Terbuka sebagai opsi terakhir sesuai ambang & rotasi IRAC/FRAC di bawah.'
+                            : 'Terkunci. Lakukan sensus 20 tanaman, mekanis/sanitasi, atau agens hayati terlebih dahulu.'}
+                        </div>
+
+                        {mode === 'expert' && (
+                          <div className="p-3.5 rounded-xl bg-white border border-[#E5E2D9] text-xs text-[#141815] leading-relaxed space-y-1">
+                            <div>
+                              <strong>Catatan teknis:</strong> {card.notes}
+                            </div>
+                            <div>
+                              <strong>Strategi bahan aktif:</strong> {card.chem}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="p-3.5 rounded-xl bg-white border border-[#E5E2D9] space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleCaptureLiveGps(id)}
+                              disabled={gpsLoadingId === id}
+                              className={`min-h-[42px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 max-w-full text-left ${
+                                hasGps
+                                  ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                                  : 'bg-[#FAFAF7] border-[#E5E2D9] text-[#141815] hover:bg-[#F4F3EE]'
+                              }`}
+                            >
+                              <MapPin className="w-4 h-4 shrink-0" />
+                              <span className="break-words min-w-0">
+                                {gpsLoadingId === id
+                                  ? 'Mencari GPS...'
+                                  : hasGps
+                                    ? `GPS (${gpsSource === 'device' ? 'Lapangan' : 'Petak'}): ${photoCoords}`
+                                    : 'Ambil GPS Lapangan'}
+                              </span>
+                            </button>
+
+                            <label className="min-h-[42px] px-3 py-1.5 rounded-xl border border-[#E5E2D9] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] flex items-center gap-1.5 cursor-pointer">
+                              <Camera className="w-4 h-4 shrink-0" />
+                              <span>{localPhoto ? 'Ganti Foto OPT' : 'Foto Bukti OPT'}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                onChange={(e) => {
+                                  void handlePhotoSelect(id, e);
+                                }}
+                                className="sr-only"
+                              />
+                            </label>
+                          </div>
+
+                          {gpsNotice && (
+                            <p className="text-[11px] font-medium text-[#57534E]">{gpsNotice}</p>
+                          )}
+
+                          {photoError && (
+                            <p className="text-xs font-semibold text-[#9B2226]">{photoError}</p>
+                          )}
+
+                          {isValidFieldPhotoUrl(localPhoto) && (
+                            <div className="flex items-center gap-3 p-2 rounded-xl bg-[#FAFAF7] border border-[#E5E2D9]">
+                              <img
+                                src={localPhoto}
+                                alt={`Foto bukti lapangan OPT ${card.name}`}
+                                className="w-16 h-16 object-cover rounded-lg border border-[#D6D2C5] shrink-0"
+                              />
+                              <div className="min-w-0 flex-1 text-[11px] text-[#57534E]">
+                                Foto bukti tersimpan aman di perangkat (terkompresi, tidak membebani kuota cloud).
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemovePhoto(id)}
+                                aria-label={`Hapus foto bukti OPT ${card.name}`}
+                                className="min-h-[34px] min-w-[34px] rounded-lg border border-[#E5E2D9] hover:bg-[#FDECEC] text-[#9B2226] flex items-center justify-center shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+
+                          <input
+                            type="text"
+                            value={notes}
+                            onChange={(e) => onUpdateCardDraft(id, { notes: e.target.value })}
+                            placeholder={`Catatan pengamatan ${activeTreatment.name} (mis. 5 dari 20 tanaman sampel pola W)`}
+                            className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#E5E2D9] bg-[#FAFAF7] text-xs sm:text-sm"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => handleSaveToFieldLog(id)}
+                            disabled={checkedIndices.length === 0}
+                            className="w-full min-h-[46px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+                          >
+                            <CalendarClock className="w-4 h-4 shrink-0" />
+                            <span>Simpan Temuan {activeTreatment.name} ke Field Log</span>
+                          </button>
+
+                          {savedMsg && (
+                            <div className="p-2.5 rounded-xl bg-[#EEF5E9] border border-[#2C4A1E]/40 text-xs font-bold text-[#2C4A1E] flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 shrink-0" />
+                              <span>{savedMsg}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Integrated PHT Action Protocol Directly Inside the Same Card */}
+                    <div className="p-4 rounded-xl bg-white border border-[#E5E2D9] space-y-3 text-xs sm:text-sm">
+                      <div className="font-extrabold text-[#141815]">
+                        Protokol Pengendalian Terpadu (PHT) — {activeTreatment.name}
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[#57534E] leading-relaxed">
+                        <p>
+                          <strong className="text-[#141815]">Ambang ekonomi:</strong> {activeTreatment.threshold}
+                        </p>
+                        <p>
+                          <strong className="text-[#141815]">Langkah cepat pertama:</strong> {activeTreatment.firstAction}
+                        </p>
+                        <p>
+                          <strong className="text-[#141815]">Pengendalian hayati / kultural:</strong> {activeTreatment.bio}
+                        </p>
+                        <p>
+                          <strong className="text-[#141815]">Rotasi resistensi (IRAC/FRAC):</strong> {activeTreatment.rotation}
+                        </p>
+                      </div>
+                      <div className="pt-2.5 border-t border-[#E5E2D9] space-y-2">
+                        <p className="text-[#9B2226]">
+                          <strong>Rekomendasi kimiawi (bila melewati ambang):</strong> {activeTreatment.chem}
+                        </p>
+                        <div className="p-2.5 rounded-lg bg-[#FDECEC] text-[#9B2226] text-xs flex items-start gap-2">
+                          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                          <span>
+                            <strong>Keamanan &amp; PHI:</strong> {activeTreatment.safety}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
-              </>
-            )}
-          </div>
-
-          <p>
-            <strong className="text-[#0F172A]">Pencegahan:</strong>{' '}
-            <FormattedRichText text={activeTreatment.prevent} />
-          </p>
-          {mode === 'expert' && activeTreatment.evidence && (
-            <p className="text-[#1B4332]">
-              <strong>Tingkat bukti:</strong>{' '}
-              <FormattedRichText text={activeTreatment.evidence} />
-            </p>
-          )}
-        </article>
-      </section>
-
-      {/* Differential Comparison Table */}
-      <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] overflow-hidden">
-        <div className="p-5 border-b border-slate-200">
-          <h3 className="text-lg font-extrabold text-[#0F172A]">
-            Tabel Pembeda Gejala: Hara vs Hama atau Penyakit
-          </h3>
-        </div>
-        <div className="px-4 py-2 text-[11px] font-medium text-slate-500 bg-slate-50 border-b border-slate-200 sm:hidden">
-          Geser tabel ke samping untuk melihat seluruh kolom &rarr;
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left border-collapse text-xs sm:text-sm">
-            <thead>
-              <tr className="bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                <th className="px-4 py-3">Gejala terlihat</th>
-                <th className="px-4 py-3">Dugaan hara</th>
-                <th className="px-4 py-3">Dugaan hama atau penyakit</th>
-                <th className="px-4 py-3">Pembeda lapang yang lebih aman</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {HAMA_COMPARISON_ROWS.map((row) => (
-                <tr key={row[0]} className="hover:bg-slate-50/75 align-top">
-                  <td className="px-4 py-3 font-bold text-[#0F172A]">{row[0]}</td>
-                  <td className="px-4 py-3 text-slate-700">{row[1]}</td>
-                  <td className="px-4 py-3 text-[#9B2226] font-semibold">{row[2]}</td>
-                  <td className="px-4 py-3 text-slate-700">{row[3]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Key Messages for Farmers */}
-      <section className="bg-white rounded-2xl border-[1.5px] border-[#CBD5E1] p-5 space-y-3">
-        <h3 className="text-lg font-extrabold text-[#0F172A]">
-          Pesan Penting untuk Petani
-        </h3>
-        <ul className="space-y-2 list-disc list-inside text-sm text-slate-700 leading-relaxed">
-          {HAMA_FARMER_MESSAGES.map((msg, i) => (
-            <li key={i}>{msg}</li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Scientific Audit & Image Status Notes (after Key Messages) */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-5">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="p-4 rounded-xl bg-sky-50 text-xs sm:text-sm text-slate-800 leading-relaxed">
-            <strong className="text-sky-950 block mb-1">Audit ilmiah v1.8</strong>
-            Daftar OPT diperluas menjadi 13 organisme yang terdokumentasi di Indonesia. Nama penyakit berbasis gejala tidak dianggap sebagai identifikasi patogen. Untuk bercak daun dan busuk pucuk, konfirmasi etiologi diperlukan sebelum memilih fungisida.
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#FDF6E7] text-xs sm:text-sm text-[#7A5512] leading-relaxed">
-            <strong className="block mb-1">Status lima gambar OPT baru</strong>
-            Gambar <em>Curvularia</em>, antraknosa, <em>Tirathaba</em>, tikus dan <em>Rhabdocelus</em> adalah ilustrasi diagnostik realistik untuk membantu pengenalan gejala. Gambar tidak boleh dipakai sebagai bukti tunggal identifikasi spesies atau etiologi.
-          </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     </div>
