@@ -25,7 +25,7 @@ function getHealthPinColors(status: 'HIJAU' | 'KUNING' | 'MERAH') {
   if (status === 'KUNING') {
     return { background: '#B45309', borderColor: '#78350F', glyphColor: '#FFFFFF' };
   }
-  return { background: '#2C4A1E', borderColor: '#1E3414', glyphColor: '#FFFFFF' };
+  return { background: '#1C5D24', borderColor: '#1E3414', glyphColor: '#FFFFFF' };
 }
 
 const InnerRadarMap: React.FC<{
@@ -136,14 +136,14 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
         className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 bg-[#FAFAF7] hover:bg-[#F4F3EE] text-left transition-colors"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <MapIcon className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+          <MapIcon className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="font-display text-base font-bold text-[#141815]">
               Peta Sebaran Petak &amp; Radar Kesehatan OPT
             </h2>
             <p className="text-xs text-[#57534E] mt-0.5 tabular-nums">
               {geoRows.length} dari {rows.length} petak memiliki koordinat GPS ·{' '}
-              <span className="font-bold text-[#2C4A1E]">{counts.HIJAU} Optimal</span> ·{' '}
+              <span className="font-bold text-[#1C5D24]">{counts.HIJAU} Optimal</span> ·{' '}
               <span className="font-bold text-[#B45309]">{counts.KUNING} Perhatian</span> ·{' '}
               <span className="font-bold text-[#9B2226]">{counts.MERAH} Kritis/OPT</span>
             </p>
@@ -190,7 +190,7 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                       <span
                         className={`text-xs font-extrabold ${
                           selectedRow.metrics.healthStatus === 'HIJAU'
-                            ? 'text-[#2C4A1E]'
+                            ? 'text-[#1C5D24]'
                             : selectedRow.metrics.healthStatus === 'KUNING'
                               ? 'text-[#B45309]'
                               : 'text-[#9B2226]'
@@ -212,7 +212,7 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onInspectBlock(selectedRow.block.id)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-xs font-bold whitespace-nowrap shrink-0"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-xs font-bold whitespace-nowrap shrink-0"
                   >
                     Buka Petak Ini
                   </button>
@@ -228,7 +228,7 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                       ? 'bg-[#9B2226]'
                       : row.metrics.healthStatus === 'KUNING'
                         ? 'bg-[#B45309]'
-                        : 'bg-[#2C4A1E]';
+                        : 'bg-[#1C5D24]';
                   return (
                     <button
                       key={row.block.id}
@@ -236,7 +236,7 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                       onClick={() => setSelectedId(row.block.id)}
                       className={`min-h-[36px] px-3 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                         active
-                          ? 'bg-[#2C4A1E] text-white border-[#2C4A1E]'
+                          ? 'bg-[#1C5D24] text-white border-[#1C5D24]'
                           : 'bg-white text-[#141815] border-[#D6D2C5] hover:bg-[#F4F3EE]'
                       }`}
                     >

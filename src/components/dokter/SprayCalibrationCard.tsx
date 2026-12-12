@@ -58,7 +58,7 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({ bloc
         className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 bg-[#FAFAF7] hover:bg-[#F4F3EE] text-left transition-colors"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <Droplets className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+          <Droplets className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-extrabold text-[#141815]">
               Kalkulator Dosis Tangki Semprot PHT (14L / 16L / 20L)
@@ -78,7 +78,7 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({ bloc
 
       {expanded && (
         <div className="p-4 sm:p-5 border-t border-[#E5E2D9] space-y-4">
-          <div className="text-xs text-[#2C4A1E] bg-[#EEF4EA] border border-[#2C4A1E]/25 rounded-xl px-3.5 py-2.5">
+          <div className="text-xs text-[#1C5D24] bg-[#EEF4EA] border border-[#1C5D24]/25 rounded-xl px-3.5 py-2.5">
             <strong>Rekomendasi Volume Semprot Otomatis:</strong> {recVolume.reason}
           </div>
 
@@ -167,8 +167,8 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({ bloc
 
           {/* Calculation Results */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 [&>div]:min-w-0">
-            <div className="p-3.5 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/25">
-              <div className="text-[11px] font-bold text-[#2C4A1E] uppercase">
+            <div className="p-3.5 rounded-xl bg-[#EEF4EA] border border-[#1C5D24]/25">
+              <div className="text-[11px] font-bold text-[#1C5D24] uppercase">
                 Takaran per Tangki ({result.tankVolumeL} L)
               </div>
               <div className="text-xl font-extrabold text-[#141815] mt-1 font-mono tabular-nums">

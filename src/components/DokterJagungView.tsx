@@ -253,7 +253,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                 onClick={() => updateDraft((prev) => ({ ...prev, activeSubTab: tab.id }))}
                 className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 flex-1 sm:flex-none transition-colors ${
                   active
-                    ? 'bg-[#2C4A1E] text-white'
+                    ? 'bg-[#1C5D24] text-white'
                     : 'text-[#57534E] hover:bg-[#F4F3EE]'
                 }`}
               >
@@ -331,7 +331,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               {availableSeasons.length > 1 && (
                 <div className="flex items-center gap-1.5 bg-[#FAFAF7] border border-[#D6D2C5] rounded-lg px-2.5 min-h-[36px]">
-                  <Calendar className="w-3.5 h-3.5 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                  <Calendar className="w-3.5 h-3.5 text-[#1C5D24] shrink-0" aria-hidden="true" />
                   <label htmlFor="dokter-season-select" className="sr-only">
                     Pilih Musim Tanam Field Log
                   </label>
@@ -355,7 +355,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                   onClick={handleDownloadFieldLogCsv}
                   className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#2C4A1E]" aria-hidden="true" />
+                  <Download className="w-3.5 h-3.5 text-[#1C5D24]" aria-hidden="true" />
                   <span>Ekspor CSV</span>
                 </button>
               )}
@@ -383,7 +383,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                     onClick={() => setLogFilter(item.id)}
                     className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
                       logFilter === item.id
-                        ? 'bg-[#2C4A1E] text-white border-[#2C4A1E]'
+                        ? 'bg-[#1C5D24] text-white border-[#1C5D24]'
                         : 'bg-[#FAFAF7] text-[#57534E] border-[#E5E2D9] hover:bg-[#F4F3EE]'
                     }`}
                   >
@@ -449,7 +449,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                           <span
                             className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
                               isResolved
-                                ? 'bg-[#EEF5E9] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                                ? 'bg-[#EEF5E9] border-[#1C5D24]/40 text-[#1C5D24]'
                                 : 'bg-[#FEF3C7] border-[#D97706]/50 text-[#92400E]'
                             }`}
                           >
@@ -472,7 +472,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                     <span
                       className={`text-xs font-extrabold tabular-nums shrink-0 ${
                         rep.gate_tier === 'VERIFIED_FIELD_SCREENING'
-                          ? 'text-[#2C4A1E]'
+                          ? 'text-[#1C5D24]'
                           : rep.gate_tier === 'PROVISIONAL_HYPOTHESIS'
                             ? 'text-[#B45309]'
                             : 'text-[#9B2226]'
@@ -492,7 +492,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                   )}
 
                   {isResolved && (rep.resolved_at || rep.resolution_note) && (
-                    <div className="text-xs text-[#2C4A1E] bg-[#EEF5E9] border border-[#2C4A1E]/25 rounded-lg px-3 py-1.5">
+                    <div className="text-xs text-[#1C5D24] bg-[#EEF5E9] border border-[#1C5D24]/25 rounded-lg px-3 py-1.5">
                       <strong>Ditandai terkendali{rep.resolved_at ? ` (${rep.resolved_at})` : ''}:</strong>{' '}
                       {rep.resolution_note || 'Kondisi telah tertangani di lapangan.'}
                     </div>
@@ -505,7 +505,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                         value={editingNotesValue}
                         onChange={(e) => setEditingNotesValue(e.target.value)}
                         aria-label={`Ubah catatan laporan ${disp.title}`}
-                        className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[38px] px-3 rounded-lg border border-[#2C4A1E] text-xs bg-[#FAFAF7]"
+                        className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[38px] px-3 rounded-lg border border-[#1C5D24] text-xs bg-[#FAFAF7]"
                       />
                       <button
                         type="button"
@@ -515,7 +515,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                           }
                           setEditingNotesId(null);
                         }}
-                        className="min-h-[38px] px-3 rounded-lg bg-[#2C4A1E] text-white text-xs font-bold"
+                        className="min-h-[38px] px-3 rounded-lg bg-[#1C5D24] text-white text-xs font-bold"
                       >
                         Simpan Catatan
                       </button>
@@ -537,7 +537,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                         onChange={(e) => setResolutionNoteInput(e.target.value)}
                         placeholder="Catatan penanganan (mis. Sudah aplikasi insektisida emamektin, ulat berhenti)"
                         aria-label={`Catatan penyelesaian untuk ${disp.title}`}
-                        className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[38px] px-3 rounded-lg border border-[#2C4A1E] text-xs bg-[#FAFAF7]"
+                        className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[38px] px-3 rounded-lg border border-[#1C5D24] text-xs bg-[#FAFAF7]"
                       />
                       <button
                         type="button"
@@ -553,7 +553,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                           setResolvingId(null);
                           setResolutionNoteInput('');
                         }}
-                        className="min-h-[38px] px-3 rounded-lg bg-[#2C4A1E] text-white text-xs font-bold"
+                        className="min-h-[38px] px-3 rounded-lg bg-[#1C5D24] text-white text-xs font-bold"
                       >
                         Konfirmasi Terkendali
                       </button>
@@ -582,7 +582,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                                 setResolutionNoteInput(rep.resolution_note ?? '');
                                 setEditingNotesId(null);
                               }}
-                              className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#2C4A1E]/40 bg-[#EEF5E9] hover:bg-[#E1ECE0] text-xs font-bold text-[#2C4A1E] flex items-center gap-1"
+                              className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#1C5D24]/40 bg-[#EEF5E9] hover:bg-[#E1ECE0] text-xs font-bold text-[#1C5D24] flex items-center gap-1"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Tandai Terkendali</span>

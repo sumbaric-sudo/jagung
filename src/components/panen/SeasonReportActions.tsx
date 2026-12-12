@@ -12,6 +12,7 @@ import {
   buildFarmerSeasonCsv,
   buildWhatsAppSeasonSummary,
 } from '../../utils/reportExport';
+import { BrandEmblem } from '../BrandLogo';
 
 interface SeasonReportActionsProps {
   block: BlockProfile;
@@ -109,7 +110,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
               onClick={handlePrint}
               className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Printer className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+              <Printer className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
               <span>Cetak / PDF</span>
             </button>
 
@@ -120,12 +121,12 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
-                  <span className="text-[#2C4A1E]">Ringkasan Tersalin</span>
+                  <Check className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
+                  <span className="text-[#1C5D24]">Ringkasan Tersalin</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                  <Copy className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
                   <span>Salin Ringkasan WA</span>
                 </>
               )}
@@ -134,7 +135,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             <button
               type="button"
               onClick={handleDownloadCsv}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Unduh CSV</span>
@@ -170,12 +171,17 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
 
       {/* Dedicated Print-Only Formal Season Report */}
       <article className="hidden print:block bg-white text-[#141815] p-2 space-y-4">
-        <div className="border-b-2 border-[#141815] pb-3 flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-extrabold">LAPORAN AGRONOMI &amp; BUKU KAS USAHA TANI JAGUNG</h1>
-            <p className="text-xs text-[#57534E] mt-0.5">
-              Buku Pintar Jagung · Musim Tanam {seasonNumber} · Dicetak {todayStr}
-            </p>
+        <div className="border-b-2 border-[#1C5D24] pb-3 flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <BrandEmblem size="lg" framed={false} />
+            <div>
+              <h1 className="text-xl font-extrabold text-[#1C5D24]">
+                LAPORAN AGRONOMI &amp; BUKU KAS USAHA TANI JAGUNG
+              </h1>
+              <p className="text-xs text-[#57534E] mt-0.5">
+                Jagung Pintar (Budidaya Jagung Presisi) · Musim Tanam {seasonNumber} · Dicetak {todayStr}
+              </p>
+            </div>
           </div>
           <div className="text-right text-xs">
             <div className="font-bold">{block.block_name}</div>

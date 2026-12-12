@@ -200,7 +200,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
       {/* Banner 5 Langkah Validasi Jagung */}
       <section className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 space-y-5">
         <div className="flex items-center gap-2.5 text-[#141815]">
-          <ClipboardCheck className="w-6 h-6 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+          <ClipboardCheck className="w-6 h-6 text-[#1C5D24] shrink-0" aria-hidden="true" />
           <h2 className="text-xl font-extrabold">
             Protokol 5 Langkah Validasi Lapangan Jagung
           </h2>
@@ -233,7 +233,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
                 {cp.detail}
               </p>
-              <div className="text-[11px] font-semibold text-[#2C4A1E] pt-1">
+              <div className="text-[11px] font-semibold text-[#1C5D24] pt-1">
                 Saran foto: {cp.photoHint}
               </div>
             </div>
@@ -245,7 +245,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
       {block && onSaveDiagnosticReport && (
         <section className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-2.5 text-[#141815]">
-            <Microscope className="w-5 h-5 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <Microscope className="w-5 h-5 text-[#1C5D24] shrink-0" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-extrabold">
                 Pencatat Bukti Lapangan Terstruktur (Sensus 5 Langkah)
@@ -324,7 +324,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                     key={chk.id}
                     className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-sm ${
                       checked
-                        ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 font-semibold text-[#2C4A1E]'
+                        ? 'bg-[#EEF4EA] border-[#1C5D24]/40 font-semibold text-[#1C5D24]'
                         : 'bg-white border-[#E5E2D9] text-[#57534E]'
                     }`}
                   >
@@ -332,7 +332,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleDiffCheck(chk.id)}
-                      className="w-4 h-4 accent-[#2C4A1E]"
+                      className="w-4 h-4 accent-[#1C5D24]"
                     />
                     <span>{chk.label}</span>
                   </label>
@@ -342,10 +342,10 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-            <div className="p-4 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/30 space-y-2 text-xs sm:text-sm">
+            <div className="p-4 rounded-xl bg-[#EEF4EA] border border-[#1C5D24]/30 space-y-2 text-xs sm:text-sm">
               <div className="flex items-center justify-between">
-                <strong className="text-[#2C4A1E]">Skor Kelengkapan Bukti</strong>
-                <span className="text-lg font-extrabold text-[#2C4A1E] tabular-nums">
+                <strong className="text-[#1C5D24]">Skor Kelengkapan Bukti</strong>
+                <span className="text-lg font-extrabold text-[#1C5D24] tabular-nums">
                   {evidenceResult.totalScore}%
                 </span>
               </div>
@@ -377,7 +377,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                   disabled={gpsLoading}
                   className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 max-w-full text-left ${
                     photoCoords
-                      ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                      ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
                       : 'bg-white border-[#D6D2C5] text-[#141815]'
                   }`}
                 >
@@ -440,13 +440,13 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               <button
                 type="button"
                 onClick={handleSaveObservation}
-                className="w-full min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center justify-center gap-2"
+                className="w-full min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold flex items-center justify-center gap-2"
               >
                 <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Simpan Hasil Validasi ke Field Log</span>
               </button>
               {savedMsg && (
-                <div className="p-2.5 rounded-lg bg-[#EEF4EA] border border-[#2C4A1E]/40 text-xs font-bold text-[#2C4A1E] flex items-center gap-2">
+                <div className="p-2.5 rounded-lg bg-[#EEF4EA] border border-[#1C5D24]/40 text-xs font-bold text-[#1C5D24] flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{savedMsg}</span>
                 </div>
@@ -459,7 +459,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
       {/* Referensi Ilmiah Jagung */}
       <section className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 space-y-4">
         <div className="flex items-center gap-2.5 text-[#141815]">
-          <BookOpen className="w-6 h-6 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+          <BookOpen className="w-6 h-6 text-[#1C5D24] shrink-0" aria-hidden="true" />
           <div>
             <h2 className="text-lg font-extrabold">Acuan Agronomi &amp; Proteksi Jagung</h2>
             <p className="text-xs sm:text-sm text-[#57534E] mt-0.5">

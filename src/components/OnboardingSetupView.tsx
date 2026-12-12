@@ -19,6 +19,7 @@ import {
 import type { UserCoordinates } from '../store/useFarmStore';
 import { GardenLocationPicker } from './GardenLocationPicker';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
+import { BrandEmblem } from './BrandLogo';
 import { fetchOpenMeteoWeather } from '../utils/weatherService';
 import type {
   BlockProfile,
@@ -132,10 +133,13 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     return (
       <div className="min-h-dvh bg-[#FAFAF7] flex items-center justify-center p-4 sm:p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="max-w-md w-full bg-white rounded-2xl border border-[#E5E2D9] p-6 sm:p-8 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-[#2C4A1E] text-white flex items-center justify-center mx-auto">
-            <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
+          <div className="relative w-16 h-16 mx-auto flex items-center justify-center">
+            <BrandEmblem size="xl" />
+            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#1C5D24] text-white flex items-center justify-center border-2 border-white">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            </span>
           </div>
-          <h1 className="text-lg font-extrabold text-[#141815]">Buku Pintar Jagung</h1>
+          <h1 className="font-display text-xl font-extrabold text-[#1C5D24]">Jagung Pintar</h1>
           <p className="text-sm text-[#57534E]">
             Menyiapkan data petak lahan jagung dan profil akun Google Anda...
           </p>
@@ -283,9 +287,9 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     <div className="min-h-dvh bg-[#FAFAF7] flex flex-col justify-between px-3 sm:px-4 md:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="max-w-2xl w-full mx-auto space-y-5 my-auto">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#57534E]">
-          <div className="flex flex-wrap items-center gap-1.5 font-semibold min-w-0">
-            <Sprout className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
-            <span className="text-[#2C4A1E] font-extrabold shrink-0">Buku Pintar Jagung</span>
+          <div className="flex flex-wrap items-center gap-2 font-semibold min-w-0">
+            <BrandEmblem size="sm" />
+            <span className="font-display text-sm text-[#1C5D24] font-extrabold shrink-0">Jagung Pintar</span>
             <span aria-hidden="true">·</span>
             <span className="break-all">{userEmail || userDisplayName}</span>
           </div>
@@ -295,7 +299,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenResearcherAuth}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white font-bold flex items-center gap-1.5 text-left"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white font-bold flex items-center gap-1.5 text-left"
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Pemantauan Peneliti / Owner</span>
@@ -324,7 +328,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   : 'Lengkapi Data Petak Lahan Jagung'}
               </h1>
             </div>
-            <div className="w-11 h-11 rounded-2xl bg-[#EEF4EA] border border-[#2C4A1E]/25 text-[#2C4A1E] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#EEF4EA] border border-[#1C5D24]/25 text-[#1C5D24] flex items-center justify-center shrink-0">
               {!locationConfigured ? (
                 <MapPin className="w-5 h-5" aria-hidden="true" />
               ) : (
@@ -344,7 +348,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   type="button"
                   onClick={handleActivateLocation}
                   disabled={detectingLoc}
-                  className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-60 text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2.5 transition-colors"
+                  className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-60 text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2.5 transition-colors"
                 >
                   {detectingLoc ? (
                     <>
@@ -363,7 +367,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   <div
                     className={`rounded-xl border p-4 space-y-2 ${
                       weatherPreview.status === 'OPTIMAL'
-                        ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                        ? 'bg-[#EEF4EA] border-[#1C5D24]/40 text-[#1C5D24]'
                         : weatherPreview.status === 'HEAVY_RAIN'
                         ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
                         : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F]'
@@ -387,7 +391,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmWeather}
-                    className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
+                    className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
                   >
                     <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                     <span>
@@ -412,7 +416,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowManualWeather((v) => !v)}
-                  className="text-xs font-bold text-[#2C4A1E] underline"
+                  className="text-xs font-bold text-[#1C5D24] underline"
                 >
                   {showManualWeather
                     ? 'Sembunyikan pilihan cuaca manual'
@@ -424,7 +428,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSelectManualWeather('OPTIMAL', 48, 2)}
-                      className="min-h-[52px] p-3 rounded-xl border border-[#2C4A1E]/40 bg-[#EEF4EA] hover:bg-[#E1ECDC] text-[#2C4A1E] text-xs font-bold flex items-center justify-center gap-2"
+                      className="min-h-[52px] p-3 rounded-xl border border-[#1C5D24]/40 bg-[#EEF4EA] hover:bg-[#E1ECDC] text-[#1C5D24] text-xs font-bold flex items-center justify-center gap-2"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Lembap / Optimal</span>
@@ -455,7 +459,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 <button
                   type="button"
                   onClick={onBackToLocation}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#EAE7DE] text-xs font-bold text-[#2C4A1E] inline-flex items-center gap-1.5"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#EAE7DE] text-xs font-bold text-[#1C5D24] inline-flex items-center gap-1.5"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Ubah Lokasi &amp; Cuaca Setempat</span>
@@ -687,7 +691,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
+                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                 <span>Simpan Data Lahan &amp; Mulai Aplikasi</span>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { AlertTriangle, Lock, ShieldCheck, Wheat, Cloud, LogOut, X } from 'lucide-react';
+import { AlertTriangle, Lock, ShieldCheck, Cloud, LogOut, X } from 'lucide-react';
+import { BrandFullLockup } from './BrandLogo';
 
 interface AuthGateViewProps {
   isCheckingSession: boolean;
@@ -23,31 +24,24 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
   onSignOut,
 }) => {
   return (
-    <div className="min-h-dvh bg-[#FAFAF7] text-[#141815] flex flex-col justify-center items-center px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2.5">
-          <div className="w-12 h-12 rounded-2xl bg-[#2C4A1E] text-white flex items-center justify-center mx-auto">
-            <Wheat className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <div className="text-[11px] font-bold uppercase tracking-widest text-[#B45309]">
-            Maize Field Notebook · Agronomi Indonesia
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#2C4A1E]">
-            Buku Pintar Jagung
-          </h1>
-          <p className="text-xs sm:text-sm text-[#57534E] font-medium">
+    <div className="min-h-dvh bg-[#FAFAF7] text-[#141815] flex flex-col justify-center items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="w-full max-w-md space-y-5">
+        <div className="text-center space-y-2">
+          <BrandFullLockup />
+          <h1 className="sr-only">Jagung Pintar — Budidaya Jagung Presisi</h1>
+          <p className="text-xs sm:text-sm text-[#57534E] font-medium max-w-sm mx-auto">
             Sistem Pendukung Keputusan &amp; Manajemen Budidaya Jagung Berbasis Lapangan
           </p>
         </div>
 
         <section
           aria-labelledby="auth-gate-title"
-          className="bg-white rounded-2xl border border-[#E5E2D9] p-6 sm:p-7 space-y-5"
+          className="bg-white rounded-2xl border border-[#E5E2D9] p-6 sm:p-7 space-y-5 shadow-[0_1px_2px_rgba(20,24,21,0.04)]"
         >
           {isCheckingSession ? (
             <div className="py-10 text-center space-y-3">
               <div
-                className="w-8 h-8 border-[3px] border-[#2C4A1E]/20 border-t-[#2C4A1E] rounded-full animate-spin mx-auto"
+                className="w-8 h-8 border-[3px] border-[#1C5D24]/20 border-t-[#1C5D24] rounded-full animate-spin mx-auto"
                 aria-hidden="true"
               />
               <p className="text-sm font-semibold text-[#57534E]">
@@ -67,7 +61,7 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
                 <span>Ganti Akun Google</span>
@@ -86,19 +80,19 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
 
               <ul className="space-y-2.5 p-3.5 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] text-xs sm:text-sm text-[#141815]">
                 <li className="flex items-start gap-2.5">
-                  <Cloud className="w-4 h-4 text-[#3D632B] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Cloud className="w-4 h-4 text-[#2E7D32] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Otomatis membuat akun baru saat pertama kali masuk dengan Google.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-[#3D632B] shrink-0 mt-0.5" aria-hidden="true" />
+                  <ShieldCheck className="w-4 h-4 text-[#2E7D32] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Pemupukan berimbang BWD/PUTK, Dokter Jagung, konversi pipilan 14% KA, dan buku kas tersinkron ke cloud.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <Lock className="w-4 h-4 text-[#3D632B] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Lock className="w-4 h-4 text-[#2E7D32] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Kerahasiaan data antar-petani terjaga; dasbor pemantauan lintas petani tetap dilindungi akses Peneliti.
                   </span>
@@ -129,7 +123,7 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
                 type="button"
                 onClick={onSignInWithGoogle}
                 disabled={signingIn}
-                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-60 text-white text-sm sm:text-base font-bold flex items-center justify-center gap-3 transition-colors"
+                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-60 text-white text-sm sm:text-base font-bold flex items-center justify-center gap-3 transition-colors"
               >
                 <span className="w-6 h-6 rounded-lg bg-white flex items-center justify-center shrink-0">
                   <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">

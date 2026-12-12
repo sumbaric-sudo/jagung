@@ -63,7 +63,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
 
   const statusTone =
     economics.feasibilityStatus === 'LAYAK_UNTUNG'
-      ? 'bg-[#EEF4EA] text-[#2C4A1E] border-[#2C4A1E]/25'
+      ? 'bg-[#EEF4EA] text-[#1C5D24] border-[#1C5D24]/25'
       : economics.feasibilityStatus === 'RUGI_EVALUASI'
         ? 'bg-[#FDECEC] text-[#9B2226] border-[#9B2226]/30'
         : economics.feasibilityStatus === 'IMPAS_TIPIS'
@@ -83,7 +83,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
       <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Scale className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <Scale className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold text-[#141815]">
               Analisis Kelayakan Usaha Tani (MT {seasonNumber})
             </h2>
@@ -114,7 +114,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
                   {' · '}
                   <span
                     className={`font-bold ${
-                      bepGapTonHa >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                      bepGapTonHa >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                     }`}
                   >
                     {bepGapTonHa >= 0 ? `+${bepGapTonHa.toFixed(2)}` : bepGapTonHa.toFixed(2)} t/ha
@@ -141,7 +141,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
             <div
               className={`text-lg sm:text-xl font-extrabold mt-1 font-mono tabular-nums break-words ${
                 economics.rcRatio >= 1.15
-                  ? 'text-[#2C4A1E]'
+                  ? 'text-[#1C5D24]'
                   : economics.rcRatio > 0 && economics.rcRatio < 1
                     ? 'text-[#9B2226]'
                     : 'text-[#141815]'
@@ -162,7 +162,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
             <div className="text-[11px] font-bold text-[#57534E] uppercase">Margin / Hektare</div>
             <div
               className={`text-lg sm:text-xl font-extrabold mt-1 font-mono tabular-nums break-words ${
-                economics.marginPerHaIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                economics.marginPerHaIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
               }`}
             >
               {formatIdr(economics.marginPerHaIdr)}
@@ -330,7 +330,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
                   <div className="text-[11px] font-bold text-[#57534E] uppercase">
                     Opsi B · Jemur ke KA 14% (Bersih)
                   </div>
-                  <div className="text-lg font-extrabold text-[#2C4A1E] mt-1 font-mono tabular-nums">
+                  <div className="text-lg font-extrabold text-[#1C5D24] mt-1 font-mono tabular-nums">
                     {formatIdr(sim.dryNetRevenueIdr)}
                   </div>
                   <div className="text-[11px] text-[#57534E] mt-1 tabular-nums">
@@ -342,7 +342,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
                 <div
                   className={`p-3.5 rounded-xl border ${
                     sim.recommendation === 'JEMUR_14'
-                      ? 'bg-[#EEF4EA] border-[#2C4A1E]/35'
+                      ? 'bg-[#EEF4EA] border-[#1C5D24]/35'
                       : sim.recommendation === 'JUAL_BASAH'
                         ? 'bg-[#FEF3C7] border-[#B45309]/35'
                         : 'bg-[#F4F3EE] border-[#D6D2C5]'
@@ -360,7 +360,7 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
                   </div>
                   <div
                     className={`text-lg font-extrabold mt-1 font-mono tabular-nums ${
-                      sim.netAdvantageDryIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#92400E]'
+                      sim.netAdvantageDryIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#92400E]'
                     }`}
                   >
                     {sim.netAdvantageDryIdr >= 0 ? '+' : ''}

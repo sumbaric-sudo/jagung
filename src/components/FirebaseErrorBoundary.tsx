@@ -43,7 +43,7 @@ export class FirebaseErrorBoundary extends React.Component<
               onClick={() => {
                 this.setState({ hasError: false, message: '' });
               }}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center gap-2"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold flex items-center gap-2"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Muat Ulang Tampilan</span>

@@ -287,7 +287,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
         <div className="flex flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
           {availableSeasons.length > 1 && (
             <div className="flex items-center gap-1.5 bg-white border border-[#D6D2C5] rounded-xl px-3 min-h-[48px] w-full sm:w-auto">
-              <Calendar className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+              <Calendar className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
               <label htmlFor="panen-season-select" className="sr-only">
                 Pilih Musim Tanam
               </label>
@@ -317,7 +317,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           <button
             type="button"
             onClick={onOpenQuickHarvest}
-            className="w-full sm:w-auto justify-center min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto justify-center min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Catat Panen Jagung</span>
@@ -328,7 +328,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       {role === 'farmer_binaan' && onRequestResearcherAccess && (
         <div className="no-print rounded-xl border border-[#E5E2D9] bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 text-xs text-[#57534E]">
-            <Lock className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <Lock className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
             <span>
               <strong className="text-[#141815]">Kerahasiaan Terjaga:</strong> Anda hanya melihat catatan panen &amp; kas milik lahan Anda sendiri.
             </span>
@@ -336,7 +336,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           <button
             type="button"
             onClick={onRequestResearcherAccess}
-            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#EAE7DE] text-xs font-bold text-[#2C4A1E] flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#EAE7DE] text-xs font-bold text-[#1C5D24] flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0"
           >
             <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Akses Peneliti (Password)</span>
@@ -362,7 +362,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
             <div className="text-xs font-bold text-[#57534E] uppercase">
               Total Pemasukan (MT {selectedSeason})
             </div>
-            <div className="text-xl xl:text-2xl font-extrabold text-[#2C4A1E] mt-1 tabular-nums break-words">
+            <div className="text-xl xl:text-2xl font-extrabold text-[#1C5D24] mt-1 tabular-nums break-words">
               {formatIdr(metrics.totalIncomeIdr)}
             </div>
             <div className="text-xs text-[#57534E] mt-1 tabular-nums">
@@ -385,7 +385,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           <div
             className={`rounded-2xl border p-4 sm:p-5 ${
               isProfitPositive
-                ? 'bg-[#EEF4EA] border-[#2C4A1E]/40'
+                ? 'bg-[#EEF4EA] border-[#1C5D24]/40'
                 : 'bg-[#FDECEC] border-[#9B2226]'
             }`}
           >
@@ -393,7 +393,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
               <div className="text-xs font-bold uppercase text-[#141815] flex items-center gap-1.5 min-w-0">
                 <TrendingUp
                   className={`w-4 h-4 shrink-0 ${
-                    isProfitPositive ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                    isProfitPositive ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                   }`}
                   aria-hidden="true"
                 />
@@ -401,7 +401,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
               </div>
               <span
                 className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
-                  isProfitPositive ? 'bg-[#2C4A1E] text-white' : 'bg-[#9B2226] text-white'
+                  isProfitPositive ? 'bg-[#1C5D24] text-white' : 'bg-[#9B2226] text-white'
                 }`}
               >
                 {metrics.netMarginIdr > 0
@@ -414,7 +414,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
 
             <div
               className={`text-xl xl:text-2xl font-extrabold mt-1.5 tabular-nums break-words ${
-                isProfitPositive ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                isProfitPositive ? 'text-[#1C5D24]' : 'text-[#9B2226]'
               }`}
             >
               {formatIdr(metrics.netMarginIdr)}
@@ -449,7 +449,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
             <div className="text-xs font-bold text-[#57534E] uppercase">
               HPP per kg Pipilan Kering 14%
             </div>
-            <div className="text-xl xl:text-2xl font-extrabold text-[#2C4A1E] mt-1 tabular-nums break-words">
+            <div className="text-xl xl:text-2xl font-extrabold text-[#1C5D24] mt-1 tabular-nums break-words">
               {formatIdr(metrics.hppPerKgDryIdr)}/kg
             </div>
             <div className="text-xs text-[#57534E] mt-1 tabular-nums">
@@ -460,7 +460,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   {' · '}Margin:{' '}
                   <span
                     className={`font-bold ${
-                      netMarginPerKg >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                      netMarginPerKg >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                     }`}
                   >
                     {formatIdr(netMarginPerKg)}/kg
@@ -522,7 +522,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       {showCashForm && (
         <form
           onSubmit={handleSaveCash}
-          className="no-print bg-white rounded-2xl border border-[#2C4A1E] p-4 sm:p-5 space-y-4"
+          className="no-print bg-white rounded-2xl border border-[#1C5D24] p-4 sm:p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#141815]">
@@ -550,7 +550,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   setExpCategory('harvest');
                 }}
                 className={`px-3 py-1.5 rounded-md ${
-                  cashType === 'income' ? 'bg-[#2C4A1E] text-white' : 'text-[#57534E]'
+                  cashType === 'income' ? 'bg-[#1C5D24] text-white' : 'text-[#57534E]'
                 }`}
               >
                 Pemasukan
@@ -652,7 +652,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
             </button>
             <button
               type="submit"
-              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
+              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold"
             >
               {editingCashId ? 'Simpan Perubahan Kas' : 'Simpan Transaksi'}
             </button>
@@ -694,7 +694,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   </div>
                   <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
                     <div className="text-left sm:text-right">
-                      <div className="text-sm font-extrabold text-[#2C4A1E] tabular-nums">
+                      <div className="text-sm font-extrabold text-[#1C5D24] tabular-nums">
                         {formatIdr(h.gross_revenue_idr)}
                       </div>
                       <div className="text-xs text-[#57534E] tabular-nums">
@@ -780,7 +780,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       {c.type === 'income' ? (
-                        <ArrowUpRight className="w-5 h-5 text-[#2C4A1E] mt-0.5 shrink-0" aria-hidden="true" />
+                        <ArrowUpRight className="w-5 h-5 text-[#1C5D24] mt-0.5 shrink-0" aria-hidden="true" />
                       ) : (
                         <ArrowDownRight className="w-5 h-5 text-[#9B2226] mt-0.5 shrink-0" aria-hidden="true" />
                       )}
@@ -796,7 +796,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                     <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
                       <div
                         className={`text-sm font-extrabold tabular-nums ${
-                          c.type === 'income' ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                          c.type === 'income' ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                         }`}
                       >
                         {c.type === 'income' ? '+' : '-'} {formatIdr(c.amount_idr)}

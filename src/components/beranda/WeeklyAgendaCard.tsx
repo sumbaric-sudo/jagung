@@ -45,7 +45,7 @@ export const WeeklyAgendaCard: React.FC<WeeklyAgendaCardProps> = ({
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E2D9] pb-3">
         <div className="flex items-start gap-2.5 min-w-0">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF4EA] text-[#2C4A1E]">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF4EA] text-[#1C5D24]">
             <CalendarClock className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -64,7 +64,7 @@ export const WeeklyAgendaCard: React.FC<WeeklyAgendaCardProps> = ({
         {/* Harvest Countdown Summary */}
         <div className="rounded-xl border border-[#E5E2D9] bg-[#F8F7F2] px-3 py-2 text-xs tabular-nums shrink-0">
           <span className="text-[#57534E] font-medium">Estimasi Panen ({varietyName}): </span>
-          <strong className="text-[#2C4A1E]">
+          <strong className="text-[#1C5D24]">
             {harvestCountdown.isReady
               ? `Siap Panen (${harvestCountdown.currentHst}/${harvestCountdown.targetHst} HST)`
               : `±${harvestCountdown.daysRemaining} hari (${harvestCountdown.estimatedDateStr})`}
@@ -73,7 +73,7 @@ export const WeeklyAgendaCard: React.FC<WeeklyAgendaCardProps> = ({
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-[#2C4A1E]/25 bg-[#EEF4EA]/60 p-4 flex items-center gap-3 text-sm text-[#2C4A1E]">
+        <div className="rounded-xl border border-[#1C5D24]/25 bg-[#EEF4EA]/60 p-4 flex items-center gap-3 text-sm text-[#1C5D24]">
           <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
           <div>
             <div className="font-bold">Semua agenda minggu ini terkendali.</div>
@@ -134,7 +134,7 @@ export const WeeklyAgendaCard: React.FC<WeeklyAgendaCardProps> = ({
                     className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                       isUrgent
                         ? 'bg-[#9B2226] hover:bg-[#7F1D1D] text-white'
-                        : 'bg-[#2C4A1E] hover:bg-[#3D632B] text-white'
+                        : 'bg-[#1C5D24] hover:bg-[#2E7D32] text-white'
                     }`}
                   >
                     <span>{item.actionLabel}</span>

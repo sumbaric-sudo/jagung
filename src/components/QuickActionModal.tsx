@@ -174,7 +174,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('harvest')}
-                className="w-full min-h-[56px] p-4 rounded-xl border border-[#2C4A1E] bg-[#2C4A1E] hover:bg-[#3D632B] text-white flex items-center gap-3 text-left transition-colors"
+                className="w-full min-h-[56px] p-4 rounded-xl border border-[#1C5D24] bg-[#1C5D24] hover:bg-[#2E7D32] text-white flex items-center gap-3 text-left transition-colors"
               >
                 <Scale className="w-6 h-6 shrink-0" aria-hidden="true" />
                 <div>
@@ -193,7 +193,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 }}
                 className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-[#141815] flex items-center gap-3 text-left transition-colors"
               >
-                <Sprout className="w-6 h-6 text-[#3D632B] shrink-0" aria-hidden="true" />
+                <Sprout className="w-6 h-6 text-[#2E7D32] shrink-0" aria-hidden="true" />
                 <div>
                   <div className="font-bold text-base">Catat Pemupukan Dasar / Susulan</div>
                   <div className="text-xs text-[#57534E]">
@@ -329,7 +329,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 [&>div]:min-w-0">
                   <div>
                     <div className="text-xs text-[#57534E]">Setara Pipilan 14%</div>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#2C4A1E] tabular-nums break-words">
+                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#1C5D24] tabular-nums break-words">
                       {preview.dryShelled14Kg.toLocaleString('id-ID')} kg
                     </div>
                   </div>
@@ -341,7 +341,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <div className="text-xs text-[#57534E]">Pendapatan Kotor</div>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#3D632B] tabular-nums break-words">
+                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#2E7D32] tabular-nums break-words">
                       {formatIdr(preview.grossRevenueIdr)}
                     </div>
                   </div>
@@ -364,7 +364,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center justify-center gap-2"
+                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" aria-hidden="true" />
                   <span>

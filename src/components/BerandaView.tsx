@@ -205,13 +205,13 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             <h1 className="text-2xl md:text-3xl font-extrabold text-[#141815] tracking-tight break-words min-w-0">
               {block.block_name}
             </h1>
-            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2C4A1E] bg-[#EEF4EA] border border-[#2C4A1E]/25 rounded-xl px-2.5 py-1.5 shrink-0">
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1C5D24] bg-[#EEF4EA] border border-[#1C5D24]/25 rounded-xl px-2.5 py-1.5 shrink-0">
               <span>Siklus:</span>
               <select
                 aria-label="Pilih Musim Tanam Beranda"
                 value={selectedSeason}
                 onChange={(e) => setSelectedSeason(Number(e.target.value))}
-                className="bg-transparent font-extrabold text-[#2C4A1E] focus:outline-none"
+                className="bg-transparent font-extrabold text-[#1C5D24] focus:outline-none"
               >
                 {seasonOptions.map((s) => (
                   <option key={s} value={s}>
@@ -228,7 +228,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             <button
               type="button"
               onClick={onOpenProfile}
-              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#EEF4EA] text-sm font-semibold text-[#2C4A1E] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#EEF4EA] text-sm font-semibold text-[#1C5D24] flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Edit Profil / Musim Baru</span>
@@ -244,7 +244,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           <button
             type="button"
             onClick={onOpenQuickHarvest}
-            className="min-h-[48px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold whitespace-nowrap shrink-0"
+            className="min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold whitespace-nowrap shrink-0"
           >
             + Catat Panen Cepat
           </button>
@@ -273,10 +273,10 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815]">
-            <Sprout className="w-4 h-4 text-[#2C4A1E]" aria-hidden="true" />
+            <Sprout className="w-4 h-4 text-[#1C5D24]" aria-hidden="true" />
             <span>Fase Pertumbuhan Jagung (Tanam: {block.planting_date})</span>
           </div>
-          <span className="text-xs font-bold text-[#2C4A1E] tabular-nums">
+          <span className="text-xs font-bold text-[#1C5D24] tabular-nums">
             Umur Tanaman: {plan.hstDays} HST · Populasi ±{plan.populationPerHa.toLocaleString('id-ID')} tan/ha
           </span>
         </div>
@@ -293,9 +293,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                   idx === CORN_TIMELINE_STAGES.length - 1 ? 'col-span-2 sm:col-span-1' : ''
                 } ${
                   isActive
-                    ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                    ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
                     : isPassed
-                      ? 'bg-[#EEF4EA] border-[#2C4A1E]/25 text-[#2C4A1E]'
+                      ? 'bg-[#EEF4EA] border-[#1C5D24]/25 text-[#1C5D24]'
                       : 'bg-[#F4F3EE] border-[#E5E2D9] text-[#57534E]'
                 }`}
               >
@@ -314,7 +314,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         aria-label="Weather Gatekeeper Jendela Pemupukan"
         className={`rounded-2xl border p-4 md:p-5 ${
           weather.status === 'OPTIMAL'
-            ? 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
+            ? 'bg-[#EEF4EA] border-[#1C5D24]/40 text-[#1C5D24]'
             : weather.status === 'HEAVY_RAIN'
               ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
               : 'bg-[#FEF3C7] border-[#B45309] text-[#78350F]'
@@ -324,7 +324,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           <div className="flex items-start gap-3">
             <div className="mt-0.5 shrink-0">
               {weather.status === 'OPTIMAL' ? (
-                <CheckCircle2 className="w-6 h-6 text-[#2C4A1E]" aria-hidden="true" />
+                <CheckCircle2 className="w-6 h-6 text-[#1C5D24]" aria-hidden="true" />
               ) : weather.status === 'HEAVY_RAIN' ? (
                 <ShieldAlert className="w-6 h-6 text-[#9B2226]" aria-hidden="true" />
               ) : (
@@ -371,7 +371,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 type="button"
                 onClick={handleRefreshWeather}
                 disabled={refreshingWeather}
-                className="min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border bg-white text-[#2C4A1E] border-[#2C4A1E]/40 hover:bg-[#EEF4EA] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-60"
+                className="min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border bg-white text-[#1C5D24] border-[#1C5D24]/40 hover:bg-[#EEF4EA] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-60"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 shrink-0 ${refreshingWeather ? 'animate-spin' : ''}`}
@@ -385,7 +385,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               onClick={() => onChangeWeather('OPTIMAL', 54, 2)}
               className={`min-h-[44px] md:min-h-[48px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
                 weather.status === 'OPTIMAL'
-                  ? 'bg-[#2C4A1E] text-white border-[#2C4A1E]'
+                  ? 'bg-[#1C5D24] text-white border-[#1C5D24]'
                   : 'bg-white text-[#141815] border-[#D6D2C5]'
               }`}
             >
@@ -465,7 +465,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                           ? 'text-[#9B2226]'
                           : isRainy
                             ? 'text-[#B45309]'
-                            : 'text-[#2C4A1E]'
+                            : 'text-[#1C5D24]'
                       }`}
                     >
                       {day.precip_mm.toFixed(1)} mm
@@ -518,7 +518,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             Produktivitas Pipilan 14% KA
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-2xl xl:text-3xl font-extrabold text-[#2C4A1E] tabular-nums">
+            <span className="text-2xl xl:text-3xl font-extrabold text-[#1C5D24] tabular-nums">
               {metrics.yieldTonHa.toFixed(1)}
             </span>
             <span className="text-sm font-semibold text-[#57534E]">ton/ha</span>
@@ -563,7 +563,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             Margin Bersih:{' '}
             <span
               className={`font-bold ${
-                metrics.netMarginIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                metrics.netMarginIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
               }`}
             >
               {formatIdr(metrics.netMarginIdr)}
@@ -576,7 +576,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             Kepatuhan Hara N-P-K (MT {selectedSeason})
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-2xl xl:text-3xl font-extrabold text-[#2C4A1E] tabular-nums">
+            <span className="text-2xl xl:text-3xl font-extrabold text-[#1C5D24] tabular-nums">
               {metrics.compliancePct}%
             </span>
             <span className="text-xs font-semibold text-[#57534E] tabular-nums">
@@ -585,7 +585,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </div>
           <div className="mt-2.5 w-full h-2.5 bg-[#E5E2D9] rounded-md overflow-hidden">
             <div
-              className="h-full bg-[#2C4A1E] rounded-md transition-all"
+              className="h-full bg-[#1C5D24] rounded-md transition-all"
               style={{ width: `${metrics.compliancePct}%` }}
             />
           </div>
@@ -605,10 +605,10 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </h2>
           {activePoint && (
             <div className="text-xs md:text-sm font-semibold text-[#57534E] tabular-nums">
-              <span className="text-[#2C4A1E] font-bold">Sorotan {activePoint.monthLabel}:</span>{' '}
+              <span className="text-[#1C5D24] font-bold">Sorotan {activePoint.monthLabel}:</span>{' '}
               {(activePoint.dryGrain14Kg / 1000).toFixed(2)} ton kering 14% · KA{' '}
               {activePoint.avgMoisturePct.toFixed(1)}% · Masuk{' '}
-              <span className="text-[#2C4A1E]">{formatIdr(activePoint.incomeIdr)}</span> · Keluar{' '}
+              <span className="text-[#1C5D24]">{formatIdr(activePoint.incomeIdr)}</span> · Keluar{' '}
               <span className="text-[#9B2226]">{formatIdr(activePoint.expenseIdr)}</span>
             </div>
           )}
@@ -627,8 +627,8 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
-                <span className="flex items-center gap-1 text-[#2C4A1E]">
-                  <span className="w-3 h-3 rounded-sm bg-[#2C4A1E] inline-block" /> Ton 14%
+                <span className="flex items-center gap-1 text-[#1C5D24]">
+                  <span className="w-3 h-3 rounded-sm bg-[#1C5D24] inline-block" /> Ton 14%
                 </span>
                 <span className="flex items-center gap-1 text-[#B45309]">
                   <span className="w-3 h-0.5 bg-[#B45309] inline-block" /> KA (%)
@@ -687,7 +687,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                             width={barW}
                             height={Math.max(2, barH)}
                             rx={4}
-                            fill={isSelected ? '#2C4A1E' : '#5B7A4A'}
+                            fill={isSelected ? '#1C5D24' : '#5B7A4A'}
                           />
                         )}
                         <text
@@ -768,8 +768,8 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
-                <span className="flex items-center gap-1 text-[#2C4A1E]">
-                  <span className="w-3 h-3 rounded-sm bg-[#2C4A1E] inline-block" /> Masuk
+                <span className="flex items-center gap-1 text-[#1C5D24]">
+                  <span className="w-3 h-3 rounded-sm bg-[#1C5D24] inline-block" /> Masuk
                 </span>
                 <span className="flex items-center gap-1 text-[#9B2226]">
                   <span className="w-3 h-3 rounded-sm bg-[#9B2226] inline-block" /> Keluar
@@ -836,7 +836,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                             width={barW}
                             height={Math.max(2, incH)}
                             rx={3}
-                            fill="#2C4A1E"
+                            fill="#1C5D24"
                           />
                         )}
                         {pt.expenseIdr > 0 && (
@@ -884,7 +884,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             <button
               type="button"
               onClick={() => onGoToTab('dokter')}
-              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#2C4A1E] text-[#2C4A1E] hover:bg-[#EEF4EA] text-sm font-bold whitespace-nowrap shrink-0"
+              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#1C5D24] text-[#1C5D24] hover:bg-[#EEF4EA] text-sm font-bold whitespace-nowrap shrink-0"
             >
               Buka Dokter Jagung
             </button>

@@ -249,7 +249,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
               aria-pressed={mode === 'simple'}
               className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
                 mode === 'simple'
-                  ? 'bg-[#2C4A1E] text-white'
+                  ? 'bg-[#1C5D24] text-white'
                   : 'text-[#57534E] hover:bg-[#E5E2D9]/60'
               }`}
             >
@@ -261,7 +261,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
               aria-pressed={mode === 'expert'}
               className={`min-h-[44px] px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap shrink-0 transition-colors ${
                 mode === 'expert'
-                  ? 'bg-[#2C4A1E] text-white'
+                  ? 'bg-[#1C5D24] text-white'
                   : 'text-[#57534E] hover:bg-[#E5E2D9]/60'
               }`}
             >
@@ -324,7 +324,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                 key={id}
                 className={`bg-white rounded-2xl border-[1.5px] overflow-hidden flex flex-col transition-all ${
                   isExpanded
-                    ? 'md:col-span-2 xl:col-span-3 border-[#2C4A1E] ring-2 ring-[#2C4A1E]/15'
+                    ? 'md:col-span-2 xl:col-span-3 border-[#1C5D24] ring-2 ring-[#1C5D24]/15'
                     : 'border-[#E5E2D9] hover:border-[#B45309]/60'
                 }`}
               >
@@ -352,7 +352,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                               ? 'bg-[#FDECEC] text-[#9B2226]'
                               : card.cat === 'Vertebrata'
                                 ? 'bg-[#FEF3C7] text-[#B45309]'
-                                : 'bg-[#EEF5E9] text-[#2C4A1E]'
+                                : 'bg-[#EEF5E9] text-[#1C5D24]'
                           }`}
                         >
                           {card.cat}
@@ -368,7 +368,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                       <p className="text-xs sm:text-sm text-[#141815]/90 leading-relaxed">
                         <strong>Pembeda:</strong> {card.diff}
                       </p>
-                      <p className="pt-2 border-t border-[#E5E2D9] text-xs text-[#2C4A1E] leading-relaxed">
+                      <p className="pt-2 border-t border-[#E5E2D9] text-xs text-[#1C5D24] leading-relaxed">
                         <strong>Penanganan awal:</strong> {card.action}
                       </p>
                     </div>
@@ -378,7 +378,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                         <span
                           className={`text-xs font-bold px-2.5 py-1 rounded-md border self-start sm:self-auto ${
                             evalResult.chemicalUnlocked
-                              ? 'bg-[#EEF5E9] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                              ? 'bg-[#EEF5E9] border-[#1C5D24]/40 text-[#1C5D24]'
                               : 'bg-[#FEF3C7] border-[#D97706]/50 text-[#92400E]'
                           }`}
                         >
@@ -393,7 +393,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                         className={`w-full sm:w-auto sm:ml-auto justify-center min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-colors ${
                           isExpanded
                             ? 'bg-[#F4F3EE] border border-[#E5E2D9] text-[#141815] hover:bg-[#E5E2D9]/60'
-                            : 'bg-[#2C4A1E] hover:bg-[#3D632B] text-white'
+                            : 'bg-[#1C5D24] hover:bg-[#2E7D32] text-white'
                         }`}
                       >
                         <span>
@@ -421,7 +421,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                           Opsi kimiawi (IRAC / FRAC) hanya terbuka bila bukti tanda kunci &amp; ambang sensus 20 tanaman terpenuhi.
                         </p>
                       </div>
-                      <span className="font-mono text-xs font-bold text-[#2C4A1E] bg-[#EEF5E9] px-2.5 py-1 rounded-md self-start">
+                      <span className="font-mono text-xs font-bold text-[#1C5D24] bg-[#EEF5E9] px-2.5 py-1 rounded-md self-start">
                         {activeTreatment.badge}
                       </span>
                     </div>
@@ -438,7 +438,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                               key={`${id}-${origIndex}`}
                               className={`flex items-start gap-3 min-h-[46px] p-3 rounded-xl border-[1.5px] cursor-pointer transition-colors ${
                                 isChecked
-                                  ? 'bg-[#EEF5E9] border-[#2C4A1E]'
+                                  ? 'bg-[#EEF5E9] border-[#1C5D24]'
                                   : 'bg-white border-[#E5E2D9] hover:border-[#B45309]/60'
                               }`}
                             >
@@ -446,7 +446,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={() => handleToggleCheck(id, origIndex)}
-                                className="w-5 h-5 mt-0.5 shrink-0 accent-[#2C4A1E]"
+                                className="w-5 h-5 mt-0.5 shrink-0 accent-[#1C5D24]"
                               />
                               <span className="text-xs sm:text-sm text-[#141815] leading-snug min-w-0 flex-1 break-words">
                                 <span className="font-semibold block">{chk.t}</span>
@@ -467,7 +467,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                           aria-live="polite"
                           className={`p-3.5 rounded-xl border-[1.5px] space-y-1.5 ${
                             evalResult.tier === 'high'
-                              ? 'bg-[#EEF5E9] border-[#2C4A1E] text-[#2C4A1E]'
+                              ? 'bg-[#EEF5E9] border-[#1C5D24] text-[#1C5D24]'
                               : evalResult.tier === 'mid'
                                 ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E]'
                                 : 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
@@ -500,7 +500,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                         <div
                           className={`p-3.5 rounded-xl border text-xs font-bold ${
                             evalResult.chemicalUnlocked
-                              ? 'bg-[#EEF5E9] border-[#2C4A1E] text-[#2C4A1E]'
+                              ? 'bg-[#EEF5E9] border-[#1C5D24] text-[#1C5D24]'
                               : 'bg-[#FDECEC] border-[#9B2226]/50 text-[#9B2226]'
                           }`}
                         >
@@ -529,7 +529,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                               disabled={gpsLoadingId === id}
                               className={`min-h-[42px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 max-w-full text-left ${
                                 hasGps
-                                  ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                                  ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
                                   : 'bg-[#FAFAF7] border-[#E5E2D9] text-[#141815] hover:bg-[#F4F3EE]'
                               }`}
                             >
@@ -599,14 +599,14 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                             type="button"
                             onClick={() => handleSaveToFieldLog(id)}
                             disabled={checkedIndices.length === 0}
-                            className="w-full min-h-[46px] px-4 py-2 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+                            className="w-full min-h-[46px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
                           >
                             <CalendarClock className="w-4 h-4 shrink-0" />
                             <span>Simpan Temuan {activeTreatment.name} ke Field Log</span>
                           </button>
 
                           {savedMsg && (
-                            <div className="p-2.5 rounded-xl bg-[#EEF5E9] border border-[#2C4A1E]/40 text-xs font-bold text-[#2C4A1E] flex items-center gap-2">
+                            <div className="p-2.5 rounded-xl bg-[#EEF5E9] border border-[#1C5D24]/40 text-xs font-bold text-[#1C5D24] flex items-center gap-2">
                               <CheckCircle2 className="w-4 h-4 shrink-0" />
                               <span>{savedMsg}</span>
                             </div>

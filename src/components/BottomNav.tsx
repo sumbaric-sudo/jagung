@@ -45,7 +45,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               type="button"
               onClick={() => onChangeTab(tab.id)}
               className={`min-w-0 min-h-[48px] px-0.5 flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                isActive ? 'text-[#2C4A1E] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
+                isActive ? 'text-[#1C5D24] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
               }`}
             >
               {tab.icon}
@@ -62,7 +62,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             type="button"
             onClick={onOpenFabMenu}
             aria-label="Menu Aksi Cepat Lapangan"
-            className="-mt-6 w-14 h-14 rounded-full bg-[#2C4A1E] hover:bg-[#3D632B] text-white border-4 border-[#FAFAF7] shadow-md flex items-center justify-center active:scale-95 transition-transform"
+            className="-mt-6 w-14 h-14 rounded-full bg-[#1C5D24] hover:bg-[#2E7D32] text-white border-4 border-[#FAFAF7] shadow-md flex items-center justify-center active:scale-95 transition-transform"
           >
             <Plus className="w-6 h-6" />
           </button>
@@ -76,7 +76,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               type="button"
               onClick={() => onChangeTab(tab.id)}
               className={`min-w-0 min-h-[48px] px-0.5 flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                isActive ? 'text-[#2C4A1E] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
+                isActive ? 'text-[#1C5D24] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
               }`}
             >
               {tab.icon}

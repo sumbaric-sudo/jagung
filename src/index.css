@@ -8,11 +8,11 @@
   --color-surface: #FFFFFF;
   --color-note: #F4F3EE;
   --color-hairline: #E5E2D9;
-  --color-forest: #2C4A1E;
-  --color-emerald-action: #3D632B;
-  --color-maize-gold: #B45309;
+  --color-forest: #1C5D24;
+  --color-emerald-action: #2E7D32;
+  --color-maize-gold: #D96B16;
   --color-maize-bg: #FEF3C7;
-  --color-amber-alert: #B45309;
+  --color-amber-alert: #C25E0A;
   --color-amber-bg: #FEF3C7;
   --color-crimson-danger: #9B2226;
   --color-crimson-bg: #FDECEC;
@@ -64,7 +64,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #2C4A1E;
+  outline: 2px solid #1C5D24;
   outline-offset: 2px;
 }
 

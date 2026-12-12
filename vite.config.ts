@@ -13,7 +13,9 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'icon.svg',
+          'favicon.png',
+          'favicon-32x32.png',
+          'brand-emblem.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -21,11 +23,11 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Buku Pintar Jagung — DSS-FMS Budidaya Jagung',
-          short_name: 'PintarJagung',
+          name: 'Jagung Pintar — Budidaya Jagung Presisi',
+          short_name: 'JagungPintar',
           description:
             'Sistem pendukung keputusan pemupukan jagung presisi, diagnostik Dokter Jagung, prakiraan cuaca 5 hari, dan pembukuan panen pipilan kering 14% KA.',
-          theme_color: '#2C4A1E',
+          theme_color: '#1C5D24',
           background_color: '#FAFAF7',
           display: 'standalone',
           orientation: 'portrait-primary',

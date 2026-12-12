@@ -147,7 +147,7 @@ export const CornDiagram: React.FC<{
       bg: '#EEF4EA',
       title: 'Validasi 5 Langkah Lapangan Jagung',
       subtitle: 'Pucuk · Daun Tua · Balik Daun · Batang · Hamparan W',
-      accent: '#2C4A1E',
+      accent: '#1C5D24',
     },
   };
 
@@ -168,8 +168,8 @@ export const CornDiagram: React.FC<{
           <g>
             <path
               d="M22,68 Q115,12 256,42 Q140,80 22,68 Z"
-              fill={diagramId === 'hara_s' ? '#FDE047' : '#3D632B'}
-              stroke="#2C4A1E"
+              fill={diagramId === 'hara_s' ? '#FDE047' : '#2E7D32'}
+              stroke="#1C5D24"
               strokeWidth={1.8}
             />
             <path d="M24,67 Q130,36 254,42" fill="none" stroke="#ECFDF5" strokeWidth={2.2} />
@@ -226,7 +226,7 @@ export const CornDiagram: React.FC<{
 
         {diagramId === 'opt_faw' && (
           <g>
-            <path d="M45,84 L85,20 L125,52 L160,18 L205,78 Z" fill="#3D632B" stroke="#2C4A1E" strokeWidth={1.8} />
+            <path d="M45,84 L85,20 L125,52 L160,18 L205,78 Z" fill="#2E7D32" stroke="#1C5D24" strokeWidth={1.8} />
             <circle cx="115" cy="48" r="8" fill="#FEF2F2" stroke="#9B2226" strokeWidth={1.5} />
             <circle cx="145" cy="40" r="7" fill="#FEF2F2" stroke="#9B2226" strokeWidth={1.5} />
             <circle cx="132" cy="56" r="4" fill="#78350F" />
@@ -250,9 +250,9 @@ export const CornDiagram: React.FC<{
 
         {diagramId === 'opt_penggerek_batang' && (
           <g>
-            <rect x="112" y="10" width="44" height="78" rx="6" fill="#65A30D" stroke="#2C4A1E" strokeWidth={1.8} />
-            <line x1="112" y1="36" x2="156" y2="36" stroke="#2C4A1E" strokeWidth={2.2} />
-            <line x1="112" y1="64" x2="156" y2="64" stroke="#2C4A1E" strokeWidth={2.2} />
+            <rect x="112" y="10" width="44" height="78" rx="6" fill="#65A30D" stroke="#1C5D24" strokeWidth={1.8} />
+            <line x1="112" y1="36" x2="156" y2="36" stroke="#1C5D24" strokeWidth={2.2} />
+            <line x1="112" y1="64" x2="156" y2="64" stroke="#1C5D24" strokeWidth={2.2} />
             {/* Tunneling hole + frass */}
             <circle cx="134" cy="49" r="7" fill="#7C2D12" />
             <circle cx="143" cy="57" r="2.2" fill="#92400E" />
@@ -264,7 +264,7 @@ export const CornDiagram: React.FC<{
         {diagramId === 'opt_penggerek_tongkol' && (
           <g>
             {/* Outer husk */}
-            <path d="M52,62 Q125,22 212,38 Q155,78 52,62 Z" fill="#4D7C0F" stroke="#2C4A1E" strokeWidth={1.8} />
+            <path d="M52,62 Q125,22 212,38 Q155,78 52,62 Z" fill="#4D7C0F" stroke="#1C5D24" strokeWidth={1.8} />
             {/* Exposed ear tip with kernels */}
             <path d="M148,38 Q195,30 226,44 Q190,62 146,56 Z" fill="#FACC15" stroke="#92400E" strokeWidth={1.6} />
             {/* Chewed tip kernels & larva */}
@@ -277,7 +277,7 @@ export const CornDiagram: React.FC<{
 
         {diagramId === 'opt_hawar' && (
           <g>
-            <path d="M24,68 Q120,16 254,42 Q145,78 24,68 Z" fill="#3D632B" stroke="#2C4A1E" strokeWidth={1.8} />
+            <path d="M24,68 Q120,16 254,42 Q145,78 24,68 Z" fill="#2E7D32" stroke="#1C5D24" strokeWidth={1.8} />
             <ellipse cx="145" cy="45" rx="44" ry="9" fill="#D6D3D1" stroke="#78716C" strokeWidth={1.4} />
             <ellipse cx="145" cy="45" rx="30" ry="4" fill="#A8A29E" />
           </g>
@@ -285,7 +285,7 @@ export const CornDiagram: React.FC<{
 
         {diagramId === 'opt_karat' && (
           <g>
-            <path d="M24,68 Q120,16 254,42 Q145,78 24,68 Z" fill="#3D632B" stroke="#2C4A1E" strokeWidth={1.8} />
+            <path d="M24,68 Q120,16 254,42 Q145,78 24,68 Z" fill="#2E7D32" stroke="#1C5D24" strokeWidth={1.8} />
             {/* Orange rust pustules scattered across leaf */}
             {[
               [82, 52], [96, 46], [108, 53], [122, 42], [134, 49], [146, 39],
@@ -298,7 +298,7 @@ export const CornDiagram: React.FC<{
 
         {diagramId === 'opt_bercak' && (
           <g>
-            <path d="M24,68 Q120,16 254,42 Q145,78 24,68 Z" fill="#3D632B" stroke="#2C4A1E" strokeWidth={1.8} />
+            <path d="M24,68 Q120,16 254,42 Q145,78 24,68 Z" fill="#2E7D32" stroke="#1C5D24" strokeWidth={1.8} />
             {/* Rectangular/oval Bipolaris spots */}
             <rect x="78" y="47" width="16" height="6" rx="2" fill="#B45309" stroke="#78350F" strokeWidth={1} />
             <rect x="108" y="40" width="18" height="6" rx="2" fill="#B45309" stroke="#78350F" strokeWidth={1} />
@@ -322,8 +322,8 @@ export const CornDiagram: React.FC<{
           <g>
             {/* Healthy outer seedling leaves + wilted central whorl dead heart */}
             <path d="M138,84 L138,44" stroke="#4D7C0F" strokeWidth={6} strokeLinecap="round" />
-            <path d="M138,62 Q104,42 74,50" fill="none" stroke="#3D632B" strokeWidth={5} strokeLinecap="round" />
-            <path d="M138,60 Q174,40 206,48" fill="none" stroke="#3D632B" strokeWidth={5} strokeLinecap="round" />
+            <path d="M138,62 Q104,42 74,50" fill="none" stroke="#2E7D32" strokeWidth={5} strokeLinecap="round" />
+            <path d="M138,60 Q174,40 206,48" fill="none" stroke="#2E7D32" strokeWidth={5} strokeLinecap="round" />
             {/* Dead wilted central shoot */}
             <path d="M138,48 Q144,24 162,28" fill="none" stroke="#B45309" strokeWidth={4} strokeLinecap="round" strokeDasharray="3 2" />
             <circle cx="163" cy="28" r="4" fill="#92400E" />
@@ -332,7 +332,7 @@ export const CornDiagram: React.FC<{
 
         {diagramId === 'opt_kutu_wereng' && (
           <g>
-            <path d="M40,74 Q140,22 246,42 Q140,80 40,74 Z" fill="#3F6212" stroke="#2C4A1E" strokeWidth={1.8} />
+            <path d="M40,74 Q140,22 246,42 Q140,80 40,74 Z" fill="#3F6212" stroke="#1C5D24" strokeWidth={1.8} />
             {/* Sooty mold patch */}
             <ellipse cx="148" cy="48" rx="34" ry="10" fill="#1C1917" opacity={0.5} />
             {/* Clustered aphid dots */}
@@ -344,7 +344,7 @@ export const CornDiagram: React.FC<{
 
         {(diagramId === 'opt_tikus' || diagramId === 'validasi_jagung') && (
           <g>
-            <path d="M26,68 Q120,16 254,42 Q145,78 26,68 Z" fill="#3D632B" stroke="#2C4A1E" strokeWidth={1.8} />
+            <path d="M26,68 Q120,16 254,42 Q145,78 26,68 Z" fill="#2E7D32" stroke="#1C5D24" strokeWidth={1.8} />
             <ellipse cx="145" cy="46" rx="34" ry="8" fill={info.accent} opacity={0.85} />
             <circle cx="95" cy="54" r="5" fill={info.accent} />
             <circle cx="195" cy="44" r="4" fill={info.accent} />
@@ -382,7 +382,7 @@ export const DiagnosticImage: React.FC<DiagnosticImageProps> = ({
       <div
         role="img"
         aria-label={alt}
-        className={`${className} bg-[#F4F3EE] border border-[#E5E2D9] flex items-center justify-center p-4 text-center text-xs font-semibold text-[#2C4A1E]`}
+        className={`${className} bg-[#F4F3EE] border border-[#E5E2D9] flex items-center justify-center p-4 text-center text-xs font-semibold text-[#1C5D24]`}
       >
         {alt}
       </div>

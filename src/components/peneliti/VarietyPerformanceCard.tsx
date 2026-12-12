@@ -29,7 +29,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
       <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <BarChart3 className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
             <h2 className="font-display text-base font-bold text-[#141815]">
               Benchmark Kinerja Varietas &amp; Sebaran Desa
             </h2>
@@ -51,7 +51,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
             onClick={() => setActiveTab('variety')}
             className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
               activeTab === 'variety'
-                ? 'bg-[#2C4A1E] text-white'
+                ? 'bg-[#1C5D24] text-white'
                 : 'text-[#57534E] hover:bg-white'
             }`}
           >
@@ -64,7 +64,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
             onClick={() => setActiveTab('village')}
             className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
               activeTab === 'village'
-                ? 'bg-[#2C4A1E] text-white'
+                ? 'bg-[#1C5D24] text-white'
                 : 'text-[#57534E] hover:bg-white'
             }`}
           >
@@ -88,7 +88,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
                         · {v.plotCount} petak ({v.totalAreaHa} ha)
                       </span>
                       {v.isTopYield && (
-                        <span className="ml-1.5 text-[11px] font-extrabold text-[#2C4A1E]">
+                        <span className="ml-1.5 text-[11px] font-extrabold text-[#1C5D24]">
                           · Tertinggi
                         </span>
                       )}
@@ -103,7 +103,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
                   <div className="h-2.5 w-full bg-[#F4F3EE] rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
-                        v.isTopYield ? 'bg-[#2C4A1E]' : 'bg-[#6A8B57]'
+                        v.isTopYield ? 'bg-[#1C5D24]' : 'bg-[#6A8B57]'
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -138,7 +138,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
                       <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[#141815] whitespace-nowrap">
                         {v.avgYieldTonHa.toFixed(2)} t/ha
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[#3D632B] whitespace-nowrap">
+                      <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[#2E7D32] whitespace-nowrap">
                         {v.avgCompliancePct}%
                       </td>
                       <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#141815] whitespace-nowrap">
@@ -146,7 +146,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
                       </td>
                       <td
                         className={`py-2.5 pl-2 pr-2 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
-                          v.avgNetMarginPerHaIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                          v.avgNetMarginPerHaIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                         }`}
                       >
                         {formatIdr(v.avgNetMarginPerHaIdr)}
@@ -178,7 +178,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
                     <tr key={vil.villageName} className="hover:bg-[#FAFAF7]">
                       <td className="py-2.5 pr-3 pl-2 font-bold text-[#141815] whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                          <MapPin className="w-3.5 h-3.5 text-[#1C5D24] shrink-0" aria-hidden="true" />
                           <span>{vil.villageName}</span>
                         </span>
                       </td>
@@ -188,11 +188,11 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
                       <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[#141815] whitespace-nowrap">
                         {vil.avgYieldTonHa.toFixed(2)} t/ha
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[#3D632B] whitespace-nowrap">
+                      <td className="py-2.5 px-2 text-right font-mono font-bold tabular-nums text-[#2E7D32] whitespace-nowrap">
                         {vil.avgCompliancePct}%
                       </td>
                       <td className="py-2.5 px-2 text-right font-mono text-xs tabular-nums whitespace-nowrap">
-                        <span className="font-bold text-[#2C4A1E]">{vil.healthCounts.HIJAU}H</span>
+                        <span className="font-bold text-[#1C5D24]">{vil.healthCounts.HIJAU}H</span>
                         {' · '}
                         <span className="font-bold text-[#B45309]">{vil.healthCounts.KUNING}K</span>
                         {' · '}
@@ -200,7 +200,7 @@ export const VarietyPerformanceCard: React.FC<VarietyPerformanceCardProps> = ({
                       </td>
                       <td
                         className={`py-2.5 pl-2 pr-2 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
-                          vil.avgNetMarginPerHaIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                          vil.avgNetMarginPerHaIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                         }`}
                       >
                         {formatIdr(vil.avgNetMarginPerHaIdr)}

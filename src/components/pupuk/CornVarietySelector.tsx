@@ -100,7 +100,7 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
                 onClick={() => handleSelectCategory(cat.id)}
                 className={`min-h-[42px] min-w-0 px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center justify-between gap-1 transition-colors ${
                   active
-                    ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                    ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
                     : 'bg-[#F4F3EE] border-[#E5E2D9] text-[#141815] hover:bg-[#EAE7DE]'
                 }`}
               >
@@ -129,7 +129,7 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
       <div className="rounded-xl border border-[#E5E2D9] bg-[#F4F3EE] p-3.5 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="space-y-0.5 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#2C4A1E]">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C5D24]">
               <Sprout className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="break-words">{activeVariety.name}</span>
             </div>
@@ -143,7 +143,7 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
             type="button"
             onClick={() => setDetailsOpen((v) => !v)}
             aria-expanded={detailsOpen}
-            className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] bg-white hover:bg-[#FAFAF7] text-[11px] font-bold text-[#2C4A1E] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] bg-white hover:bg-[#FAFAF7] text-[11px] font-bold text-[#1C5D24] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <span>{detailsOpen ? 'Tutup Karakteristik' : 'Keunggulan & Kelemahan'}</span>
             {detailsOpen ? (
@@ -162,7 +162,7 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div className="rounded-lg bg-white border border-[#E5E2D9] p-3 space-y-1">
-                <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#2C4A1E]">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#1C5D24]">
                   Keunggulan Varietas
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-[#141815] leading-relaxed">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Archive, CheckCircle2, Lock, RefreshCw, Sprout, X } from 'lucide-react';
+import { AlertTriangle, Archive, CheckCircle2, Lock, RefreshCw, X } from 'lucide-react';
 import { HeaderBar, SidebarRail } from './components/HeaderBar';
 import { OfflineBanner } from './components/OfflineBanner';
 import { AuthGateView } from './components/AuthGateView';
@@ -13,6 +13,7 @@ import { ResearcherDashboardView } from './components/ResearcherDashboardView';
 import { ResearcherAuthModal } from './components/ResearcherAuthModal';
 import { QuickActionModal, type QuickModalMode } from './components/QuickActionModal';
 import { ProfileSettingsModal } from './components/ProfileSettingsModal';
+import { BrandEmblem } from './components/BrandLogo';
 import { useFirebase } from './firebase/FirebaseContext';
 import { useFarmStore } from './store/useFarmStore';
 import type { ActiveTab, HarvestLog, UserRole } from './types/agronomy';
@@ -172,7 +173,7 @@ export default function App() {
   };
 
   const lockResearcherSession = useCallback(() => {
-    if (researcherToken) {
+    if (researcherToken && researcherToken !== 'firebase-admin-session') {
       fetch('/api/researcher-auth/logout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${researcherToken}` },
@@ -357,7 +358,7 @@ export default function App() {
           <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
             <div
               role="status"
-              className="rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/35 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#2C4A1E]"
+              className="rounded-xl bg-[#EEF4EA] border border-[#1C5D24]/35 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#1C5D24]"
             >
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
@@ -425,7 +426,7 @@ export default function App() {
             />
           ) : (
             <section className="bg-white rounded-2xl border border-[#E5E2D9] p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] border border-[#2C4A1E]/25 text-[#2C4A1E] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] border border-[#1C5D24]/25 text-[#1C5D24] flex items-center justify-center mx-auto">
                 <Lock className="w-6 h-6" aria-hidden="true" />
               </div>
               <h1 className="text-xl font-extrabold text-[#141815]">
@@ -437,7 +438,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
+                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold"
               >
                 Masukkan Password Peneliti
               </button>
@@ -447,13 +448,13 @@ export default function App() {
 
         {state.activeTab !== 'peneliti' && !activeBlock && (
           <section className="bg-white rounded-2xl border border-[#E5E2D9] p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] border border-[#2C4A1E]/25 text-[#2C4A1E] flex items-center justify-center mx-auto">
-              {archivedBlocks.length > 0 ? (
+            {archivedBlocks.length > 0 ? (
+              <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] border border-[#1C5D24]/25 text-[#1C5D24] flex items-center justify-center mx-auto">
                 <Archive className="w-6 h-6" aria-hidden="true" />
-              ) : (
-                <Sprout className="w-6 h-6" aria-hidden="true" />
-              )}
-            </div>
+              </div>
+            ) : (
+              <BrandEmblem size="lg" className="mx-auto" />
+            )}
             <h1 className="text-xl font-extrabold text-[#141815]">
               {archivedBlocks.length > 0
                 ? 'Semua Petak Lahan Sedang Diarsipkan'
@@ -472,7 +473,7 @@ export default function App() {
                     setProfileSavedNotice('');
                     setProfileModalOpen(true);
                   }}
-                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold"
                 >
                   Kelola &amp; Pulihkan Petak ({archivedBlocks.length})
                 </button>
@@ -480,7 +481,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('peneliti')}
-                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold"
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold"
                 >
                   Kembali ke Monitoring Riset
                 </button>
@@ -561,12 +562,15 @@ export default function App() {
       </main>
 
       <footer className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-4 pb-6 border-t border-[#E5E2D9] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#57534E]">
-        <div className="text-center sm:text-left space-y-0.5">
-          <div>
-            Buku Pintar Jagung · Program Penelitian Agronomi &amp; Pengabdian Masyarakat
-          </div>
-          <div className="font-semibold text-[#141815]">
-            Created and developed by Pebri Adrianto Prasetia
+        <div className="flex items-center gap-2.5 text-center sm:text-left">
+          <BrandEmblem size="sm" className="hidden sm:flex" />
+          <div className="space-y-0.5">
+            <div>
+              <strong className="text-[#1C5D24]">Jagung Pintar</strong> · Budidaya Jagung Presisi · Program Penelitian Agronomi &amp; Pengabdian Masyarakat
+            </div>
+            <div className="font-semibold text-[#141815]">
+              Created and developed by Pebri Adrianto Prasetia
+            </div>
           </div>
         </div>
         <button

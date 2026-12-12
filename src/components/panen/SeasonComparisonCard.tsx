@@ -28,7 +28,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
       <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <Layers className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
             <h2 className="text-base font-bold text-[#141815]">
               Perbandingan Kinerja Antar-Musim ({blockName})
             </h2>
@@ -77,7 +77,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
                         {row.yieldDeltaTonHa !== null && (
                           <span
                             className={`inline-flex items-center text-[11px] font-bold ${
-                              row.yieldDeltaTonHa >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                              row.yieldDeltaTonHa >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                             }`}
                           >
                             {row.yieldDeltaTonHa >= 0 ? (
@@ -94,7 +94,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
                     <div className="h-2.5 w-full bg-[#F4F3EE] rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${
-                          row.isBestYield ? 'bg-[#2C4A1E]' : 'bg-[#6A8B57]'
+                          row.isBestYield ? 'bg-[#1C5D24]' : 'bg-[#6A8B57]'
                         }`}
                         style={{ width: `${widthPct}%` }}
                       />
@@ -134,7 +134,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
                             <button
                               type="button"
                               onClick={() => onSelectSeason(row.seasonNumber)}
-                              className="text-left font-bold text-[#2C4A1E] hover:underline"
+                              className="text-left font-bold text-[#1C5D24] hover:underline"
                             >
                               MT {row.seasonNumber} {row.isActive ? '(Aktif)' : ''}
                             </button>
@@ -155,7 +155,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
                             {row.yieldTonHa.toFixed(2)} t/ha
                           </div>
                           {row.isBestYield && (
-                            <div className="text-[10px] font-bold text-[#2C4A1E]">Tertinggi</div>
+                            <div className="text-[10px] font-bold text-[#1C5D24]">Tertinggi</div>
                           )}
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono tabular-nums whitespace-nowrap">
@@ -163,7 +163,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
                           {row.complianceDeltaPct !== null && (
                             <div
                               className={`text-[10px] font-semibold ${
-                                row.complianceDeltaPct >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                                row.complianceDeltaPct >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                               }`}
                             >
                               {row.complianceDeltaPct >= 0 ? '+' : ''}
@@ -177,7 +177,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
                         <td className="py-2.5 pl-2 pr-2 text-right font-mono tabular-nums whitespace-nowrap">
                           <div
                             className={`font-bold ${
-                              row.netMarginIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                              row.netMarginIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                             }`}
                           >
                             {formatIdr(row.netMarginIdr)}
@@ -185,7 +185,7 @@ export const SeasonComparisonCard: React.FC<SeasonComparisonCardProps> = ({
                           {row.marginDeltaIdr !== null && (
                             <div
                               className={`text-[10px] font-semibold ${
-                                row.marginDeltaIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                                row.marginDeltaIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                               }`}
                             >
                               {row.marginDeltaIdr >= 0 ? '+' : ''}

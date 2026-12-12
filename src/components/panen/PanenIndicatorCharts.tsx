@@ -16,7 +16,7 @@ const INDICATORS: IndicatorMeta[] = [
   {
     key: 'income',
     label: 'Pemasukan',
-    dotColor: '#3D632B',
+    dotColor: '#2E7D32',
     subtitle: 'Total pendapatan penjualan jagung per bulan (Rp)',
   },
   {
@@ -28,7 +28,7 @@ const INDICATORS: IndicatorMeta[] = [
   {
     key: 'profit',
     label: 'Keuntungan',
-    dotColor: '#2C4A1E',
+    dotColor: '#1C5D24',
     subtitle: 'Selisih otomatis Pemasukan − Pengeluaran per bulan (Rp)',
   },
   {
@@ -125,7 +125,7 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <BarChart3 className="w-5 h-5 text-[#2C4A1E] mt-0.5 shrink-0" aria-hidden="true" />
+          <BarChart3 className="w-5 h-5 text-[#1C5D24] mt-0.5 shrink-0" aria-hidden="true" />
           <div>
             <h2 className="text-base font-bold text-[#141815]">
               Grafik Rekap Otomatis per Indikator
@@ -170,7 +170,7 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
               onClick={() => toggleIndicator(ind.key)}
               className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors max-w-full whitespace-normal text-left sm:whitespace-nowrap ${
                 isOn
-                  ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                  ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
                   : 'bg-[#F4F3EE] border-[#D6D2C5] text-[#141815] hover:bg-[#EAE7DE]'
               }`}
             >
@@ -206,13 +206,13 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
         <div className="space-y-4 pt-1">
           {activePoint && (
             <div className="rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm tabular-nums">
-              <span className="font-extrabold text-[#2C4A1E]">
+              <span className="font-extrabold text-[#1C5D24]">
                 Sorotan {activePoint.monthLabel}:
               </span>
               {activeMap.income && (
                 <span>
                   Pemasukan:{' '}
-                  <strong className="text-[#3D632B]">{formatIdr(activePoint.incomeIdr)}</strong>
+                  <strong className="text-[#2E7D32]">{formatIdr(activePoint.incomeIdr)}</strong>
                 </span>
               )}
               {activeMap.expense && (
@@ -226,7 +226,7 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
                   Keuntungan:{' '}
                   <strong
                     className={
-                      activePoint.profitIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                      activePoint.profitIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
                     }
                   >
                     {formatIdr(activePoint.profitIdr)}
@@ -266,8 +266,8 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
                 data={monthlyData}
                 getValue={(pt) => pt.incomeIdr}
                 maxValue={maxIncome}
-                barColor="#3D632B"
-                barActiveColor="#2C4A1E"
+                barColor="#2E7D32"
+                barActiveColor="#1C5D24"
                 formatTick={formatCompactIdr}
                 formatBarLabel={formatCompactIdr}
                 focusedMonthKey={activePoint?.monthKey ?? null}
@@ -548,8 +548,8 @@ const DivergingProfitChartCard: React.FC<DivergingProfitChartCardProps> = ({
                     fill={
                       isPositive
                         ? isSelected
-                          ? '#2C4A1E'
-                          : '#3D632B'
+                          ? '#1C5D24'
+                          : '#2E7D32'
                         : isSelected
                           ? '#7F1D1D'
                           : '#9B2226'
@@ -563,7 +563,7 @@ const DivergingProfitChartCard: React.FC<DivergingProfitChartCardProps> = ({
                     textAnchor="middle"
                     fontSize={8.5}
                     fontWeight={700}
-                    fill={isPositive ? '#2C4A1E' : '#9B2226'}
+                    fill={isPositive ? '#1C5D24' : '#9B2226'}
                   >
                     {formatCompactIdr(val)}
                   </text>

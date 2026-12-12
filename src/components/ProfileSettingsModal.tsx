@@ -334,7 +334,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             onClick={() => setTab('garden')}
             className={`min-h-[42px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors ${
               tab === 'garden'
-                ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
                 : 'bg-white border-[#D6D2C5] text-[#141815] hover:bg-[#FAFAF7]'
             }`}
           >
@@ -346,7 +346,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             onClick={() => setTab('account_weather')}
             className={`min-h-[42px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors ${
               tab === 'account_weather'
-                ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
+                ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
                 : 'bg-white border-[#D6D2C5] text-[#141815] hover:bg-[#FAFAF7]'
             }`}
           >
@@ -368,10 +368,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               <>
               <form onSubmit={handleSavePlot} className="space-y-4">
                 {blocks.length > 1 && (
-                  <div className="p-3.5 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/25 space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-[#EEF4EA] border border-[#1C5D24]/25 space-y-1.5">
                     <label
                       htmlFor="profile-block-select"
-                      className="block text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]"
+                      className="block text-xs font-extrabold uppercase tracking-wide text-[#1C5D24]"
                     >
                       Pilih Petak Lahan yang Ingin Diubah
                     </label>
@@ -629,7 +629,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-sm font-bold flex items-center justify-center gap-2"
+                    className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold flex items-center justify-center gap-2"
                   >
                     <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                     <span>Simpan Perubahan Lahan</span>
@@ -641,7 +641,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               <div className="p-4 rounded-2xl border border-[#E5E2D9] bg-[#FAFAF7] space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#1C5D24]">
                       <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Musim Tanam &amp; Arsip Siklus</span>
                     </div>
@@ -654,7 +654,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowNewSeasonPanel((v) => !v)}
-                      className="min-h-[42px] px-3.5 py-1.5 rounded-xl border border-[#2C4A1E] bg-white hover:bg-[#EEF4EA] text-xs font-bold text-[#2C4A1E] shrink-0"
+                      className="min-h-[42px] px-3.5 py-1.5 rounded-xl border border-[#1C5D24] bg-white hover:bg-[#EEF4EA] text-xs font-bold text-[#1C5D24] shrink-0"
                     >
                       {showNewSeasonPanel ? 'Tutup Form Musim Baru' : 'Mulai Musim Tanam Baru'}
                     </button>
@@ -662,7 +662,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </div>
 
                 {showNewSeasonPanel && onStartNewSeason && (
-                  <div className="p-3.5 rounded-xl border border-[#2C4A1E]/30 bg-white space-y-3">
+                  <div className="p-3.5 rounded-xl border border-[#1C5D24]/30 bg-white space-y-3">
                     <div className="text-xs text-[#57534E] leading-relaxed">
                       Menutup dan mengarsipkan ringkasan hasil, kepatuhan, dan margin{' '}
                       <strong className="text-[#141815]">
@@ -736,7 +736,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                           setShowNewSeasonPanel(false);
                           onClose();
                         }}
-                        className="min-h-[42px] px-4 py-1.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-xs font-bold"
+                        className="min-h-[42px] px-4 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-xs font-bold"
                       >
                         Arsipkan &amp; Mulai MT ke-{getActiveSeasonNumber(selectedBlock) + 1}
                       </button>
@@ -766,7 +766,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                           </div>
                           <div className="flex flex-wrap items-center gap-3 font-mono font-bold text-[#141815]">
                             <span>{arch.final_yield_ton_ha.toFixed(1)} t/ha</span>
-                            <span className="text-[#3D632B]">{arch.final_compliance_pct}% patuh</span>
+                            <span className="text-[#2E7D32]">{arch.final_compliance_pct}% patuh</span>
                             <span>{formatIdr(arch.final_net_margin_idr)}</span>
                           </div>
                         </div>
@@ -919,7 +919,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                                   setPendingDeleteBlockId(null);
                                   onRestoreBlock(ab.id);
                                 }}
-                                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] text-white text-xs font-bold flex items-center gap-1.5"
+                                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-xs font-bold flex items-center gap-1.5"
                               >
                                 <ArchiveRestore className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 <span>Pulihkan Petak</span>
@@ -979,13 +979,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               <PWAInstallButton variant="card" />
               <div className="p-4 rounded-xl border border-[#E5E2D9] bg-[#F4F3EE] space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
+                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#1C5D24]">
                     <User className="w-4 h-4" aria-hidden="true" />
                     <span>Akun Google Terdaftar</span>
                   </div>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white border border-[#D6D2C5] text-xs font-bold text-[#141815]">
                     {role === 'researcher_admin' && (
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#2C4A1E]" aria-hidden="true" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#1C5D24]" aria-hidden="true" />
                     )}
                     {role === 'researcher_admin' ? 'Peneliti / Owner' : 'Petani Binaan'}
                   </span>
@@ -1009,7 +1009,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setTab('garden')}
-                    className="font-bold text-[#2C4A1E] underline"
+                    className="font-bold text-[#1C5D24] underline"
                   >
                     Data Petak &amp; Lahan
                   </button>
@@ -1020,7 +1020,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               <div className="p-4 rounded-xl border border-[#E5E2D9] space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#2C4A1E]">
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#1C5D24]">
                       <MapPin className="w-4 h-4" aria-hidden="true" />
                       <span>Lokasi &amp; Cuaca Setempat Saat Ini</span>
                     </div>
@@ -1050,7 +1050,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   type="button"
                   onClick={handleRedetectWeather}
                   disabled={detectingLoc}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
                 >
                   {detectingLoc ? (
                     <>
@@ -1079,8 +1079,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       }}
                       className={`min-h-[46px] p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
                         weather.status === 'OPTIMAL'
-                          ? 'bg-[#2C4A1E] border-[#2C4A1E] text-white'
-                          : 'bg-[#EEF4EA] border-[#2C4A1E]/40 text-[#2C4A1E]'
+                          ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
+                          : 'bg-[#EEF4EA] border-[#1C5D24]/40 text-[#1C5D24]'
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1122,7 +1122,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </div>
 
                 {locNotice && (
-                  <div className="p-3 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/30 text-xs font-semibold text-[#2C4A1E]">
+                  <div className="p-3 rounded-xl bg-[#EEF4EA] border border-[#1C5D24]/30 text-xs font-semibold text-[#1C5D24]">
                     {locNotice}
                   </div>
                 )}

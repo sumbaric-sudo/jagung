@@ -27,7 +27,7 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
       className={`border-b px-4 py-2 text-xs font-medium ${
         showOffline
           ? 'border-amber-200 bg-amber-50 text-amber-950'
-          : 'border-[#2C4A1E]/20 bg-[#F3F8EE] text-[#2C4A1E]'
+          : 'border-[#1C5D24]/20 bg-[#F3F8EE] text-[#1C5D24]'
       }`}
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
@@ -45,7 +45,7 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({
           <button
             type="button"
             onClick={onSyncNow}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2C4A1E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E3514] min-h-[34px] shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C5D24] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#14471B] min-h-[34px] shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Sinkronkan Sekarang</span>

@@ -70,7 +70,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
       <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Calculator className="w-4 h-4 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+            <Calculator className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
             <h2 className="text-base sm:text-lg font-bold text-[#141815]">
               Estimasi Modal Pra-Tanam (RAB) &amp; Kebutuhan Benih
             </h2>
@@ -87,7 +87,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             onClick={() => handlePresetChange('subsidi')}
             className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
               pricePreset === 'subsidi'
-                ? 'bg-[#2C4A1E] text-white'
+                ? 'bg-[#1C5D24] text-white'
                 : 'text-[#57534E] hover:bg-white'
             }`}
           >
@@ -98,7 +98,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             onClick={() => handlePresetChange('non_subsidi')}
             className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
               pricePreset === 'non_subsidi'
-                ? 'bg-[#2C4A1E] text-white'
+                ? 'bg-[#1C5D24] text-white'
                 : 'text-[#57534E] hover:bg-white'
             }`}
           >
@@ -110,8 +110,8 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
       <div className="p-4 sm:p-5 space-y-5">
         {/* Top Summary Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 [&>div]:min-w-0">
-          <div className="p-3.5 rounded-xl bg-[#EEF4EA] border border-[#2C4A1E]/25">
-            <div className="text-[11px] font-bold text-[#2C4A1E] uppercase">
+          <div className="p-3.5 rounded-xl bg-[#EEF4EA] border border-[#1C5D24]/25">
+            <div className="text-[11px] font-bold text-[#1C5D24] uppercase">
               Total Modal RAB ({block.area_ha} ha)
             </div>
             <div className="text-xl font-extrabold text-[#141815] mt-1 font-mono tabular-nums break-words">
@@ -124,7 +124,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
 
           <div className="p-3.5 rounded-xl bg-[#FAFAF7] border border-[#E5E2D9]">
             <div className="text-[11px] font-bold text-[#57534E] uppercase flex items-center gap-1">
-              <Sprout className="w-3.5 h-3.5 text-[#2C4A1E]" aria-hidden="true" />
+              <Sprout className="w-3.5 h-3.5 text-[#1C5D24]" aria-hidden="true" />
               <span>Kebutuhan Benih (+10% Sulam)</span>
             </div>
             <div className="text-xl font-extrabold text-[#141815] mt-1 font-mono tabular-nums">
@@ -153,7 +153,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </div>
             <div
               className={`text-xl font-extrabold mt-1 font-mono tabular-nums break-words ${
-                rab.projectedNetMarginBlockIdr >= 0 ? 'text-[#2C4A1E]' : 'text-[#9B2226]'
+                rab.projectedNetMarginBlockIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
               }`}
             >
               {formatIdr(rab.projectedNetMarginBlockIdr)}
@@ -357,7 +357,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
                   <td colSpan={3} className="py-3 pr-3 pl-2 font-extrabold text-[#141815]">
                     TOTAL ESTIMASI MODAL USAHA TANI ({block.area_ha} ha)
                   </td>
-                  <td className="py-3 pl-2 pr-2 text-right font-mono text-base font-extrabold tabular-nums text-[#2C4A1E]">
+                  <td className="py-3 pl-2 pr-2 text-right font-mono text-base font-extrabold tabular-nums text-[#1C5D24]">
                     {formatIdr(rab.totalRabBlockIdr)}
                   </td>
                 </tr>

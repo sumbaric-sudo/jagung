@@ -24,6 +24,7 @@ import type {
 } from '../types/agronomy';
 import { getActiveSeasonNumber } from '../utils/farmMetrics';
 import { PWAInstallButton } from './PWAInstallButton';
+import { BrandEmblem } from './BrandLogo';
 
 export interface WorkspaceNavProps {
   role: UserRole;
@@ -103,21 +104,19 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
       className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col sticky top-0 h-dvh bg-[#F4F3EE] border-r border-[#E5E2D9] select-none"
     >
       {/* Notebook Brand Masthead */}
-      <div className="px-5 py-5 border-b border-[#E5E2D9]">
+      <div className="px-4 py-4 border-b border-[#E5E2D9]">
         <button
           type="button"
           onClick={() => onChangeTab(role === 'researcher_admin' ? 'peneliti' : 'beranda')}
           className="w-full text-left flex items-center gap-3 group"
         >
-          <span className="w-10 h-10 rounded-xl bg-[#2C4A1E] text-[#FEF3C7] flex items-center justify-center shrink-0">
-            <Sprout className="w-5 h-5" aria-hidden="true" />
-          </span>
+          <BrandEmblem size="md" className="group-hover:border-[#1C5D24]/40 transition-colors" />
           <span className="min-w-0">
-            <span className="block font-display text-lg font-extrabold tracking-tight text-[#141815] leading-tight truncate">
-              Buku Pintar Jagung
+            <span className="block font-display text-lg font-extrabold tracking-tight text-[#1C5D24] leading-tight truncate">
+              Jagung Pintar
             </span>
-            <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#B45309] mt-0.5">
-              Catatan Agronomi Balitsereal
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#C25E0A] mt-0.5 truncate">
+              Budidaya Jagung Presisi
             </span>
           </span>
         </button>
@@ -141,12 +140,12 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
                 aria-current={isActive ? 'page' : undefined}
                 className={`w-full min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-3 text-left transition-colors ${
                   isActive
-                    ? 'bg-[#2C4A1E] text-white'
+                    ? 'bg-[#1C5D24] text-white'
                     : 'text-[#141815] hover:bg-[#EAE7DE]'
                 }`}
               >
                 <Icon
-                  className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#FEF3C7]' : 'text-[#2C4A1E]'}`}
+                  className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#FEF3C7]' : 'text-[#1C5D24]'}`}
                   aria-hidden={true}
                 />
                 <span className="min-w-0 flex-1">
@@ -206,7 +205,7 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
                 onClick={() => onChangeRole('farmer_binaan')}
                 className={`min-h-[38px] px-2 py-1 text-xs font-bold rounded-lg whitespace-nowrap transition-colors ${
                   role === 'farmer_binaan'
-                    ? 'bg-[#2C4A1E] text-white'
+                    ? 'bg-[#1C5D24] text-white'
                     : 'text-[#57534E] hover:bg-[#F4F3EE]'
                 }`}
               >
@@ -217,7 +216,7 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
                 onClick={() => onChangeRole('researcher_admin')}
                 className={`min-h-[38px] px-2 py-1 text-xs font-bold rounded-lg whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
                   role === 'researcher_admin'
-                    ? 'bg-[#2C4A1E] text-white'
+                    ? 'bg-[#1C5D24] text-white'
                     : 'text-[#57534E] hover:bg-[#F4F3EE]'
                 }`}
               >
@@ -287,7 +286,7 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
           <button
             type="button"
             onClick={onOpenProfile}
-            className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white hover:bg-[#FAFAF7] border border-[#D6D2C5] text-xs font-bold text-[#2C4A1E] flex items-center justify-center gap-2"
+            className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white hover:bg-[#FAFAF7] border border-[#D6D2C5] text-xs font-bold text-[#1C5D24] flex items-center justify-center gap-2"
           >
             <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Profil &amp; Lokasi Lahan</span>
@@ -309,7 +308,7 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
             <button
               type="button"
               onClick={onSignInGoogle}
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white hover:bg-[#EAE7DE] border border-[#E5E2D9] text-xs font-bold text-[#2C4A1E] flex items-center justify-center gap-2"
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white hover:bg-[#EAE7DE] border border-[#E5E2D9] text-xs font-bold text-[#1C5D24] flex items-center justify-center gap-2"
             >
               <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Masuk Google</span>
@@ -361,14 +360,14 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
             <button
               type="button"
               onClick={() => onChangeTab(role === 'researcher_admin' ? 'peneliti' : 'beranda')}
-              className="lg:hidden font-display text-sm sm:text-base font-extrabold tracking-tight text-[#2C4A1E] flex items-center gap-1.5 min-w-0"
+              className="lg:hidden font-display text-sm sm:text-base font-extrabold tracking-tight text-[#1C5D24] flex items-center gap-2 min-w-0"
             >
-              <Sprout className="w-4 h-4 text-[#B45309] shrink-0" aria-hidden="true" />
-              <span className="truncate">Buku Pintar Jagung</span>
+              <BrandEmblem size="sm" />
+              <span className="truncate">Jagung Pintar</span>
             </button>
 
             <div className="hidden lg:flex items-center gap-2 text-xs text-[#57534E] min-w-0">
-              <span className="font-semibold text-[#57534E] shrink-0">Buku Lapangan</span>
+              <span className="font-semibold text-[#57534E] shrink-0">Jagung Pintar</span>
               <span aria-hidden="true">/</span>
               <span className="font-bold text-[#141815] whitespace-nowrap shrink-0">
                 {currentTabMeta?.label}
@@ -376,7 +375,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
               {activeTab !== 'peneliti' && activeBlock && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="truncate font-medium text-[#2C4A1E] min-w-0">
+                  <span className="truncate font-medium text-[#1C5D24] min-w-0">
                     {activeBlock.block_name}
                   </span>
                   <span className="text-[11px] font-bold text-[#57534E] whitespace-nowrap shrink-0">
@@ -396,7 +395,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
               className={`min-h-[40px] lg:min-h-[42px] px-2 sm:px-3 py-1.5 rounded-xl border text-[11px] sm:text-xs font-semibold flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 isOffline
                   ? 'bg-[#FEF3C7] border-[#B45309]/50 text-[#78350F]'
-                  : 'bg-white border-[#E5E2D9] text-[#2C4A1E]'
+                  : 'bg-white border-[#E5E2D9] text-[#1C5D24]'
               }`}
             >
               {isOffline ? (
@@ -406,7 +405,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#2C4A1E] shrink-0" aria-hidden="true" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#1C5D24] shrink-0" aria-hidden="true" />
                   <span className="tabular-nums">
                     {cloudSyncing
                       ? 'Menyinkron...'
@@ -423,7 +422,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 type="button"
                 onClick={onSyncNow}
                 aria-label="Sinkronkan Antrean Data"
-                className="min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#3D632B] hover:bg-[#2C4A1E] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#2E7D32] hover:bg-[#1C5D24] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">Sinkronkan</span>
@@ -435,7 +434,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 type="button"
                 onClick={onBackupBlockToCloud}
                 disabled={cloudSyncing}
-                className="hidden sm:flex min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#F4F3EE] hover:bg-[#EAE7DE] border border-[#D6D2C5] text-[#2C4A1E] text-xs font-bold items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-60"
+                className="hidden sm:flex min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#F4F3EE] hover:bg-[#EAE7DE] border border-[#D6D2C5] text-[#1C5D24] text-xs font-bold items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-60"
               >
                 <CloudUpload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Simpan Cloud</span>
@@ -446,7 +445,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
               type="button"
               onClick={onOpenQuickHarvest}
               disabled={blocks.length === 0}
-              className="min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 bg-[#2C4A1E] hover:bg-[#3D632B] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
@@ -470,7 +469,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 type="button"
                 onClick={() => onChangeRole('farmer_binaan')}
                 className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded-lg whitespace-nowrap ${
-                  role === 'farmer_binaan' ? 'bg-[#2C4A1E] text-white' : 'text-[#57534E]'
+                  role === 'farmer_binaan' ? 'bg-[#1C5D24] text-white' : 'text-[#57534E]'
                 }`}
               >
                 Petani
@@ -479,7 +478,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 type="button"
                 onClick={() => onChangeRole('researcher_admin')}
                 className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded-lg whitespace-nowrap flex items-center gap-1 ${
-                  role === 'researcher_admin' ? 'bg-[#2C4A1E] text-white' : 'text-[#57534E]'
+                  role === 'researcher_admin' ? 'bg-[#1C5D24] text-white' : 'text-[#57534E]'
                 }`}
               >
                 {isResearcherAuthenticated ? (
@@ -551,7 +550,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 type="button"
                 onClick={onOpenProfile}
                 aria-label="Buka Profil Lahan"
-                className="min-h-[42px] px-3 py-1 rounded-xl bg-white border border-[#D6D2C5] text-xs font-bold text-[#2C4A1E] flex items-center gap-1 shrink-0"
+                className="min-h-[42px] px-3 py-1 rounded-xl bg-white border border-[#D6D2C5] text-xs font-bold text-[#1C5D24] flex items-center gap-1 shrink-0"
               >
                 <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Profil</span>
@@ -574,7 +573,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 <button
                   type="button"
                   onClick={onSignInGoogle}
-                  className="min-h-[42px] px-3 py-1 rounded-xl bg-white border border-[#D6D2C5] text-xs font-bold text-[#2C4A1E] flex items-center gap-1 shrink-0"
+                  className="min-h-[42px] px-3 py-1 rounded-xl bg-white border border-[#D6D2C5] text-xs font-bold text-[#1C5D24] flex items-center gap-1 shrink-0"
                 >
                   <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Masuk</span>
