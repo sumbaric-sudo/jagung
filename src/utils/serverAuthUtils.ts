@@ -1,0 +1,116 @@
+import crypto from 'node:crypto';
+
+export interface VerifiedFirebaseToken {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+export interface JwtVerificationOptions {
+  projectId: string;
+  certsByKid: Record<string, string>;
+  nowSec?: number;
+}
+
+function base64UrlToBuffer(segment: string): Buffer {
+  const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  return Buffer.from(normalized + pad, 'base64');
+}
+
+export function parseMaxAgeSeconds(cacheControlHeader: string | null): number {
+  if (!cacheControlHeader) return 3600;
+  const match = /max-age=(\d+)/i.exec(cacheControlHeader);
+  if (!match) return 3600;
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed) || parsed < 60) return 300;
+  return Math.min(parsed, 86400);
+}
+
+/**
+ * Cryptographically verifies a Firebase Authentication ID token (RS256 JWT)
+ * against Google's official public X.509 certificates without requiring IAM credentials.
+ */
+export function verifyFirebaseIdTokenWithCerts(
+  idToken: string,
+  options: JwtVerificationOptions
+): VerifiedFirebaseToken {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) {
+    throw new Error('Format token Firebase tidak valid.');
+  }
+
+  const [headerB64, payloadB64, signatureB64] = parts;
+  let header: Record<string, unknown>;
+  let payload: Record<string, unknown>;
+  try {
+    header = JSON.parse(base64UrlToBuffer(headerB64).toString('utf8')) as Record<string, unknown>;
+    payload = JSON.parse(base64UrlToBuffer(payloadB64).toString('utf8')) as Record<string, unknown>;
+  } catch {
+    throw new Error('Payload token Firebase tidak dapat dibaca.');
+  }
+
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
+    throw new Error('Algoritma atau key ID token Firebase tidak valid.');
+  }
+
+  const certPem = options.certsByKid[header.kid];
+  if (!certPem) {
+    throw new Error('Sertifikat penanda tangan token Firebase tidak ditemukan.');
+  }
+
+  const verifier = crypto.createVerify('RSA-SHA256');
+  verifier.update(`${headerB64}.${payloadB64}`);
+  verifier.end();
+  const signatureBuf = base64UrlToBuffer(signatureB64);
+  const validSig = verifier.verify(certPem, signatureBuf);
+  if (!validSig) {
+    throw new Error('Tanda tangan kriptografi token Firebase tidak sah.');
+  }
+
+  const nowSec = options.nowSec ?? Math.floor(Date.now() / 1000);
+  const expectedIssuer = `https://securetoken.google.com/${options.projectId}`;
+
+  if (payload.aud !== options.projectId) {
+    throw new Error('Audience token Firebase tidak cocok dengan proyek aplikasi.');
+  }
+  if (payload.iss !== expectedIssuer) {
+    throw new Error('Issuer token Firebase tidak sah.');
+  }
+  if (typeof payload.sub !== 'string' || payload.sub.length === 0 || payload.sub.length > 128) {
+    throw new Error('Subject UID token Firebase tidak valid.');
+  }
+  if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
+    throw new Error('Token Firebase telah kedaluwarsa. Muat ulang sesi Google Anda.');
+  }
+  if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) {
+    throw new Error('Timestamp token Firebase tidak valid.');
+  }
+
+  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+  const emailVerified = payload.email_verified === true;
+  if (!email || !emailVerified) {
+    throw new Error('Email akun Google harus terverifikasi untuk mengatur password peneliti.');
+  }
+
+  return {
+    uid: payload.sub,
+    email,
+    emailVerified,
+  };
+}
+
+export function isAuthorizedOwnerEmail(email: string, allowedEmails: string[]): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  return allowedEmails.some((allowed) => allowed.trim().toLowerCase() === normalized);
+}
+
+export function resolveTrustedClientIp(
+  reqIp: string | undefined,
+  remoteAddress: string | undefined
+): string {
+  const candidate = (reqIp || remoteAddress || 'unknown').trim();
+  const cleaned = candidate.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 64);
+  return cleaned || 'unknown';
+}

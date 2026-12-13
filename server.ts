@@ -4,6 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type Request, type Response } from 'express';
+import {
+  isAuthorizedOwnerEmail,
+  parseMaxAgeSeconds,
+  resolveTrustedClientIp,
+  verifyFirebaseIdTokenWithCerts,
+} from './src/utils/serverAuthUtils.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,20 +55,80 @@ function loadPersistedPasswordHash(): PasswordHashRecord | null {
   }
 }
 
-function savePersistedPasswordHash(record: PasswordHashRecord): void {
+const MIN_PASSWORD_LENGTH = 8;
+const FIREBASE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+const DEFAULT_OWNER_EMAILS = ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com'];
+
+function loadFirebaseProjectId(): string {
+  const envId = process.env.FIREBASE_PROJECT_ID?.trim();
+  if (envId) return envId;
+  try {
+    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { projectId?: string };
+      if (typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
+        return parsed.projectId.trim();
+      }
+    }
+  } catch (err) {
+    console.warn('Warning: failed to read firebase-applet-config.json:', err);
+  }
+  return '';
+}
+
+function getAuthorizedOwnerEmails(): string[] {
+  const fromEnv = (process.env.RESEARCHER_OWNER_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return Array.from(new Set([...DEFAULT_OWNER_EMAILS, ...fromEnv]));
+}
+
+const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+let cachedCerts: Record<string, string> | null = null;
+let cachedCertsExpiresAt = 0;
+
+async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (cachedCerts && now < cachedCertsExpiresAt) {
+    return cachedCerts;
+  }
+  const resp = await fetch(FIREBASE_CERTS_URL);
+  if (!resp.ok) {
+    throw new Error(`Gagal memuat sertifikat Firebase Auth (${resp.status}).`);
+  }
+  const certs = (await resp.json()) as Record<string, string>;
+  const maxAgeSec = parseMaxAgeSeconds(resp.headers.get('cache-control'));
+  cachedCerts = certs;
+  cachedCertsExpiresAt = now + maxAgeSec * 1000;
+  return certs;
+}
+
+function savePersistedPasswordHash(record: PasswordHashRecord, exclusiveCreate = false): void {
   fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  if (exclusiveCreate) {
+    // Atomic first-time claim: fails with EEXIST if another process/request already wrote it
+    fs.writeFileSync(AUTH_STORE_FILE, JSON.stringify(record, null, 2), {
+      mode: 0o600,
+      encoding: 'utf8',
+      flag: 'wx',
+    });
+    return;
+  }
   const tmpFile = `${AUTH_STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpFile, JSON.stringify(record, null, 2), { mode: 0o600, encoding: 'utf8' });
   fs.renameSync(tmpFile, AUTH_STORE_FILE);
 }
 
 let claimedPasswordHash: PasswordHashRecord | null = loadPersistedPasswordHash();
+let setupClaimInFlight = false;
 
 // Active Bearer sessions stored in server memory
 const activeSessions = new Map<string, number>();
 const MAX_ACTIVE_SESSIONS = 1000;
 
-// Simple rate limiting per IP to deter brute-force password guessing
+// Layered rate limiting: per trusted IP + global fallback bucket to deter brute-force attacks
 interface AttemptTracker {
   failures: number;
   blockedUntil: number;
@@ -73,6 +139,8 @@ const MAX_TRACKED_IPS = 2000;
 const MAX_FAILED_ATTEMPTS = 5;
 const BLOCK_DURATION_MS = 60 * 1000;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const GLOBAL_MAX_FAILURES_PER_MINUTE = 25;
+let globalFailedTimestamps: number[] = [];
 
 function pruneAuthMaps(now: number): void {
   for (const [sid, exp] of activeSessions.entries()) {
@@ -174,18 +242,25 @@ function extractSessionIdFromHeader(req: Request): string | null {
 }
 
 function getClientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    const first = forwarded.split(',')[0].trim();
-    const cleaned = first.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 64);
-    if (cleaned) return cleaned;
-  }
-  return (req.ip || 'unknown').slice(0, 64);
+  // Rely exclusively on Express's trust-proxy-aware req.ip (never parse raw spoofable X-Forwarded-For)
+  return resolveTrustedClientIp(req.ip, req.socket?.remoteAddress);
+}
+
+function resolveTrustProxySetting(): boolean | number | string {
+  const raw = process.env.TRUST_PROXY?.trim();
+  if (!raw) return false;
+  const lower = raw.toLowerCase();
+  if (lower === 'false' || lower === '0') return false;
+  if (lower === 'true') return 1;
+  if (/^\d+$/.test(lower)) return Number(lower);
+  // Allow Express named proxy subnets like "loopback", "linklocal", "uniquelocal", or CIDR
+  return raw;
 }
 
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', resolveTrustProxySetting());
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/researcher-auth/status', (req: Request, res: Response) => {
@@ -196,41 +271,100 @@ async function startServer() {
       configured: mode !== 'unconfigured',
       authenticated: sessionId !== null,
       persisted: mode === 'claimed',
+      minPasswordLength: MIN_PASSWORD_LENGTH,
     });
   });
 
-  app.post('/api/researcher-auth/setup', (req: Request, res: Response) => {
-    if (getAuthMode() !== 'unconfigured') {
+  app.post('/api/researcher-auth/setup', async (req: Request, res: Response) => {
+    // Require verified Firebase ID token belonging to an authorized Owner account BEFORE any state check
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.status(401).json({
+        error: 'Autentikasi Google Owner diperlukan untuk mengatur password peneliti pertama kali.',
+      });
+      return;
+    }
+
+    if (getAuthMode() !== 'unconfigured' || setupClaimInFlight) {
       res.status(409).json({
-        error: 'Password peneliti sudah dikonfigurasi. Gunakan formulir masuk.',
+        error: 'Password peneliti sudah dikonfigurasi atau sedang diproses. Gunakan formulir masuk.',
+      });
+      return;
+    }
+
+    if (!FIREBASE_PROJECT_ID) {
+      res.status(503).json({
+        error: 'Konfigurasi proyek Firebase di server belum tersedia untuk verifikasi Owner.',
+      });
+      return;
+    }
+
+    const idToken = authHeader.slice(7).trim();
+    try {
+      const certsByKid = await fetchGooglePublicCerts();
+      const verified = verifyFirebaseIdTokenWithCerts(idToken, {
+        projectId: FIREBASE_PROJECT_ID,
+        certsByKid,
+      });
+      const allowedOwners = getAuthorizedOwnerEmails();
+      if (!isAuthorizedOwnerEmail(verified.email, allowedOwners)) {
+        res.status(403).json({
+          error: 'Akses ditolak. Hanya akun Owner terdaftar yang berwenang mengatur password peneliti awal.',
+        });
+        return;
+      }
+    } catch (err) {
+      res.status(401).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Token autentikasi Google tidak valid atau telah kedaluwarsa.',
       });
       return;
     }
 
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (password.trim().length < 6 || password.length > 128) {
+    if (password.trim().length < MIN_PASSWORD_LENGTH || password.length > 128) {
       res.status(400).json({
-        error: 'Password peneliti minimal 6 karakter dan maksimal 128 karakter.',
+        error: `Password peneliti minimal ${MIN_PASSWORD_LENGTH} karakter dan maksimal 128 karakter.`,
       });
       return;
     }
 
-    const record = hashPassword(password);
-    try {
-      savePersistedPasswordHash(record);
-    } catch (err) {
-      console.error('Failed to persist researcher auth hash:', err);
-      res.status(500).json({ error: 'Gagal menyimpan password peneliti secara permanen.' });
+    // Re-check atomically after async token verification before acquiring claim lock
+    if (getAuthMode() !== 'unconfigured' || setupClaimInFlight) {
+      res.status(409).json({
+        error: 'Password peneliti sudah diklaim. Gunakan formulir masuk.',
+      });
       return;
     }
-    claimedPasswordHash = record;
-    const token = issueSessionToken();
-    res.status(201).json({
-      token,
-      expiresInMs: SESSION_TTL_MS,
-      mode: 'claimed',
-      persisted: true,
-    });
+    setupClaimInFlight = true;
+
+    try {
+      const record = hashPassword(password);
+      savePersistedPasswordHash(record, true);
+      claimedPasswordHash = record;
+      const token = issueSessionToken();
+      res.status(201).json({
+        token,
+        expiresInMs: SESSION_TTL_MS,
+        mode: 'claimed',
+        persisted: true,
+      });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === 'EEXIST') {
+        claimedPasswordHash = loadPersistedPasswordHash();
+        res.status(409).json({
+          error: 'Password peneliti sudah diklaim oleh permintaan lain. Gunakan formulir masuk.',
+        });
+        return;
+      }
+      console.error('Failed to persist researcher auth hash:', err);
+      res.status(500).json({ error: 'Gagal menyimpan password peneliti secara permanen.' });
+    } finally {
+      setupClaimInFlight = false;
+    }
   });
 
   app.post('/api/researcher-auth/change-password', (req: Request, res: Response) => {
@@ -258,16 +392,16 @@ async function startServer() {
       res.status(401).json({ error: 'Password saat ini tidak cocok.' });
       return;
     }
-    if (newPassword.trim().length < 6 || newPassword.length > 128) {
+    if (newPassword.trim().length < MIN_PASSWORD_LENGTH || newPassword.length > 128) {
       res.status(400).json({
-        error: 'Password baru minimal 6 karakter dan maksimal 128 karakter.',
+        error: `Password baru minimal ${MIN_PASSWORD_LENGTH} karakter dan maksimal 128 karakter.`,
       });
       return;
     }
 
     const updatedRecord = hashPassword(newPassword);
     try {
-      savePersistedPasswordHash(updatedRecord);
+      savePersistedPasswordHash(updatedRecord, false);
     } catch (err) {
       console.error('Failed to update persisted researcher auth hash:', err);
       res.status(500).json({ error: 'Gagal memperbarui password peneliti di server.' });
@@ -280,6 +414,14 @@ async function startServer() {
   app.post('/api/researcher-auth/login', (req: Request, res: Response) => {
     const now = Date.now();
     pruneAuthMaps(now);
+    globalFailedTimestamps = globalFailedTimestamps.filter((ts) => now - ts < BLOCK_DURATION_MS);
+    if (globalFailedTimestamps.length >= GLOBAL_MAX_FAILURES_PER_MINUTE) {
+      res.status(429).json({
+        error: 'Terlalu banyak percobaan login gagal secara bersamaan. Coba lagi dalam 1 menit.',
+      });
+      return;
+    }
+
     const clientIp = getClientIp(req);
     const existingTracker = loginAttempts.get(clientIp);
     if (existingTracker && existingTracker.blockedUntil > now) {
@@ -315,6 +457,7 @@ async function startServer() {
         : claimedPasswordHash !== null && verifyPasswordAgainstRecord(password, claimedPasswordHash);
 
     if (!valid) {
+      globalFailedTimestamps.push(now);
       const nextFailures = (tracker?.failures ?? 0) + 1;
       loginAttempts.set(clientIp, {
         failures: nextFailures,

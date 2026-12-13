@@ -39,6 +39,7 @@ import type {
   WeatherState,
   WeatherWindowStatus,
 } from '../types/agronomy';
+import { reconcileCloudSnapshot } from '../utils/cloudReconcile';
 import { computeBlockMetrics, getActiveSeasonNumber } from '../utils/farmMetrics';
 import { deleteFieldPhoto } from '../utils/fieldPhotoStorage';
 import {
@@ -209,6 +210,7 @@ export function useFarmStore() {
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [initialCloudLoaded, setInitialCloudLoaded] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState<Error | null>(null);
+  const [cloudDataTruncated, setCloudDataTruncated] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -254,62 +256,39 @@ export function useFarmStore() {
       const snapshot = await fetchUserCloudFarmData(uid, admin);
       const fetchedIds = snapshot.blocks.map((b) => b.id);
       setCloudBlockIds(fetchedIds);
+      setCloudDataTruncated(snapshot.isTruncated);
 
-      if (snapshot.blocks.length > 0) {
-        const ownCloudIds = snapshot.blocks
-          .filter((b) => b.ownerUid === uid)
-          .map((b) => b.id);
+      setState((prev) => {
+        const reconciled = reconcileCloudSnapshot(prev, snapshot, uid);
+        const selectedBlk = reconciled.blocks.find((b) => b.id === reconciled.selectedBlockId);
+        const nextWeather: WeatherState = selectedBlk?.last_weather
+          ? {
+              status: selectedBlk.last_weather.status,
+              rainfall_7d_mm: selectedBlk.last_weather.rainfall_7d_mm,
+              dry_days_consecutive: selectedBlk.last_weather.dry_days_consecutive,
+              ...(selectedBlk.last_weather.forecast_days?.length
+                ? {
+                    forecast_days: selectedBlk.last_weather.forecast_days,
+                    forecast_48h_mm: selectedBlk.last_weather.forecast_48h_mm,
+                    drying_window_label: selectedBlk.last_weather.drying_window_label,
+                  }
+                : buildSimulatedForecast(selectedBlk.last_weather.status)),
+            }
+          : prev.weather;
 
-        setState((prev) => {
-          const nextBlocks = mergeById(snapshot.blocks, prev.blocks);
-          const nextHarvests = mergeById(snapshot.harvests, prev.harvests);
-          const nextFertilizations = mergeById(snapshot.fertilizations, prev.fertilizations);
-          const nextCashbook = mergeById(snapshot.cashbook, prev.cashbook);
-          const nextDiagnostics = mergeById(snapshot.diagnostics, prev.diagnostics);
-
-          const nextOwned =
-            ownCloudIds.length > 0
-              ? Array.from(new Set([...ownCloudIds, ...prev.ownedBlockIds]))
-              : prev.ownedBlockIds;
-
-          const prevSelectedBlock = nextBlocks.find((b) => b.id === prev.selectedBlockId);
-          const firstActiveOwned = nextBlocks.find((b) => nextOwned.includes(b.id) && !b.archived)?.id;
-          const firstActiveAny = nextBlocks.find((b) => !b.archived)?.id;
-          const nextSelected =
-            prevSelectedBlock && !prevSelectedBlock.archived
-              ? prev.selectedBlockId
-              : (firstActiveOwned ?? firstActiveAny ?? '');
-
-          const selectedBlk = nextBlocks.find((b) => b.id === nextSelected);
-          const nextWeather: WeatherState = selectedBlk?.last_weather
-            ? {
-                status: selectedBlk.last_weather.status,
-                rainfall_7d_mm: selectedBlk.last_weather.rainfall_7d_mm,
-                dry_days_consecutive: selectedBlk.last_weather.dry_days_consecutive,
-                ...(selectedBlk.last_weather.forecast_days?.length
-                  ? {
-                      forecast_days: selectedBlk.last_weather.forecast_days,
-                      forecast_48h_mm: selectedBlk.last_weather.forecast_48h_mm,
-                      drying_window_label: selectedBlk.last_weather.drying_window_label,
-                    }
-                  : buildSimulatedForecast(selectedBlk.last_weather.status)),
-              }
-            : prev.weather;
-
-          return {
-            ...prev,
-            blocks: nextBlocks,
-            harvests: nextHarvests,
-            fertilizations: nextFertilizations,
-            cashbook: nextCashbook,
-            diagnostics: nextDiagnostics,
-            ownedBlockIds: nextOwned,
-            selectedBlockId: nextSelected,
-            weather: nextWeather,
-            lastSyncedAt: new Date().toISOString(),
-          };
-        });
-      }
+        return {
+          ...prev,
+          blocks: reconciled.blocks,
+          harvests: reconciled.harvests,
+          fertilizations: reconciled.fertilizations,
+          cashbook: reconciled.cashbook,
+          diagnostics: reconciled.diagnostics,
+          ownedBlockIds: reconciled.ownedBlockIds,
+          selectedBlockId: reconciled.selectedBlockId,
+          weather: nextWeather,
+          lastSyncedAt: new Date().toISOString(),
+        };
+      });
     } catch (err) {
       setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
     } finally {
@@ -820,8 +799,15 @@ export function useFarmStore() {
           selectedBlockId: scopedBlock.id,
           lastSyncedAt: new Date().toISOString(),
         }));
+        return {
+          harvests: seededHarvests.length,
+          fertilizations: seededFertilizations.length,
+          cashbook: seededCashbook.length,
+          diagnostics: seededDiagnostics.length,
+        };
       } catch (err) {
         setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+        return null;
       } finally {
         setCloudSyncing(false);
       }
@@ -1892,6 +1878,7 @@ export function useFarmStore() {
     cloudSyncing,
     initialCloudLoaded,
     cloudSyncError,
+    cloudDataTruncated,
     clearCloudSyncError,
     completeLocationOnboarding,
     resetLocationOnboarding,

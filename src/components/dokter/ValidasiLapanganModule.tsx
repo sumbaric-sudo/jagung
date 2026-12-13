@@ -33,8 +33,8 @@ import {
   deleteFieldPhoto,
   getFieldPhoto,
   isValidFieldPhotoUrl,
-  migrateFieldPhoto,
-  saveFieldPhoto,
+  migrateFieldPhotoWithStatus,
+  saveFieldPhotoWithStatus,
 } from '../../utils/fieldPhotoStorage';
 import type { ValidasiDraft } from './dokterDraftStorage';
 import { DiagnosticImage } from './FormattedRichText';
@@ -146,9 +146,9 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
     setPhotoError('');
     try {
       const compressed = await compressFieldPhotoFile(file, 480, 0.72);
-      const ok = saveFieldPhoto(draftPhotoKey, compressed);
-      if (!ok) {
-        setPhotoError('Gagal menyimpan foto ke penyimpanan lokal browser.');
+      const saveRes = saveFieldPhotoWithStatus(draftPhotoKey, compressed);
+      if (!saveRes.ok) {
+        setPhotoError(saveRes.error || 'Gagal menyimpan foto ke penyimpanan lokal browser.');
         return;
       }
       onUpdateDraft({ hasPhoto: true });
@@ -188,11 +188,16 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
       notes: notes.trim() || `${activeProtocol.title} (${evidenceResult.totalScore}% bukti)`,
     });
 
+    let photoNotice = '';
     if (createdId && localPhoto) {
-      migrateFieldPhoto(draftPhotoKey, createdId);
+      const migrateRes = migrateFieldPhotoWithStatus(draftPhotoKey, createdId);
+      if (!migrateRes.ok) {
+        setPhotoError(migrateRes.error || 'Foto lokal gagal ditautkan ke laporan Field Log.');
+        photoNotice = ' Catatan: foto lokal gagal ditautkan karena keterbatasan penyimpanan browser.';
+      }
     }
     onUpdateDraft({ hasPhoto: false });
-    setSavedMsg(`Observasi tersimpan ke Field Log petak. Cek ulang pada ${recheckDate}.`);
+    setSavedMsg(`Observasi tersimpan ke Field Log petak. Cek ulang pada ${recheckDate}.${photoNotice}`);
   };
 
   return (

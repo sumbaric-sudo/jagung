@@ -2,15 +2,22 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
   writeBatch,
+  type CollectionReference,
+  type DocumentData,
+  type QueryConstraint,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { BOOTSTRAPPED_ADMIN_EMAILS, db } from './firebaseApp';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
@@ -41,6 +48,49 @@ export interface CloudFarmSnapshot {
   fertilizations: FertilizationLog[];
   cashbook: CashbookEntry[];
   diagnostics: DiagnosticReport[];
+  isTruncated: boolean;
+}
+
+export interface PaginatedDocsResult {
+  docs: QueryDocumentSnapshot<DocumentData>[];
+  truncated: boolean;
+}
+
+const DEFAULT_PAGE_SIZE = 200;
+const DEFAULT_MAX_PAGES = 50; // Up to 10,000 docs per collection before explicit truncation flag
+
+async function fetchAllDocsPaginated(
+  colRef: CollectionReference<DocumentData>,
+  extraConstraints: QueryConstraint[] = [],
+  pageSize = DEFAULT_PAGE_SIZE,
+  maxPages = DEFAULT_MAX_PAGES
+): Promise<PaginatedDocsResult> {
+  const docs: QueryDocumentSnapshot<DocumentData>[] = [];
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  let truncated = false;
+
+  for (let page = 0; page < maxPages; page++) {
+    const constraints: QueryConstraint[] = [
+      ...extraConstraints,
+      orderBy(documentId()),
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(pageSize),
+    ];
+    const snap = await getDocs(query(colRef, ...constraints));
+    if (snap.empty) {
+      break;
+    }
+    docs.push(...snap.docs);
+    if (snap.docs.length < pageSize) {
+      break;
+    }
+    cursor = snap.docs[snap.docs.length - 1];
+    if (page === maxPages - 1) {
+      truncated = true;
+    }
+  }
+
+  return { docs, truncated };
 }
 
 export async function fetchUserCloudFarmData(
@@ -49,12 +99,18 @@ export async function fetchUserCloudFarmData(
 ): Promise<CloudFarmSnapshot> {
   const blocksPath = 'blocks';
   let blocks: BlockProfile[] = [];
+  let isTruncated = false;
+
   try {
-    const blocksQuery = isAdmin
-      ? query(collection(db, blocksPath), limit(200))
-      : query(collection(db, blocksPath), where('ownerUid', '==', uid), limit(25));
-    const snap = await getDocs(blocksQuery);
-    blocks = snap.docs
+    const { docs: blockDocs, truncated } = await fetchAllDocsPaginated(
+      collection(db, blocksPath),
+      isAdmin ? [] : [where('ownerUid', '==', uid)],
+      DEFAULT_PAGE_SIZE,
+      DEFAULT_MAX_PAGES
+    );
+    if (truncated) isTruncated = true;
+
+    blocks = blockDocs
       .map((d) => {
         const data = d.data();
         if (typeof data.planting_date !== 'string' || typeof data.total_plants !== 'number') {
@@ -105,24 +161,37 @@ export async function fetchUserCloudFarmData(
   const cashbook: CashbookEntry[] = [];
   const diagnostics: DiagnosticReport[] = [];
 
-  for (const blk of blocks) {
-    const bid = sanitizeDocId(blk.id);
-    const [hSnap, fSnap, cSnap, dSnap] = await Promise.all([
-      getDocs(query(collection(db, `blocks/${bid}/harvests`), limit(50))).catch((err) =>
-        handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/harvests`)
-      ),
-      getDocs(query(collection(db, `blocks/${bid}/fertilizations`), limit(50))).catch((err) =>
-        handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/fertilizations`)
-      ),
-      getDocs(query(collection(db, `blocks/${bid}/cashbook`), limit(100))).catch((err) =>
-        handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/cashbook`)
-      ),
-      getDocs(query(collection(db, `blocks/${bid}/diagnostics`), limit(50))).catch((err) =>
-        handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/diagnostics`)
-      ),
-    ]);
+  // Process blocks in bounded concurrency chunks so large researcher datasets stay responsive
+  const BLOCK_CONCURRENCY = 5;
+  for (let start = 0; start < blocks.length; start += BLOCK_CONCURRENCY) {
+    const chunk = blocks.slice(start, start + BLOCK_CONCURRENCY);
+    const chunkResults = await Promise.all(
+      chunk.map(async (blk) => {
+        const bid = sanitizeDocId(blk.id);
+        const [hRes, fRes, cRes, dRes] = await Promise.all([
+          fetchAllDocsPaginated(collection(db, `blocks/${bid}/harvests`)).catch((err) =>
+            handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/harvests`)
+          ),
+          fetchAllDocsPaginated(collection(db, `blocks/${bid}/fertilizations`)).catch((err) =>
+            handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/fertilizations`)
+          ),
+          fetchAllDocsPaginated(collection(db, `blocks/${bid}/cashbook`)).catch((err) =>
+            handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/cashbook`)
+          ),
+          fetchAllDocsPaginated(collection(db, `blocks/${bid}/diagnostics`)).catch((err) =>
+            handleFirestoreError(err, OperationType.LIST, `blocks/${bid}/diagnostics`)
+          ),
+        ]);
+        return { bid, hRes, fRes, cRes, dRes };
+      })
+    );
 
-    for (const d of hSnap.docs) {
+    for (const { bid, hRes, fRes, cRes, dRes } of chunkResults) {
+      if (hRes.truncated || fRes.truncated || cRes.truncated || dRes.truncated) {
+        isTruncated = true;
+      }
+
+      for (const d of hRes.docs) {
       const data = d.data();
       harvests.push({
         id: String(data.id ?? d.id),
@@ -143,87 +212,88 @@ export async function fetchUserCloudFarmData(
       });
     }
 
-    for (const d of fSnap.docs) {
-      const data = d.data();
-      fertilizations.push({
-        id: String(data.id ?? d.id),
-        block_id: String(data.block_id ?? bid),
-        season_number:
-          typeof data.season_number === 'number' && data.season_number >= 1
-            ? Math.floor(data.season_number)
-            : 1,
-        date: String(data.date ?? ''),
-        fertilizer_type: data.fertilizer_type,
-        total_kg: Number(data.total_kg ?? 0),
-        sacks_used: Number(data.sacks_used ?? 0),
-        fertilizer_cost_idr: Number(data.fertilizer_cost_idr ?? 0),
-        labor_cost_idr: Number(data.labor_cost_idr ?? 0),
-        split_phase: String(data.split_phase ?? ''),
-        risk_override_confirmed: Boolean(data.risk_override_confirmed),
-        notes: typeof data.notes === 'string' ? data.notes : undefined,
-      });
-    }
+      for (const d of fRes.docs) {
+        const data = d.data();
+        fertilizations.push({
+          id: String(data.id ?? d.id),
+          block_id: String(data.block_id ?? bid),
+          season_number:
+            typeof data.season_number === 'number' && data.season_number >= 1
+              ? Math.floor(data.season_number)
+              : 1,
+          date: String(data.date ?? ''),
+          fertilizer_type: data.fertilizer_type,
+          total_kg: Number(data.total_kg ?? 0),
+          sacks_used: Number(data.sacks_used ?? 0),
+          fertilizer_cost_idr: Number(data.fertilizer_cost_idr ?? 0),
+          labor_cost_idr: Number(data.labor_cost_idr ?? 0),
+          split_phase: String(data.split_phase ?? ''),
+          risk_override_confirmed: Boolean(data.risk_override_confirmed),
+          notes: typeof data.notes === 'string' ? data.notes : undefined,
+        });
+      }
 
-    for (const d of cSnap.docs) {
-      const data = d.data();
-      cashbook.push({
-        id: String(data.id ?? d.id),
-        block_id: String(data.block_id ?? bid),
-        season_number:
-          typeof data.season_number === 'number' && data.season_number >= 1
-            ? Math.floor(data.season_number)
-            : 1,
-        date: String(data.date ?? ''),
-        type: data.type,
-        category: data.category,
-        description: String(data.description ?? ''),
-        amount_idr: Number(data.amount_idr ?? 0),
-        linked_ref_id: typeof data.linked_ref_id === 'string' ? data.linked_ref_id : undefined,
-      });
-    }
+      for (const d of cRes.docs) {
+        const data = d.data();
+        cashbook.push({
+          id: String(data.id ?? d.id),
+          block_id: String(data.block_id ?? bid),
+          season_number:
+            typeof data.season_number === 'number' && data.season_number >= 1
+              ? Math.floor(data.season_number)
+              : 1,
+          date: String(data.date ?? ''),
+          type: data.type,
+          category: data.category,
+          description: String(data.description ?? ''),
+          amount_idr: Number(data.amount_idr ?? 0),
+          linked_ref_id: typeof data.linked_ref_id === 'string' ? data.linked_ref_id : undefined,
+        });
+      }
 
-    for (const d of dSnap.docs) {
-      const data = d.data();
-      diagnostics.push({
-        id: String(data.id ?? d.id),
-        block_id: String(data.block_id ?? bid),
-        season_number:
-          typeof data.season_number === 'number' && data.season_number >= 1
-            ? Math.floor(data.season_number)
-            : 1,
-        date: String(data.date ?? ''),
-        zone: data.zone,
-        symptom: data.symptom,
-        spread_pattern: data.spread_pattern,
-        has_gps_photo: Boolean(data.has_gps_photo),
-        photo_coords: typeof data.photo_coords === 'string' ? data.photo_coords : undefined,
-        gps_source:
-          data.gps_source === 'device' || data.gps_source === 'block_center'
-            ? data.gps_source
-            : undefined,
-        has_fertilizer_history_12m: Boolean(data.has_fertilizer_history_12m),
-        differential_checks_verified: Array.isArray(data.differential_checks_verified)
-          ? data.differential_checks_verified.map(String)
-          : [],
-        evidence_score: Number(data.evidence_score ?? 0),
-        gate_tier: data.gate_tier,
-        recheck_date: String(data.recheck_date ?? ''),
-        resolution_status:
-          data.resolution_status === 'resolved' || data.resolution_status === 'active'
-            ? data.resolution_status
-            : undefined,
-        resolved_at: typeof data.resolved_at === 'string' ? data.resolved_at : undefined,
-        resolution_note: typeof data.resolution_note === 'string' ? data.resolution_note : undefined,
-        notes: typeof data.notes === 'string' ? data.notes : undefined,
-        source_module: data.source_module ?? undefined,
-        condition_code: typeof data.condition_code === 'string' ? data.condition_code : undefined,
-        condition_title: typeof data.condition_title === 'string' ? data.condition_title : undefined,
-        severity_level: data.severity_level ?? undefined,
-      });
+      for (const d of dRes.docs) {
+        const data = d.data();
+        diagnostics.push({
+          id: String(data.id ?? d.id),
+          block_id: String(data.block_id ?? bid),
+          season_number:
+            typeof data.season_number === 'number' && data.season_number >= 1
+              ? Math.floor(data.season_number)
+              : 1,
+          date: String(data.date ?? ''),
+          zone: data.zone,
+          symptom: data.symptom,
+          spread_pattern: data.spread_pattern,
+          has_gps_photo: Boolean(data.has_gps_photo),
+          photo_coords: typeof data.photo_coords === 'string' ? data.photo_coords : undefined,
+          gps_source:
+            data.gps_source === 'device' || data.gps_source === 'block_center'
+              ? data.gps_source
+              : undefined,
+          has_fertilizer_history_12m: Boolean(data.has_fertilizer_history_12m),
+          differential_checks_verified: Array.isArray(data.differential_checks_verified)
+            ? data.differential_checks_verified.map(String)
+            : [],
+          evidence_score: Number(data.evidence_score ?? 0),
+          gate_tier: data.gate_tier,
+          recheck_date: String(data.recheck_date ?? ''),
+          resolution_status:
+            data.resolution_status === 'resolved' || data.resolution_status === 'active'
+              ? data.resolution_status
+              : undefined,
+          resolved_at: typeof data.resolved_at === 'string' ? data.resolved_at : undefined,
+          resolution_note: typeof data.resolution_note === 'string' ? data.resolution_note : undefined,
+          notes: typeof data.notes === 'string' ? data.notes : undefined,
+          source_module: data.source_module ?? undefined,
+          condition_code: typeof data.condition_code === 'string' ? data.condition_code : undefined,
+          condition_title: typeof data.condition_title === 'string' ? data.condition_title : undefined,
+          severity_level: data.severity_level ?? undefined,
+        });
+      }
     }
   }
 
-  return { blocks, harvests, fertilizations, cashbook, diagnostics };
+  return { blocks, harvests, fertilizations, cashbook, diagnostics, isTruncated };
 }
 
 export async function saveBlockToFirestore(block: BlockProfile, ownerUid: string): Promise<void> {
@@ -316,22 +386,38 @@ export async function deleteBlockInFirestore(blockId: string): Promise<void> {
   const bid = sanitizeDocId(blockId);
   const path = `blocks/${bid}`;
   const subcollections = ['harvests', 'fertilizations', 'cashbook', 'diagnostics'] as const;
+  const BATCH_LIMIT = 400;
+  const MAX_DELETE_ROUNDS = 250; // Up to 100,000 docs per subcollection
 
   try {
-    // Delete all subcollection documents BEFORE deleting parent block so parent owner check passes.
-    const subSnaps = await Promise.all(
-      subcollections.map((sub) => getDocs(query(collection(db, `blocks/${bid}/${sub}`), limit(500))))
-    );
-    const refsToDelete = subSnaps.flatMap((snap) => snap.docs.map((d) => d.ref));
+    // Paginated cascade delete: exhaust every subcollection completely BEFORE deleting parent block
+    // so Firestore Rules parent-ownership checks pass and zero orphan child documents remain.
+    for (const sub of subcollections) {
+      const subColRef = collection(db, `blocks/${bid}/${sub}`);
+      let emptied = false;
 
-    const BATCH_LIMIT = 400;
-    for (let i = 0; i < refsToDelete.length; i += BATCH_LIMIT) {
-      const chunk = refsToDelete.slice(i, i + BATCH_LIMIT);
-      const batch = writeBatch(db);
-      for (const ref of chunk) {
-        batch.delete(ref);
+      for (let round = 0; round < MAX_DELETE_ROUNDS; round++) {
+        const snap = await getDocs(query(subColRef, orderBy(documentId()), limit(BATCH_LIMIT)));
+        if (snap.empty) {
+          emptied = true;
+          break;
+        }
+        const batch = writeBatch(db);
+        for (const d of snap.docs) {
+          batch.delete(d.ref);
+        }
+        await batch.commit();
+        if (snap.docs.length < BATCH_LIMIT) {
+          emptied = true;
+          break;
+        }
       }
-      await batch.commit();
+
+      if (!emptied) {
+        throw new Error(
+          `Penghapusan subkoleksi ${sub} belum selesai setelah ${MAX_DELETE_ROUNDS} batch. Dokumen induk petak dipertahankan agar tidak meninggalkan data yatim.`
+        );
+      }
     }
 
     await deleteDoc(doc(db, 'blocks', bid));
@@ -701,44 +787,62 @@ export interface AdminDirectoryUser {
   isBootstrapped: boolean;
 }
 
-export async function fetchAdminDirectoryUsers(): Promise<AdminDirectoryUser[]> {
+export interface AdminDirectoryResult {
+  users: AdminDirectoryUser[];
+  truncated: boolean;
+}
+
+export async function fetchAdminDirectoryUsers(): Promise<AdminDirectoryResult> {
   try {
-    const [usersSnap, adminsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'users'), limit(100))),
-      getDocs(query(collection(db, 'admins'), limit(100))),
+    const [usersRes, adminsRes] = await Promise.all([
+      fetchAllDocsPaginated(collection(db, 'users'), [], DEFAULT_PAGE_SIZE, DEFAULT_MAX_PAGES),
+      fetchAllDocsPaginated(collection(db, 'admins'), [], DEFAULT_PAGE_SIZE, DEFAULT_MAX_PAGES),
     ]);
-    const adminMap = new Set(adminsSnap.docs.map((d) => d.id));
+    const adminMap = new Set(adminsRes.docs.map((d) => d.id));
+    const truncated = usersRes.truncated || adminsRes.truncated;
 
-    const results = await Promise.all(
-      usersSnap.docs.map(async (uDoc) => {
-        const uData = uDoc.data();
-        const uid = String(uData.uid ?? uDoc.id);
-        let email = '';
-        try {
-          const privSnap = await getDoc(doc(db, 'users', uid, 'private', 'info'));
-          if (privSnap.exists()) {
-            email = String(privSnap.data().email ?? '');
+    const results: AdminDirectoryUser[] = [];
+    const CONCURRENCY = 20;
+    for (let start = 0; start < usersRes.docs.length; start += CONCURRENCY) {
+      const chunk = usersRes.docs.slice(start, start + CONCURRENCY);
+      const chunkUsers = await Promise.all(
+        chunk.map(async (uDoc) => {
+          const uData = uDoc.data();
+          const uid = String(uData.uid ?? uDoc.id);
+          let email = '';
+          try {
+            const privSnap = await getDoc(doc(db, 'users', uid, 'private', 'info'));
+            if (privSnap.exists()) {
+              email = String(privSnap.data().email ?? '');
+            }
+          } catch {
+            // Non-fatal if private info doc hasn't been written yet
           }
-        } catch {
-          // Non-fatal if private info doc hasn't been written yet
-        }
-        const emailLower = email.toLowerCase();
-        const isBootstrapped = Boolean(emailLower && BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower));
-        return {
-          uid,
-          displayName: String(uData.displayName ?? email ?? uid),
-          email,
-          role: (uData.role === 'researcher' ? 'researcher' : 'farmer') as 'farmer' | 'researcher',
-          isAdmin: isBootstrapped || adminMap.has(uid),
-          isBootstrapped,
-        };
-      })
-    );
+          const emailLower = email.toLowerCase();
+          const isBootstrapped = Boolean(
+            emailLower && BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower)
+          );
+          return {
+            uid,
+            displayName: String(uData.displayName ?? email ?? uid),
+            email,
+            role: (uData.role === 'researcher' ? 'researcher' : 'farmer') as
+              | 'farmer'
+              | 'researcher',
+            isAdmin: isBootstrapped || adminMap.has(uid),
+            isBootstrapped,
+          };
+        })
+      );
+      results.push(...chunkUsers);
+    }
 
-    return results.sort((a, b) => {
+    results.sort((a, b) => {
       if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
       return a.displayName.localeCompare(b.displayName);
     });
+
+    return { users: results, truncated };
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'users');
   }
@@ -779,6 +883,14 @@ export async function revokeCoAdminInFirestore(targetUid: string): Promise<void>
   }
 }
 
+function deduplicateBySanitizedId<T extends { id: string }>(items: T[]): T[] {
+  const map = new Map<string, T>();
+  for (const item of items) {
+    map.set(sanitizeDocId(item.id), item);
+  }
+  return Array.from(map.values());
+}
+
 export async function seedBlockSnapshotToFirestore(
   ownerUid: string,
   block: BlockProfile,
@@ -796,83 +908,210 @@ export async function seedBlockSnapshotToFirestore(
   const userScopedId = sanitizeDocId(`${block.id}-${ownerUid.slice(0, 8)}`);
   const scopedBlock: BlockProfile = { ...block, id: userScopedId, ownerUid };
   const blockRef = doc(db, 'blocks', userScopedId);
+  const blockPayload = buildFirestoreBlockPayload(scopedBlock, ownerUid);
+  let targetExisted = false;
 
   try {
     const existingSnap = await getDoc(blockRef);
-    if (!existingSnap.exists()) {
+    targetExisted = existingSnap.exists();
+    if (!targetExisted) {
       await setDoc(blockRef, {
-        ...buildFirestoreBlockPayload(scopedBlock, ownerUid),
+        ...blockPayload,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
       await updateDoc(blockRef, {
-        block_name: scopedBlock.block_name.slice(0, 120),
-        area_ha: Math.min(10000, Math.max(0.01, Number(scopedBlock.area_ha) || 1)),
-        total_plants: Math.min(10000000, Math.max(1, Math.round(Number(scopedBlock.total_plants) || 66667))),
+        farmer_name: blockPayload.farmer_name,
+        village_name: blockPayload.village_name,
+        farmer_group_code: blockPayload.farmer_group_code,
+        treatment_cohort: blockPayload.treatment_cohort,
+        block_name: blockPayload.block_name,
+        area_ha: blockPayload.area_ha,
+        planting_date: blockPayload.planting_date,
+        planting_spacing: blockPayload.planting_spacing,
+        variety_type: blockPayload.variety_type,
+        variety_code: blockPayload.variety_code,
+        variety_name: blockPayload.variety_name,
+        total_plants: blockPayload.total_plants,
+        soil_type: blockPayload.soil_type,
+        topography: blockPayload.topography,
+        seed_status: blockPayload.seed_status,
+        center_lat: blockPayload.center_lat,
+        center_lng: blockPayload.center_lng,
         lab_correction: sanitizeLabCorrection(scopedBlock.lab_correction),
+        active_season: blockPayload.active_season,
+        season_archives: sanitizeSeasonArchives(scopedBlock.season_archives),
+        last_weather: sanitizeWeatherSnapshot(scopedBlock.last_weather),
+        archived: blockPayload.archived,
+        archived_at: blockPayload.archived_at,
         updatedAt: serverTimestamp(),
       });
-      return {
-        scopedBlock,
-        seededHarvests: [],
-        seededFertilizations: [],
-        seededCashbook: [],
-        seededDiagnostics: [],
-      };
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `blocks/${userScopedId}`);
   }
 
-  const bHarvests = harvests
-    .filter((h) => h.block_id === block.id)
-    .slice(0, 3)
-    .map((h) => ({ ...h, block_id: userScopedId }));
-  const bFerts = fertilizations
-    .filter((f) => f.block_id === block.id)
-    .slice(0, 2)
-    .map((f) => ({ ...f, block_id: userScopedId }));
-  const bCash = cashbook
-    .filter((c) => c.block_id === block.id)
-    .slice(0, 3)
-    .map((c) => ({ ...c, block_id: userScopedId }));
-  const bDiags = diagnostics
-    .filter((d) => d.block_id === block.id)
-    .slice(0, 1)
-    .map((d) => ({ ...d, block_id: userScopedId }));
+  // Copy ALL subcollection records belonging to this block (no truncation), deduplicated by doc ID.
+  const bHarvests = deduplicateBySanitizedId(
+    harvests.filter((h) => h.block_id === block.id).map((h) => ({ ...h, block_id: userScopedId }))
+  );
+  const bFerts = deduplicateBySanitizedId(
+    fertilizations
+      .filter((f) => f.block_id === block.id)
+      .map((f) => ({ ...f, block_id: userScopedId }))
+  );
+  const bCash = deduplicateBySanitizedId(
+    cashbook.filter((c) => c.block_id === block.id).map((c) => ({ ...c, block_id: userScopedId }))
+  );
+  const bDiags = deduplicateBySanitizedId(
+    diagnostics
+      .filter((d) => d.block_id === block.id)
+      .map((d) => ({ ...d, block_id: userScopedId }))
+  );
 
-  if (bHarvests.length + bFerts.length + bCash.length + bDiags.length > 0) {
+  // If the target cloud block already existed, check existing child IDs so we use update()
+  // (preserving createdAt as required by Firestore Security Rules) instead of failing set().
+  let existingHarvestIds = new Set<string>();
+  let existingFertIds = new Set<string>();
+  let existingCashIds = new Set<string>();
+  let existingDiagIds = new Set<string>();
+
+  if (targetExisted) {
+    try {
+      const [hEx, fEx, cEx, dEx] = await Promise.all([
+        fetchAllDocsPaginated(collection(db, `blocks/${userScopedId}/harvests`)),
+        fetchAllDocsPaginated(collection(db, `blocks/${userScopedId}/fertilizations`)),
+        fetchAllDocsPaginated(collection(db, `blocks/${userScopedId}/cashbook`)),
+        fetchAllDocsPaginated(collection(db, `blocks/${userScopedId}/diagnostics`)),
+      ]);
+      existingHarvestIds = new Set(hEx.docs.map((d) => d.id));
+      existingFertIds = new Set(fEx.docs.map((d) => d.id));
+      existingCashIds = new Set(cEx.docs.map((d) => d.id));
+      existingDiagIds = new Set(dEx.docs.map((d) => d.id));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, `blocks/${userScopedId}/subcollections`);
+    }
+  }
+
+  type BatchWriteOp = (batch: ReturnType<typeof writeBatch>) => void;
+  const ops: BatchWriteOp[] = [];
+
+  for (const h of bHarvests) {
+    const hid = sanitizeDocId(h.id);
+    const ref = doc(db, 'blocks', userScopedId, 'harvests', hid);
+    const payload = buildFirestoreHarvestPayload(h, ownerUid);
+    if (existingHarvestIds.has(hid)) {
+      ops.push((batch) =>
+        batch.update(ref, {
+          season_number: payload.season_number,
+          date: payload.date,
+          gross_weight_kg: payload.gross_weight_kg,
+          moisture_pct: payload.moisture_pct,
+          harvest_form: payload.harvest_form,
+          dry_shelled_14_kg: payload.dry_shelled_14_kg,
+          price_per_kg_idr: payload.price_per_kg_idr,
+          hst_at_harvest: payload.hst_at_harvest,
+          gross_revenue_idr: payload.gross_revenue_idr,
+          notes: payload.notes,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      ops.push((batch) => batch.set(ref, { ...payload, createdAt: serverTimestamp() }));
+    }
+  }
+
+  for (const f of bFerts) {
+    const fid = sanitizeDocId(f.id);
+    const ref = doc(db, 'blocks', userScopedId, 'fertilizations', fid);
+    const payload = buildFirestoreFertilizationPayload(f, ownerUid);
+    if (existingFertIds.has(fid)) {
+      ops.push((batch) =>
+        batch.update(ref, {
+          season_number: payload.season_number,
+          date: payload.date,
+          fertilizer_type: payload.fertilizer_type,
+          total_kg: payload.total_kg,
+          sacks_used: payload.sacks_used,
+          fertilizer_cost_idr: payload.fertilizer_cost_idr,
+          labor_cost_idr: payload.labor_cost_idr,
+          split_phase: payload.split_phase,
+          risk_override_confirmed: payload.risk_override_confirmed,
+          notes: payload.notes,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      ops.push((batch) => batch.set(ref, { ...payload, createdAt: serverTimestamp() }));
+    }
+  }
+
+  for (const c of bCash) {
+    const cid = sanitizeDocId(c.id);
+    const ref = doc(db, 'blocks', userScopedId, 'cashbook', cid);
+    const payload = buildFirestoreCashbookPayload(c, ownerUid);
+    if (existingCashIds.has(cid)) {
+      ops.push((batch) =>
+        batch.update(ref, {
+          season_number: payload.season_number,
+          date: payload.date,
+          type: payload.type,
+          category: payload.category,
+          description: payload.description,
+          amount_idr: payload.amount_idr,
+          linked_ref_id: payload.linked_ref_id,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      ops.push((batch) => batch.set(ref, { ...payload, createdAt: serverTimestamp() }));
+    }
+  }
+
+  for (const d of bDiags) {
+    const did = sanitizeDocId(d.id);
+    const ref = doc(db, 'blocks', userScopedId, 'diagnostics', did);
+    const payload = buildFirestoreDiagnosticPayload(d, ownerUid);
+    if (existingDiagIds.has(did)) {
+      ops.push((batch) =>
+        batch.update(ref, {
+          season_number: payload.season_number,
+          date: payload.date,
+          zone: payload.zone,
+          symptom: payload.symptom,
+          spread_pattern: payload.spread_pattern,
+          has_gps_photo: payload.has_gps_photo,
+          photo_coords: payload.photo_coords,
+          gps_source: payload.gps_source,
+          has_fertilizer_history_12m: payload.has_fertilizer_history_12m,
+          differential_checks_verified: payload.differential_checks_verified,
+          evidence_score: payload.evidence_score,
+          gate_tier: payload.gate_tier,
+          recheck_date: payload.recheck_date,
+          resolution_status: payload.resolution_status,
+          resolved_at: payload.resolved_at,
+          resolution_note: payload.resolution_note,
+          notes: payload.notes,
+          source_module: payload.source_module,
+          condition_code: payload.condition_code,
+          condition_title: payload.condition_title,
+          severity_level: payload.severity_level,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      ops.push((batch) => batch.set(ref, { ...payload, createdAt: serverTimestamp() }));
+    }
+  }
+
+  // Commit in chunked batches (max 400 writes per batch; Firestore hard limit is 500)
+  const WRITE_BATCH_SIZE = 400;
+  for (let i = 0; i < ops.length; i += WRITE_BATCH_SIZE) {
     const batch = writeBatch(db);
-    for (const h of bHarvests) {
-      const hid = sanitizeDocId(h.id);
-      batch.set(doc(db, 'blocks', userScopedId, 'harvests', hid), {
-        ...buildFirestoreHarvestPayload(h, ownerUid),
-        createdAt: serverTimestamp(),
-      });
+    for (const op of ops.slice(i, i + WRITE_BATCH_SIZE)) {
+      op(batch);
     }
-    for (const f of bFerts) {
-      const fid = sanitizeDocId(f.id);
-      batch.set(doc(db, 'blocks', userScopedId, 'fertilizations', fid), {
-        ...buildFirestoreFertilizationPayload(f, ownerUid),
-        createdAt: serverTimestamp(),
-      });
-    }
-    for (const c of bCash) {
-      const cid = sanitizeDocId(c.id);
-      batch.set(doc(db, 'blocks', userScopedId, 'cashbook', cid), {
-        ...buildFirestoreCashbookPayload(c, ownerUid),
-        createdAt: serverTimestamp(),
-      });
-    }
-    for (const d of bDiags) {
-      const did = sanitizeDocId(d.id);
-      batch.set(doc(db, 'blocks', userScopedId, 'diagnostics', did), {
-        ...buildFirestoreDiagnosticPayload(d, ownerUid),
-        createdAt: serverTimestamp(),
-      });
-    }
-
     try {
       await batch.commit();
     } catch (err) {

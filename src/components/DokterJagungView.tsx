@@ -24,7 +24,11 @@ import {
   getRecordSeason,
   listBlockSeasons,
 } from '../utils/farmMetrics';
-import { getFieldPhoto, isValidFieldPhotoUrl } from '../utils/fieldPhotoStorage';
+import {
+  getFieldPhoto,
+  getStoredPhotoStats,
+  isValidFieldPhotoUrl,
+} from '../utils/fieldPhotoStorage';
 import {
   type CardCheckDraft,
   type DokterBlockDraft,
@@ -362,6 +366,21 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
               <span className="text-xs font-semibold text-[#57534E] tabular-nums">
                 {filteredReports.length}/{blockReports.length} laporan
               </span>
+              {(() => {
+                const stats = getStoredPhotoStats();
+                return (
+                  <span
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border tabular-nums ${
+                      stats.count >= stats.maxPhotos
+                        ? 'bg-[#FDECEC] border-[#9B2226]/40 text-[#9B2226]'
+                        : 'bg-[#F4F3EE] border-[#E5E2D9] text-[#57534E]'
+                    }`}
+                    title="Foto lapangan disimpan di penyimpanan lokal perangkat ini agar aplikasi tetap 100% gratis tanpa biaya Cloud Storage."
+                  >
+                    Foto lokal: {stats.count}/{stats.maxPhotos}
+                  </span>
+                );
+              })()}
             </div>
           </div>
 
@@ -466,6 +485,15 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                             ? ` · ${rep.gps_source === 'device' ? 'GPS Lapangan' : 'Titik Petak'}: ${rep.photo_coords}`
                             : ''}
                         </div>
+                        {isValidFieldPhotoUrl(localPhoto) ? (
+                          <div className="text-[11px] text-[#57534E] mt-1">
+                            Bukti foto tersimpan lokal di perangkat ini.
+                          </div>
+                        ) : rep.has_gps_photo && !rep.photo_coords ? (
+                          <div className="text-[11px] text-[#78350F] mt-1">
+                            Foto bukti tersimpan lokal di perangkat asal (tidak ikut sinkron antar-perangkat).
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 

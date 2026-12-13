@@ -1,5 +1,5 @@
 const PHOTO_STORAGE_KEY = 'bpj_field_photos_v1';
-const MAX_STORED_PHOTOS = 25;
+export const MAX_STORED_PHOTOS = 25;
 const SAFE_DATA_URL_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 interface StoredPhotoRecord {
@@ -9,14 +9,33 @@ interface StoredPhotoRecord {
 
 type PhotoMap = Record<string, StoredPhotoRecord>;
 
+export interface PhotoStorageResult {
+  ok: boolean;
+  error?: string;
+  quotaExceeded?: boolean;
+  count: number;
+  maxPhotos: number;
+}
+
+export interface StoredPhotoStats {
+  count: number;
+  maxPhotos: number;
+}
+
 export function isValidFieldPhotoUrl(url: unknown): url is string {
   return typeof url === 'string' && url.length <= 220000 && SAFE_DATA_URL_RE.test(url);
 }
 
+function getStorage(): Storage | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  return window.localStorage;
+}
+
 function readPhotoMap(): PhotoMap {
-  if (typeof window === 'undefined' || !window.localStorage) return {};
+  const storage = getStorage();
+  if (!storage) return {};
   try {
-    const raw = window.localStorage.getItem(PHOTO_STORAGE_KEY);
+    const raw = storage.getItem(PHOTO_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const clean: PhotoMap = {};
@@ -41,29 +60,96 @@ function readPhotoMap(): PhotoMap {
   }
 }
 
-function writePhotoMap(map: PhotoMap): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  const entries = Object.entries(map).sort((a, b) => b[1].updatedAt - a[1].updatedAt);
-  let trimmed = entries.slice(0, MAX_STORED_PHOTOS);
+function writePhotoMap(map: PhotoMap, previousCount: number): PhotoStorageResult {
+  const storage = getStorage();
+  if (!storage) {
+    return {
+      ok: false,
+      error: 'Penyimpanan lokal browser tidak tersedia pada perangkat ini.',
+      count: previousCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
+  }
 
-  while (trimmed.length >= 0) {
-    try {
-      const payload: PhotoMap = Object.fromEntries(trimmed);
-      window.localStorage.setItem(PHOTO_STORAGE_KEY, JSON.stringify(payload));
-      return;
-    } catch {
-      if (trimmed.length === 0) return;
-      trimmed = trimmed.slice(0, trimmed.length - 1);
-    }
+  const nextCount = Object.keys(map).length;
+  if (nextCount > MAX_STORED_PHOTOS) {
+    return {
+      ok: false,
+      quotaExceeded: true,
+      error: `Kapasitas penyimpanan foto lokal penuh (${previousCount}/${MAX_STORED_PHOTOS} foto). Hapus foto lama pada riwayat Field Log sebelum menambah foto baru.`,
+      count: previousCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
+  }
+
+  try {
+    // Write atomically without silently evicting any existing photos.
+    storage.setItem(PHOTO_STORAGE_KEY, JSON.stringify(map));
+    return {
+      ok: true,
+      count: nextCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
+  } catch (err) {
+    const errName = err instanceof Error ? err.name : '';
+    const isQuota =
+      errName === 'QuotaExceededError' ||
+      errName === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      (err instanceof Error && /quota/i.test(err.message));
+
+    return {
+      ok: false,
+      quotaExceeded: isQuota,
+      error: isQuota
+        ? 'Kuota penyimpanan lokal browser penuh. Foto baru tidak disimpan agar foto lama tidak terhapus otomatis. Hapus sebagian foto lama terlebih dahulu.'
+        : 'Gagal menulis foto ke penyimpanan lokal browser (mungkin mode privat membatasi penyimpanan).',
+      count: previousCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
   }
 }
 
-export function saveFieldPhoto(photoId: string, dataUrl: string): boolean {
-  if (!photoId || !isValidFieldPhotoUrl(dataUrl)) return false;
+export function getStoredPhotoStats(): StoredPhotoStats {
   const map = readPhotoMap();
-  map[photoId] = { dataUrl, updatedAt: Date.now() };
-  writePhotoMap(map);
-  return true;
+  return {
+    count: Object.keys(map).length,
+    maxPhotos: MAX_STORED_PHOTOS,
+  };
+}
+
+export function saveFieldPhotoWithStatus(photoId: string, dataUrl: string): PhotoStorageResult {
+  const map = readPhotoMap();
+  const prevCount = Object.keys(map).length;
+
+  if (!photoId || !isValidFieldPhotoUrl(dataUrl)) {
+    return {
+      ok: false,
+      error: 'Format atau ukuran foto lapangan tidak valid.',
+      count: prevCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
+  }
+
+  const isOverwrite = Object.prototype.hasOwnProperty.call(map, photoId);
+  if (!isOverwrite && prevCount >= MAX_STORED_PHOTOS) {
+    return {
+      ok: false,
+      quotaExceeded: true,
+      error: `Batas maksimal ${MAX_STORED_PHOTOS} foto lokal perangkat tercapai (${prevCount}/${MAX_STORED_PHOTOS}). Hapus foto lama di riwayat Field Log sebelum melampirkan foto baru.`,
+      count: prevCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
+  }
+
+  const nextMap: PhotoMap = {
+    ...map,
+    [photoId]: { dataUrl, updatedAt: Date.now() },
+  };
+  return writePhotoMap(nextMap, prevCount);
+}
+
+export function saveFieldPhoto(photoId: string, dataUrl: string): boolean {
+  return saveFieldPhotoWithStatus(photoId, dataUrl).ok;
 }
 
 export function getFieldPhoto(photoId?: string): string | null {
@@ -73,23 +159,49 @@ export function getFieldPhoto(photoId?: string): string | null {
   return found && isValidFieldPhotoUrl(found.dataUrl) ? found.dataUrl : null;
 }
 
-export function migrateFieldPhoto(fromPhotoId: string, toPhotoId: string): boolean {
-  if (!fromPhotoId || !toPhotoId || fromPhotoId === toPhotoId) return false;
+export function migrateFieldPhotoWithStatus(
+  fromPhotoId: string,
+  toPhotoId: string
+): PhotoStorageResult {
   const map = readPhotoMap();
+  const prevCount = Object.keys(map).length;
+  if (!fromPhotoId || !toPhotoId || fromPhotoId === toPhotoId) {
+    return {
+      ok: false,
+      error: 'ID foto sumber atau tujuan tidak valid.',
+      count: prevCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
+  }
   const existing = map[fromPhotoId];
-  if (!existing || !isValidFieldPhotoUrl(existing.dataUrl)) return false;
-  map[toPhotoId] = { dataUrl: existing.dataUrl, updatedAt: Date.now() };
-  delete map[fromPhotoId];
-  writePhotoMap(map);
-  return true;
+  if (!existing || !isValidFieldPhotoUrl(existing.dataUrl)) {
+    return {
+      ok: false,
+      error: 'Foto draf lokal tidak ditemukan pada penyimpanan perangkat.',
+      count: prevCount,
+      maxPhotos: MAX_STORED_PHOTOS,
+    };
+  }
+
+  const nextMap: PhotoMap = { ...map };
+  nextMap[toPhotoId] = { dataUrl: existing.dataUrl, updatedAt: Date.now() };
+  delete nextMap[fromPhotoId];
+  return writePhotoMap(nextMap, prevCount);
 }
 
-export function deleteFieldPhoto(photoId?: string): void {
-  if (!photoId) return;
+export function migrateFieldPhoto(fromPhotoId: string, toPhotoId: string): boolean {
+  return migrateFieldPhotoWithStatus(fromPhotoId, toPhotoId).ok;
+}
+
+export function deleteFieldPhoto(photoId?: string): PhotoStorageResult {
   const map = readPhotoMap();
-  if (!(photoId in map)) return;
-  delete map[photoId];
-  writePhotoMap(map);
+  const prevCount = Object.keys(map).length;
+  if (!photoId || !(photoId in map)) {
+    return { ok: true, count: prevCount, maxPhotos: MAX_STORED_PHOTOS };
+  }
+  const nextMap: PhotoMap = { ...map };
+  delete nextMap[photoId];
+  return writePhotoMap(nextMap, prevCount);
 }
 
 export async function compressFieldPhotoFile(

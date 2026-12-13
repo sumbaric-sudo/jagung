@@ -29,8 +29,8 @@ import {
   deleteFieldPhoto,
   getFieldPhoto,
   isValidFieldPhotoUrl,
-  migrateFieldPhoto,
-  saveFieldPhoto,
+  migrateFieldPhotoWithStatus,
+  saveFieldPhotoWithStatus,
 } from '../../utils/fieldPhotoStorage';
 import type { CardCheckDraft, HamaCategoryFilter } from './dokterDraftStorage';
 import { DiagnosticImage } from './FormattedRichText';
@@ -155,11 +155,11 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
     setPhotoErrorByCard((prev) => ({ ...prev, [optId]: '' }));
     try {
       const compressed = await compressFieldPhotoFile(file, 480, 0.72);
-      const ok = saveFieldPhoto(getDraftPhotoKey(optId), compressed);
-      if (!ok) {
+      const saveRes = saveFieldPhotoWithStatus(getDraftPhotoKey(optId), compressed);
+      if (!saveRes.ok) {
         setPhotoErrorByCard((prev) => ({
           ...prev,
-          [optId]: 'Gagal menyimpan foto ke penyimpanan lokal browser.',
+          [optId]: saveRes.error || 'Gagal menyimpan foto ke penyimpanan lokal browser.',
         }));
         return;
       }
@@ -210,14 +210,22 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
       notes: customNotes || `${evalResult.status}: ${evalResult.item.action}`,
     });
 
+    let photoNotice = '';
     if (createdId && hasLocalPhoto) {
-      migrateFieldPhoto(draftPhotoKey, createdId);
+      const migrateRes = migrateFieldPhotoWithStatus(draftPhotoKey, createdId);
+      if (!migrateRes.ok) {
+        setPhotoErrorByCard((prev) => ({
+          ...prev,
+          [optId]: migrateRes.error || 'Foto lokal gagal ditautkan ke laporan Field Log.',
+        }));
+        photoNotice = ' Catatan: foto lokal gagal ditautkan karena keterbatasan penyimpanan browser.';
+      }
     }
     onUpdateCardDraft(optId, { hasPhoto: false });
 
     setSavedMsgByCard((prev) => ({
       ...prev,
-      [optId]: `Tersimpan ke Field Log (${evalResult.status}). Evaluasi ulang PHT pada ${recheckDate} (7 hari).`,
+      [optId]: `Tersimpan ke Field Log (${evalResult.status}). Evaluasi ulang PHT pada ${recheckDate} (7 hari).${photoNotice}`,
     }));
   };
 

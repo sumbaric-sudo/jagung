@@ -54,6 +54,7 @@ export default function App() {
     cloudSyncing,
     initialCloudLoaded,
     cloudSyncError,
+    cloudDataTruncated,
     clearCloudSyncError,
     completeLocationOnboarding,
     resetLocationOnboarding,
@@ -327,7 +328,14 @@ export default function App() {
     onSyncNow: syncOutboxNow,
     onBackupBlockToCloud: () => {
       if (activeBlock) {
-        void backupBlockToCloud(activeBlock.id);
+        void backupBlockToCloud(activeBlock.id).then((counts) => {
+          if (!counts) return;
+          const totalRecords =
+            counts.harvests + counts.fertilizations + counts.cashbook + counts.diagnostics;
+          setProfileSavedNotice(
+            `Salinan cloud lengkap tersimpan untuk ${activeBlock.block_name} (${totalRecords} catatan riwayat: ${counts.harvests} panen, ${counts.fertilizations} pemupukan, ${counts.cashbook} kas, ${counts.diagnostics} diagnosis).`
+          );
+        });
       }
     },
     onSignInGoogle: () => {
@@ -353,6 +361,17 @@ export default function App() {
           pendingCount={pendingOutboxCount}
           onSyncNow={syncOutboxNow}
         />
+
+        {cloudDataTruncated && (
+          <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
+            <div
+              role="status"
+              className="rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 px-4 py-3 text-xs sm:text-sm font-semibold text-[#78350F]"
+            >
+              Sebagian koleksi cloud mencapai batas pemuatan halaman maksimum. Gunakan filter atau ekspor per periode agar hasil analitik tetap akurat.
+            </div>
+          </div>
+        )}
 
         {profileSavedNotice && (
           <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">

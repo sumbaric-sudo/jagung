@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, Eye, EyeOff, ShieldCheck, X, KeyRound } from 'lucide-react';
+import { auth } from '../firebase/firebaseApp';
 
 interface AuthStatusResponse {
   mode: 'env' | 'claimed' | 'unconfigured';
@@ -88,8 +89,14 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
     }
 
     if (isSetupMode) {
-      if (password.trim().length < 6) {
-        setErrorMsg('Password minimal 6 karakter.');
+      if (!isFirebaseAdmin || !auth.currentUser) {
+        setErrorMsg(
+          'Hanya akun Google Owner terdaftar yang dapat mengatur password peneliti pertama kali.'
+        );
+        return;
+      }
+      if (password.trim().length < 8) {
+        setErrorMsg('Password peneliti minimal 8 karakter.');
         return;
       }
       if (password !== confirmPassword) {
@@ -106,9 +113,14 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
       const endpoint = isSetupMode
         ? '/api/researcher-auth/setup'
         : '/api/researcher-auth/login';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (isSetupMode && auth.currentUser) {
+        const idToken = await auth.currentUser.getIdToken();
+        headers.Authorization = `Bearer ${idToken}`;
+      }
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ password }),
       });
       const data = await res.json();
@@ -220,7 +232,7 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
                       htmlFor="researcher-password-input"
                       className="block text-xs font-bold text-[#141815] mb-1"
                     >
-                      {isSetupMode ? 'Password Baru Peneliti (min. 6 karakter)' : 'Password Peneliti / Owner'}
+                      {isSetupMode ? 'Password Baru Peneliti (min. 8 karakter)' : 'Password Peneliti / Owner'}
                     </label>
                     <div className="relative">
                       <input
@@ -287,7 +299,7 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || (isStaticAdminMode && !isFirebaseAdmin)}
+                  disabled={submitting || ((isStaticAdminMode || isSetupMode) && !isFirebaseAdmin)}
                   className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2"
                 >
                   <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -299,7 +311,9 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
                           ? 'Masuk Peneliti (Admin Google)'
                           : 'Akses Khusus Admin'
                         : isSetupMode
-                          ? 'Simpan & Masuk Peneliti'
+                          ? isFirebaseAdmin
+                            ? 'Simpan & Masuk Peneliti'
+                            : 'Setup Khusus Owner'
                           : 'Buka Akses Peneliti'}
                   </span>
                 </button>

@@ -184,6 +184,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   const [pwdFeedback, setPwdFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [directoryUsers, setDirectoryUsers] = useState<AdminDirectoryUser[]>([]);
+  const [directoryTruncated, setDirectoryTruncated] = useState(false);
+  const [directorySearch, setDirectorySearch] = useState('');
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
   const [adminMutatingUid, setAdminMutatingUid] = useState<string | null>(null);
@@ -209,7 +211,10 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       setDirectoryLoading(true);
       setDirectoryError('');
       fetchAdminDirectoryUsers()
-        .then((users) => setDirectoryUsers(users))
+        .then((res) => {
+          setDirectoryUsers(res.users);
+          setDirectoryTruncated(res.truncated);
+        })
         .catch((err) => {
           setDirectoryError(
             err instanceof Error ? err.message : 'Gagal memuat daftar pengguna cloud.'
@@ -226,8 +231,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       setPwdFeedback({ type: 'err', text: 'Sesi peneliti tidak memiliki token aktif.' });
       return;
     }
-    if (newPwd.trim().length < 6) {
-      setPwdFeedback({ type: 'err', text: 'Password baru minimal 6 karakter.' });
+    if (newPwd.trim().length < 8) {
+      setPwdFeedback({ type: 'err', text: 'Password baru minimal 8 karakter.' });
       return;
     }
     if (newPwd !== confirmNewPwd) {
@@ -276,7 +281,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         onNotify?.(`Akses Co-Admin dicabut dari ${target.displayName}.`);
       }
       const updated = await fetchAdminDirectoryUsers();
-      setDirectoryUsers(updated);
+      setDirectoryUsers(updated.users);
+      setDirectoryTruncated(updated.truncated);
     } catch (err) {
       setDirectoryError(
         err instanceof Error ? err.message : 'Gagal memperbarui izin Co-Admin di Firestore.'
@@ -285,6 +291,17 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       setAdminMutatingUid(null);
     }
   };
+
+  const filteredDirectoryUsers = useMemo(() => {
+    const q = directorySearch.trim().toLowerCase();
+    if (!q) return directoryUsers;
+    return directoryUsers.filter(
+      (u) =>
+        u.displayName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.uid.toLowerCase().includes(q)
+    );
+  }, [directoryUsers, directorySearch]);
 
   const archivedCount = useMemo(
     () => blocks.filter((b) => Boolean(b.archived)).length,
@@ -1101,11 +1118,12 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label htmlFor="res-pwd-new" className="block text-xs font-bold text-[#141815] mb-1">
-                        Password Baru (min. 6)
+                        Password Baru (min. 8)
                       </label>
                       <input
                         id="res-pwd-new"
                         type="password"
+                        minLength={8}
                         value={newPwd}
                         onChange={(e) => setNewPwd(e.target.value)}
                         required
@@ -1162,7 +1180,10 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                     onClick={() => {
                       setDirectoryLoading(true);
                       fetchAdminDirectoryUsers()
-                        .then((users) => setDirectoryUsers(users))
+                        .then((res) => {
+                          setDirectoryUsers(res.users);
+                          setDirectoryTruncated(res.truncated);
+                        })
                         .catch((err) =>
                           setDirectoryError(
                             err instanceof Error ? err.message : 'Gagal memuat daftar pengguna.'
@@ -1183,7 +1204,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 </div>
               ) : directoryLoading ? (
                 <div className="p-4 rounded-xl bg-[#F4F3EE] text-xs text-[#57534E]">
-                  Memuat daftar pengguna terdaftar dari cloud...
+                  Memuat seluruh daftar pengguna terdaftar dari cloud...
                 </div>
               ) : directoryError ? (
                 <div className="p-3 rounded-xl bg-[#FDECEC] border border-[#9B2226] text-xs font-semibold text-[#9B2226]">
@@ -1194,8 +1215,32 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                   Belum ada akun Google lain yang tercatat pada koleksi pengguna cloud.
                 </div>
               ) : (
-                <div className="divide-y divide-[#E5E2D9] border border-[#E5E2D9] rounded-xl max-h-72 overflow-y-auto">
-                  {directoryUsers.map((u) => {
+                <div className="space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <input
+                      type="search"
+                      value={directorySearch}
+                      onChange={(e) => setDirectorySearch(e.target.value)}
+                      placeholder="Cari nama, email, atau UID..."
+                      aria-label="Cari akun Co-Admin atau petani"
+                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#D6D2C5] text-xs bg-white"
+                    />
+                    <span className="text-[11px] font-semibold text-[#57534E] shrink-0">
+                      Menampilkan {filteredDirectoryUsers.length} dari {directoryUsers.length} akun
+                    </span>
+                  </div>
+                  {directoryTruncated && (
+                    <div className="p-2.5 rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 text-[11px] font-semibold text-[#78350F]">
+                      Daftar mencapai batas pemuatan halaman maksimum. Sebagian akun di luar batas belum ditampilkan.
+                    </div>
+                  )}
+                  <div className="divide-y divide-[#E5E2D9] border border-[#E5E2D9] rounded-xl max-h-72 overflow-y-auto">
+                    {filteredDirectoryUsers.length === 0 ? (
+                      <div className="p-4 text-xs text-[#57534E] text-center">
+                        Tidak ada akun yang cocok dengan pencarian &ldquo;{directorySearch}&rdquo;.
+                      </div>
+                    ) : (
+                      filteredDirectoryUsers.map((u) => {
                     const isSelf = Boolean(currentUserUid && u.uid === currentUserUid);
                     const lockedAdmin = u.isBootstrapped || isSelf;
                     return (
@@ -1251,7 +1296,9 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                         )}
                       </div>
                     );
-                  })}
+                  })
+                )}
+                  </div>
                 </div>
               )}
             </div>

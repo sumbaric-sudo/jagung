@@ -33,8 +33,8 @@ import {
   deleteFieldPhoto,
   getFieldPhoto,
   isValidFieldPhotoUrl,
-  migrateFieldPhoto,
-  saveFieldPhoto,
+  migrateFieldPhotoWithStatus,
+  saveFieldPhotoWithStatus,
 } from '../../utils/fieldPhotoStorage';
 import type { CardCheckDraft } from './dokterDraftStorage';
 import { DiagnosticImage } from './FormattedRichText';
@@ -149,11 +149,11 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
     setPhotoErrorByCard((prev) => ({ ...prev, [nutrientId]: '' }));
     try {
       const compressed = await compressFieldPhotoFile(file, 480, 0.72);
-      const ok = saveFieldPhoto(getDraftPhotoKey(nutrientId), compressed);
-      if (!ok) {
+      const saveRes = saveFieldPhotoWithStatus(getDraftPhotoKey(nutrientId), compressed);
+      if (!saveRes.ok) {
         setPhotoErrorByCard((prev) => ({
           ...prev,
-          [nutrientId]: 'Gagal menyimpan foto ke penyimpanan lokal browser.',
+          [nutrientId]: saveRes.error || 'Gagal menyimpan foto ke penyimpanan lokal browser.',
         }));
         return;
       }
@@ -204,14 +204,22 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
       notes: customNotes || `${evalResult.status}: ${evalResult.item.action}`,
     });
 
+    let photoNotice = '';
     if (createdId && hasLocalPhoto) {
-      migrateFieldPhoto(draftPhotoKey, createdId);
+      const migrateRes = migrateFieldPhotoWithStatus(draftPhotoKey, createdId);
+      if (!migrateRes.ok) {
+        setPhotoErrorByCard((prev) => ({
+          ...prev,
+          [nutrientId]: migrateRes.error || 'Foto lokal gagal ditautkan ke laporan Field Log.',
+        }));
+        photoNotice = ' Catatan: foto lokal gagal ditautkan karena keterbatasan penyimpanan browser.';
+      }
     }
     onUpdateCardDraft(nutrientId, { hasPhoto: false });
 
     setSavedMsgByCard((prev) => ({
       ...prev,
-      [nutrientId]: `Tersimpan ke Field Log (${evalResult.status}). Cek ulang dijadwalkan pada ${recheckDate} (14 hari).`,
+      [nutrientId]: `Tersimpan ke Field Log (${evalResult.status}). Cek ulang dijadwalkan pada ${recheckDate} (14 hari).${photoNotice}`,
     }));
   };
 

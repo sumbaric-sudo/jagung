@@ -1,15 +1,22 @@
 {
-  "name": "react-example",
+  "name": "jagung-pintar-dss-fms",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
+    "start:tsx": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "clean": "rm -rf dist dev-dist server.js",
+    "typecheck": "tsc --noEmit",
+    "lint:rules": "eslint .",
+    "lint": "tsc --noEmit && eslint .",
+    "test": "tsx --test src/utils/*.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
