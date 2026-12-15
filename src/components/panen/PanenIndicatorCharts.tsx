@@ -121,16 +121,16 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
   return (
     <section
       aria-label="Grafik Rekap Otomatis per Indikator"
-      className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 space-y-4"
+      className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <BarChart3 className="w-5 h-5 text-[#1C5D24] mt-0.5 shrink-0" aria-hidden="true" />
-          <div>
-            <h2 className="text-base font-bold text-[#141815]">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <BarChart3 className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
               Grafik Rekap Otomatis per Indikator
             </h2>
-            <p className="text-xs text-[#57534E] mt-0.5">
+            <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5">
               Aktifkan indikator yang ingin dipantau agar tampilan tetap ringkas di layar.
             </p>
           </div>
@@ -139,7 +139,7 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
         <button
           type="button"
           onClick={toggleAll}
-          className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#EAE7DE] text-xs font-bold text-[#141815] flex items-center gap-1.5 self-start sm:self-auto whitespace-normal sm:whitespace-nowrap shrink-0"
+          className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 self-start sm:self-auto whitespace-normal sm:whitespace-nowrap shrink-0 transition-colors"
         >
           {allActive ? (
             <>
@@ -170,8 +170,8 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
               onClick={() => toggleIndicator(ind.key)}
               className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors max-w-full whitespace-normal text-left sm:whitespace-nowrap ${
                 isOn
-                  ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
-                  : 'bg-[#F4F3EE] border-[#D6D2C5] text-[#141815] hover:bg-[#EAE7DE]'
+                  ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
+                  : 'bg-[#F4F3EE] dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#EAE7DE] dark:hover:bg-[#243027]'
               }`}
             >
               <span
@@ -182,7 +182,9 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
               <span>{ind.label}</span>
               <span
                 className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-md ${
-                  isOn ? 'bg-white/15 text-white' : 'bg-[#E5E2D9] text-[#57534E]'
+                  isOn
+                    ? 'bg-white/15 text-white'
+                    : 'bg-[#E5E2D9] dark:bg-[#27332A] text-[#57534E] dark:text-[#A4B2A6]'
                 }`}
               >
                 {isOn ? 'Aktif' : 'Nonaktif'}
@@ -193,32 +195,32 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
       </div>
 
       {activeKeys.length === 0 ? (
-        <div className="rounded-xl bg-[#F4F3EE] border border-dashed border-[#D6D2C5] px-4 py-3 text-xs sm:text-sm text-[#57534E]">
+        <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-dashed border-[#D6D2C5] dark:border-[#344438] px-4 py-3 text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6]">
           Grafik disembunyikan untuk menghemat ruang. Pilih salah satu tombol indikator di atas (misalnya{' '}
-          <strong className="text-[#141815]">Keuntungan</strong> atau{' '}
-          <strong className="text-[#141815]">Pipilan Kering 14%</strong>) untuk menampilkan grafik otomatisnya.
+          <strong className="text-[#141815] dark:text-[#F1F5F1]">Keuntungan</strong> atau{' '}
+          <strong className="text-[#141815] dark:text-[#F1F5F1]">Pipilan Kering 14%</strong>) untuk menampilkan grafik otomatisnya.
         </div>
       ) : monthlyData.length === 0 ? (
-        <div className="rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] p-6 text-center text-sm text-[#57534E]">
+        <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] p-6 text-center text-sm text-[#57534E] dark:text-[#A4B2A6]">
           Belum ada data panen atau transaksi kas pada petak ini untuk ditampilkan sebagai grafik.
         </div>
       ) : (
         <div className="space-y-4 pt-1">
           {activePoint && (
-            <div className="rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm tabular-nums">
-              <span className="font-extrabold text-[#1C5D24]">
+            <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[#141815] dark:text-[#D5DFD6] tabular-nums">
+              <span className="font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
                 Sorotan {activePoint.monthLabel}:
               </span>
               {activeMap.income && (
                 <span>
                   Pemasukan:{' '}
-                  <strong className="text-[#2E7D32]">{formatIdr(activePoint.incomeIdr)}</strong>
+                  <strong className="text-[#2E7D32] dark:text-[#6EE07E]">{formatIdr(activePoint.incomeIdr)}</strong>
                 </span>
               )}
               {activeMap.expense && (
                 <span>
                   Pengeluaran:{' '}
-                  <strong className="text-[#9B2226]">{formatIdr(activePoint.expenseIdr)}</strong>
+                  <strong className="text-[#9B2226] dark:text-[#FCA5A5]">{formatIdr(activePoint.expenseIdr)}</strong>
                 </span>
               )}
               {activeMap.profit && (
@@ -226,7 +228,9 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
                   Keuntungan:{' '}
                   <strong
                     className={
-                      activePoint.profitIdr >= 0 ? 'text-[#1C5D24]' : 'text-[#9B2226]'
+                      activePoint.profitIdr >= 0
+                        ? 'text-[#1C5D24] dark:text-[#6EE07E]'
+                        : 'text-[#9B2226] dark:text-[#FCA5A5]'
                     }
                   >
                     {formatIdr(activePoint.profitIdr)}
@@ -236,7 +240,7 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
               {activeMap.weight && (
                 <span>
                   Pipilan 14%:{' '}
-                  <strong className="text-[#0F766E]">
+                  <strong className="text-[#0F766E] dark:text-[#5EEAD4]">
                     {activePoint.dryGrain14Kg.toLocaleString('id-ID')} kg
                   </strong>
                 </span>
@@ -244,7 +248,7 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
               {activeMap.hpp && (
                 <span>
                   HPP/kg:{' '}
-                  <strong className="text-[#B45309]">
+                  <strong className="text-[#B45309] dark:text-[#FCD34D]">
                     {activePoint.dryGrain14Kg > 0
                       ? `${formatIdr(activePoint.hppPerKgIdr)}/kg`
                       : 'Tanpa panen'}
@@ -266,8 +270,8 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
                 data={monthlyData}
                 getValue={(pt) => pt.incomeIdr}
                 maxValue={maxIncome}
-                barColor="#2E7D32"
-                barActiveColor="#1C5D24"
+                barColorClass="fill-[#2E7D32] dark:fill-[#4ADE80]"
+                barActiveColorClass="fill-[#1C5D24] dark:fill-[#86EFAC]"
                 formatTick={formatCompactIdr}
                 formatBarLabel={formatCompactIdr}
                 focusedMonthKey={activePoint?.monthKey ?? null}
@@ -283,8 +287,8 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
                 data={monthlyData}
                 getValue={(pt) => pt.expenseIdr}
                 maxValue={maxExpense}
-                barColor="#C14B4F"
-                barActiveColor="#9B2226"
+                barColorClass="fill-[#C14B4F] dark:fill-[#F87171]"
+                barActiveColorClass="fill-[#9B2226] dark:fill-[#FCA5A5]"
                 formatTick={formatCompactIdr}
                 formatBarLabel={formatCompactIdr}
                 focusedMonthKey={activePoint?.monthKey ?? null}
@@ -309,8 +313,8 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
                 data={monthlyData}
                 getValue={(pt) => pt.dryGrain14Kg}
                 maxValue={maxWeightKg}
-                barColor="#0F766E"
-                barActiveColor="#115E59"
+                barColorClass="fill-[#0F766E] dark:fill-[#2DD4BF]"
+                barActiveColorClass="fill-[#115E59] dark:fill-[#5EEAD4]"
                 formatTick={formatCompactKg}
                 formatBarLabel={formatCompactKg}
                 focusedMonthKey={activePoint?.monthKey ?? null}
@@ -340,8 +344,8 @@ interface StandardBarChartCardProps {
   data: MonthlyChartPoint[];
   getValue: (pt: MonthlyChartPoint) => number;
   maxValue: number;
-  barColor: string;
-  barActiveColor: string;
+  barColorClass: string;
+  barActiveColorClass: string;
   formatTick: (val: number) => string;
   formatBarLabel: (val: number) => string;
   focusedMonthKey: string | null;
@@ -355,8 +359,8 @@ const StandardBarChartCard: React.FC<StandardBarChartCardProps> = ({
   data,
   getValue,
   maxValue,
-  barColor,
-  barActiveColor,
+  barColorClass,
+  barActiveColorClass,
   formatTick,
   formatBarLabel,
   focusedMonthKey,
@@ -371,10 +375,10 @@ const StandardBarChartCard: React.FC<StandardBarChartCardProps> = ({
   const scaleMax = maxValue * 1.18;
 
   return (
-    <div className="rounded-xl border border-[#E5E2D9] bg-[#FAFAF7] p-3.5 sm:p-4 min-w-0">
+    <div className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#131914] p-3.5 sm:p-4 min-w-0">
       <div className="mb-3">
-        <h3 className="text-sm font-bold text-[#141815]">{title}</h3>
-        <p className="text-xs text-[#57534E]">{subtitle}</p>
+        <h3 className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">{title}</h3>
+        <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">{subtitle}</p>
       </div>
       <div>
         <svg viewBox="0 0 420 198" className="w-full h-auto aspect-[420/198] max-h-52 select-none" role="img" aria-label={ariaLabel}>
@@ -383,8 +387,21 @@ const StandardBarChartCard: React.FC<StandardBarChartCardProps> = ({
             const tickVal = Math.round(scaleMax * t);
             return (
               <g key={t}>
-                <line x1={plotLeft} y1={y} x2={plotRight} y2={y} stroke="#E5E2D9" strokeWidth={1} />
-                <text x={plotLeft - 6} y={y + 3} textAnchor="end" fontSize={9} fill="#57534E">
+                <line
+                  x1={plotLeft}
+                  y1={y}
+                  x2={plotRight}
+                  y2={y}
+                  strokeWidth={1}
+                  className="stroke-[#E5E2D9] dark:stroke-[#27332A]"
+                />
+                <text
+                  x={plotLeft - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize={9}
+                  className="fill-[#57534E] dark:fill-[#A4B2A6]"
+                >
                   {t === 0 ? '0' : formatTick(tickVal)}
                 </text>
               </g>
@@ -413,7 +430,7 @@ const StandardBarChartCard: React.FC<StandardBarChartCardProps> = ({
                     width={step * 0.88}
                     height={plotHeight + 12}
                     rx={6}
-                    fill="#E5E2D9"
+                    className="fill-[#E5E2D9] dark:fill-[#27332A]"
                     opacity={0.55}
                   />
                 )}
@@ -424,7 +441,7 @@ const StandardBarChartCard: React.FC<StandardBarChartCardProps> = ({
                     width={barW}
                     height={barH}
                     rx={4}
-                    fill={isSelected ? barActiveColor : barColor}
+                    className={isSelected ? barActiveColorClass : barColorClass}
                   />
                 )}
                 {val > 0 && (
@@ -434,7 +451,7 @@ const StandardBarChartCard: React.FC<StandardBarChartCardProps> = ({
                     textAnchor="middle"
                     fontSize={9}
                     fontWeight={700}
-                    fill="#141815"
+                    className="fill-[#141815] dark:fill-[#F1F5F1]"
                   >
                     {formatBarLabel(val)}
                   </text>
@@ -445,7 +462,7 @@ const StandardBarChartCard: React.FC<StandardBarChartCardProps> = ({
                   textAnchor="middle"
                   fontSize={10}
                   fontWeight={isSelected ? 700 : 500}
-                  fill="#57534E"
+                  className="fill-[#57534E] dark:fill-[#A4B2A6]"
                 >
                   {pt.monthLabel}
                 </text>
@@ -481,27 +498,67 @@ const DivergingProfitChartCard: React.FC<DivergingProfitChartCardProps> = ({
   const scaleMax = maxAbsProfit * 1.22;
 
   return (
-    <div className="rounded-xl border border-[#E5E2D9] bg-[#FAFAF7] p-3.5 sm:p-4 min-w-0">
+    <div className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#131914] p-3.5 sm:p-4 min-w-0">
       <div className="mb-3">
-        <h3 className="text-sm font-bold text-[#141815]">Grafik Keuntungan Bersih Bulanan</h3>
-        <p className="text-xs text-[#57534E]">
+        <h3 className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">Grafik Keuntungan Bersih Bulanan</h3>
+        <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
           Hijau menandakan surplus kas; merah menandakan bulan defisit (biaya &gt; pemasukan)
         </p>
       </div>
       <div>
         <svg viewBox="0 0 420 198" className="w-full h-auto aspect-[420/198] max-h-52 select-none" role="img" aria-label="Grafik Keuntungan Bersih Bulanan">
-          <line x1={plotLeft} y1={plotTop} x2={plotRight} y2={plotTop} stroke="#E5E2D9" strokeWidth={1} />
-          <text x={plotLeft - 6} y={plotTop + 3} textAnchor="end" fontSize={9} fill="#57534E">
+          <line
+            x1={plotLeft}
+            y1={plotTop}
+            x2={plotRight}
+            y2={plotTop}
+            strokeWidth={1}
+            className="stroke-[#E5E2D9] dark:stroke-[#27332A]"
+          />
+          <text
+            x={plotLeft - 6}
+            y={plotTop + 3}
+            textAnchor="end"
+            fontSize={9}
+            className="fill-[#57534E] dark:fill-[#A4B2A6]"
+          >
             +{formatCompactIdr(Math.round(scaleMax))}
           </text>
-          <line x1={plotLeft} y1={zeroY} x2={plotRight} y2={zeroY} stroke="#A8A29E" strokeWidth={1.25} />
-          <text x={plotLeft - 6} y={zeroY + 3} textAnchor="end" fontSize={9} fontWeight={700} fill="#57534E">
+          <line
+            x1={plotLeft}
+            y1={zeroY}
+            x2={plotRight}
+            y2={zeroY}
+            strokeWidth={1.25}
+            className="stroke-[#A8A29E] dark:stroke-[#4B5E4F]"
+          />
+          <text
+            x={plotLeft - 6}
+            y={zeroY + 3}
+            textAnchor="end"
+            fontSize={9}
+            fontWeight={700}
+            className="fill-[#57534E] dark:fill-[#A4B2A6]"
+          >
             0
           </text>
           {hasNegative && (
             <>
-              <line x1={plotLeft} y1={plotBottom} x2={plotRight} y2={plotBottom} stroke="#E5E2D9" strokeWidth={1} />
-              <text x={plotLeft - 6} y={plotBottom + 3} textAnchor="end" fontSize={9} fill="#57534E">
+              <line
+                x1={plotLeft}
+                y1={plotBottom}
+                x2={plotRight}
+                y2={plotBottom}
+                strokeWidth={1}
+                className="stroke-[#E5E2D9] dark:stroke-[#27332A]"
+              />
+              <text
+                x={plotLeft - 6}
+                y={plotBottom + 3}
+                textAnchor="end"
+                fontSize={9}
+                className="fill-[#57534E] dark:fill-[#A4B2A6]"
+              >
                 -{formatCompactIdr(Math.round(scaleMax))}
               </text>
             </>
@@ -534,7 +591,7 @@ const DivergingProfitChartCard: React.FC<DivergingProfitChartCardProps> = ({
                     width={step * 0.88}
                     height={plotBottom - plotTop + 14}
                     rx={6}
-                    fill="#E5E2D9"
+                    className="fill-[#E5E2D9] dark:fill-[#27332A]"
                     opacity={0.55}
                   />
                 )}
@@ -545,14 +602,14 @@ const DivergingProfitChartCard: React.FC<DivergingProfitChartCardProps> = ({
                     width={barW}
                     height={barH}
                     rx={4}
-                    fill={
+                    className={
                       isPositive
                         ? isSelected
-                          ? '#1C5D24'
-                          : '#2E7D32'
+                          ? 'fill-[#1C5D24] dark:fill-[#86EFAC]'
+                          : 'fill-[#2E7D32] dark:fill-[#4ADE80]'
                         : isSelected
-                          ? '#7F1D1D'
-                          : '#9B2226'
+                          ? 'fill-[#7F1D1D] dark:fill-[#FCA5A5]'
+                          : 'fill-[#9B2226] dark:fill-[#F87171]'
                     }
                   />
                 )}
@@ -563,7 +620,11 @@ const DivergingProfitChartCard: React.FC<DivergingProfitChartCardProps> = ({
                     textAnchor="middle"
                     fontSize={8.5}
                     fontWeight={700}
-                    fill={isPositive ? '#1C5D24' : '#9B2226'}
+                    className={
+                      isPositive
+                        ? 'fill-[#1C5D24] dark:fill-[#6EE07E]'
+                        : 'fill-[#9B2226] dark:fill-[#FCA5A5]'
+                    }
                   >
                     {formatCompactIdr(val)}
                   </text>
@@ -574,7 +635,7 @@ const DivergingProfitChartCard: React.FC<DivergingProfitChartCardProps> = ({
                   textAnchor="middle"
                   fontSize={10}
                   fontWeight={isSelected ? 700 : 500}
-                  fill="#57534E"
+                  className="fill-[#57534E] dark:fill-[#A4B2A6]"
                 >
                   {pt.monthLabel}
                 </text>
@@ -612,10 +673,10 @@ const HppLineChartCard: React.FC<HppLineChartCardProps> = ({
     .filter(({ pt }) => pt.dryGrain14Kg > 0);
 
   return (
-    <div className="rounded-xl border border-[#E5E2D9] bg-[#FAFAF7] p-3.5 sm:p-4 min-w-0">
+    <div className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#131914] p-3.5 sm:p-4 min-w-0">
       <div className="mb-3">
-        <h3 className="text-sm font-bold text-[#141815]">Grafik Tren HPP per kg Pipilan 14% KA</h3>
-        <p className="text-xs text-[#57534E]">
+        <h3 className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">Grafik Tren HPP per kg Pipilan 14% KA</h3>
+        <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
           Menunjukkan efisiensi biaya per kg pipilan kering pada bulan panen
         </p>
       </div>
@@ -626,8 +687,21 @@ const HppLineChartCard: React.FC<HppLineChartCardProps> = ({
             const tickVal = Math.round(scaleMax * t);
             return (
               <g key={t}>
-                <line x1={plotLeft} y1={y} x2={plotRight} y2={y} stroke="#E5E2D9" strokeWidth={1} />
-                <text x={plotLeft - 6} y={y + 3} textAnchor="end" fontSize={9} fill="#57534E">
+                <line
+                  x1={plotLeft}
+                  y1={y}
+                  x2={plotRight}
+                  y2={y}
+                  strokeWidth={1}
+                  className="stroke-[#E5E2D9] dark:stroke-[#27332A]"
+                />
+                <text
+                  x={plotLeft - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize={9}
+                  className="fill-[#57534E] dark:fill-[#A4B2A6]"
+                >
                   {t === 0 ? '0' : `${tickVal.toLocaleString('id-ID')}`}
                 </text>
               </g>
@@ -637,8 +711,8 @@ const HppLineChartCard: React.FC<HppLineChartCardProps> = ({
           {harvestPoints.length > 1 && (
             <polyline
               fill="none"
-              stroke="#B45309"
               strokeWidth={2.5}
+              className="stroke-[#B45309] dark:stroke-[#FBBF24]"
               points={harvestPoints
                 .map(({ pt, idx }) => {
                   const step = (plotRight - plotLeft) / data.length;
@@ -671,7 +745,7 @@ const HppLineChartCard: React.FC<HppLineChartCardProps> = ({
                     width={step * 0.88}
                     height={plotHeight + 12}
                     rx={6}
-                    fill="#E5E2D9"
+                    className="fill-[#E5E2D9] dark:fill-[#27332A]"
                     opacity={0.55}
                   />
                 )}
@@ -681,9 +755,12 @@ const HppLineChartCard: React.FC<HppLineChartCardProps> = ({
                       cx={cx}
                       cy={y}
                       r={isSelected ? 6 : 4.5}
-                      fill={isSelected ? '#B45309' : '#FEF3C7'}
-                      stroke="#B45309"
                       strokeWidth={2.2}
+                      className={
+                        isSelected
+                          ? 'fill-[#B45309] dark:fill-[#FBBF24] stroke-[#B45309] dark:stroke-[#FDE68A]'
+                          : 'fill-[#FEF3C7] dark:fill-[#2B200B] stroke-[#B45309] dark:stroke-[#FBBF24]'
+                      }
                     />
                     <text
                       x={cx}
@@ -691,13 +768,19 @@ const HppLineChartCard: React.FC<HppLineChartCardProps> = ({
                       textAnchor="middle"
                       fontSize={9}
                       fontWeight={700}
-                      fill="#78350F"
+                      className="fill-[#78350F] dark:fill-[#FCD34D]"
                     >
                       {pt.hppPerKgIdr.toLocaleString('id-ID')}
                     </text>
                   </>
                 ) : (
-                  <text x={cx} y={plotBottom - 8} textAnchor="middle" fontSize={8} fill="#A8A29E">
+                  <text
+                    x={cx}
+                    y={plotBottom - 8}
+                    textAnchor="middle"
+                    fontSize={8}
+                    className="fill-[#A8A29E] dark:fill-[#687A6B]"
+                  >
                     –
                   </text>
                 )}
@@ -707,7 +790,7 @@ const HppLineChartCard: React.FC<HppLineChartCardProps> = ({
                   textAnchor="middle"
                   fontSize={10}
                   fontWeight={isSelected ? 700 : 500}
-                  fill="#57534E"
+                  className="fill-[#57534E] dark:fill-[#A4B2A6]"
                 >
                   {pt.monthLabel}
                 </text>

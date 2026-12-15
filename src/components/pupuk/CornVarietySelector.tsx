@@ -74,11 +74,11 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
           <label
             htmlFor={`${idPrefix}-variety-select`}
-            className="block text-xs font-bold text-[#141815]"
+            className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1]"
           >
             Pilih Varietas Jagung Produksi Indonesia ({CORN_VARIETY_CATALOG.length} Varietas)
           </label>
-          <span className="text-[11px] font-medium text-[#57534E]">
+          <span className="text-[11px] font-medium text-[#57534E] dark:text-[#A4B2A6]">
             {VARIETY_CATEGORY_LABELS[varietyType]}
           </span>
         </div>
@@ -100,8 +100,8 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
                 onClick={() => handleSelectCategory(cat.id)}
                 className={`min-h-[42px] min-w-0 px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center justify-between gap-1 transition-colors ${
                   active
-                    ? 'bg-[#1C5D24] border-[#1C5D24] text-white'
-                    : 'bg-[#F4F3EE] border-[#E5E2D9] text-[#141815] hover:bg-[#EAE7DE]'
+                    ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
+                    : 'bg-[#F4F3EE] dark:bg-[#1C251E] border-[#E5E2D9] dark:border-[#27332A] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#EAE7DE] dark:hover:bg-[#243027]'
                 }`}
               >
                 <span className="truncate">{cat.shortLabel}</span>
@@ -115,7 +115,7 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
           id={`${idPrefix}-variety-select`}
           value={activeVariety.code}
           onChange={(e) => handleSelectVarietyCode(e.target.value)}
-          className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+          className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
         >
           {categoryItems.map((item) => (
             <option key={item.code} value={item.code}>
@@ -126,14 +126,14 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
       </div>
 
       {/* Researched Variety Agronomic Profile (Strengths & Weaknesses) */}
-      <div className="rounded-xl border border-[#E5E2D9] bg-[#F4F3EE] p-3.5 space-y-2">
+      <div className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#F4F3EE] dark:bg-[#131914] p-3.5 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="space-y-0.5 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C5D24]">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E]">
               <Sprout className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="break-words">{activeVariety.name}</span>
             </div>
-            <div className="text-[11px] text-[#57534E] tabular-nums break-words">
+            <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums break-words">
               {activeVariety.producer} · Panen {activeVariety.harvestDaysRange} ·{' '}
               {activeVariety.potentialLabel} · Split {activeVariety.splitsRecommended}×
             </div>
@@ -143,7 +143,7 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
             type="button"
             onClick={() => setDetailsOpen((v) => !v)}
             aria-expanded={detailsOpen}
-            className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] bg-white hover:bg-[#FAFAF7] text-[11px] font-bold text-[#1C5D24] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
           >
             <span>{detailsOpen ? 'Tutup Karakteristik' : 'Keunggulan & Kelemahan'}</span>
             {detailsOpen ? (
@@ -155,27 +155,27 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
         </div>
 
         {(detailsOpen || !compact) && detailsOpen && (
-          <div className="pt-2 border-t border-[#E5E2D9] space-y-2.5 text-xs">
-            <div className="text-[#57534E]">
-              <strong className="text-[#141815]">Rekomendasi Lahan:</strong>{' '}
+          <div className="pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-2.5 text-xs">
+            <div className="text-[#57534E] dark:text-[#A4B2A6]">
+              <strong className="text-[#141815] dark:text-[#F1F5F1]">Rekomendasi Lahan:</strong>{' '}
               {activeVariety.recommendedLand}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              <div className="rounded-lg bg-white border border-[#E5E2D9] p-3 space-y-1">
-                <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#1C5D24]">
+              <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] p-3 space-y-1">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#1C5D24] dark:text-[#6EE07E]">
                   Keunggulan Varietas
                 </div>
-                <ul className="list-disc list-inside space-y-1 text-[#141815] leading-relaxed">
+                <ul className="list-disc list-inside space-y-1 text-[#141815] dark:text-[#D5DFD6] leading-relaxed">
                   {activeVariety.strengths.map((s, idx) => (
                     <li key={idx}>{s}</li>
                   ))}
                 </ul>
               </div>
-              <div className="rounded-lg bg-white border border-[#E5E2D9] p-3 space-y-1">
-                <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#B45309]">
+              <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] p-3 space-y-1">
+                <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#B45309] dark:text-[#FBBF24]">
                   Kelemahan &amp; Catatan Lapangan
                 </div>
-                <ul className="list-disc list-inside space-y-1 text-[#141815] leading-relaxed">
+                <ul className="list-disc list-inside space-y-1 text-[#141815] dark:text-[#D5DFD6] leading-relaxed">
                   {activeVariety.weaknesses.map((w, idx) => (
                     <li key={idx}>{w}</li>
                   ))}

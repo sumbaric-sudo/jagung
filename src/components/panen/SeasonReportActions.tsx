@@ -93,13 +93,13 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
 
   return (
     <>
-      <div className="no-print bg-white rounded-2xl border border-[#E5E2D9] px-4 sm:px-5 py-3.5 space-y-3">
+      <div className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] px-4 sm:px-5 py-3.5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-sm font-bold text-[#141815]">
+            <div className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
               Laporan &amp; Ekspor Musim Tanam {seasonNumber}
             </div>
-            <div className="text-xs text-[#57534E]">
+            <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
               Cetak PDF untuk arsip kelompok tani, salin ringkasan WhatsApp, atau unduh buku kas CSV.
             </div>
           </div>
@@ -108,25 +108,25 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Printer className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
+              <Printer className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
               <span>Cetak / PDF</span>
             </button>
 
             <button
               type="button"
               onClick={handleCopySummary}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
-                  <span className="text-[#1C5D24]">Ringkasan Tersalin</span>
+                  <Check className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <span className="text-[#1C5D24] dark:text-[#6EE07E]">Ringkasan Tersalin</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
+                  <Copy className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
                   <span>Salin Ringkasan WA</span>
                 </>
               )}
@@ -135,7 +135,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             <button
               type="button"
               onClick={handleDownloadCsv}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Unduh CSV</span>
@@ -144,16 +144,16 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
         </div>
 
         {fallbackText && (
-          <div className="rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] p-3 space-y-2">
+          <div className="rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#131914] p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#141815]">
+              <span className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
                 Salin teks ringkasan berikut ke WhatsApp:
               </span>
               <button
                 type="button"
                 onClick={() => setFallbackText(null)}
                 aria-label="Tutup pratinjau ringkasan"
-                className="p-1 text-[#57534E] hover:text-[#141815]"
+                className="p-1 text-[#57534E] dark:text-[#A4B2A6] hover:text-[#141815] dark:hover:text-[#F1F5F1]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -163,7 +163,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
               rows={8}
               value={fallbackText}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg border border-[#D6D2C5] bg-white p-2.5 text-xs font-mono text-[#141815]"
+              className="w-full rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] p-2.5 text-xs font-mono text-[#141815] dark:text-[#F1F5F1]"
             />
           </div>
         )}

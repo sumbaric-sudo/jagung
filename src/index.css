@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
@@ -20,17 +21,37 @@
   --color-muted: #57534E;
 }
 
+:root {
+  color-scheme: light;
+  --app-canvas: #FAFAF7;
+  --app-ink: #141815;
+  --app-focus: #1C5D24;
+  --app-scrollbar-track: #F4F3EE;
+  --app-scrollbar-thumb: #C8C4B8;
+}
+
+.dark {
+  color-scheme: dark;
+  --app-canvas: #0E130F;
+  --app-ink: #F1F5F1;
+  --app-focus: #6EE07E;
+  --app-scrollbar-track: #141B15;
+  --app-scrollbar-thumb: #314235;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #FAFAF7;
-    color: #141815;
+    background-color: var(--app-canvas);
+    color: var(--app-ink);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     overflow-x: clip;
   }
 
   body {
+    background-color: var(--app-canvas);
+    color: var(--app-ink);
     overflow-x: clip;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
@@ -48,6 +69,12 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Native form controls in dark mode stay legible across Chrome/Safari/Firefox */
+  .dark select option {
+    background-color: #161D17;
+    color: #F1F5F1;
+  }
+
   /* Prevent iOS Safari automatic zoom when tapping form fields (<16px) */
   @media (hover: none) and (pointer: coarse) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
@@ -58,14 +85,20 @@
   }
 }
 
-/* Custom sunlight-readable focus ring */
+/* Custom accessible focus ring for both Light and Dark themes */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #1C5D24;
+  outline: 2px solid var(--app-focus);
   outline-offset: 2px;
+}
+
+/* Subtle, theme-aware scrollbars for horizontal tables & modals */
+* {
+  scrollbar-color: var(--app-scrollbar-thumb) var(--app-scrollbar-track);
+  scrollbar-width: thin;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -82,9 +115,12 @@ textarea:focus-visible {
   }
 
   html,
-  body {
+  body,
+  .dark,
+  .dark body {
     background: #ffffff !important;
     color: #141815 !important;
+    color-scheme: light !important;
   }
 
   aside,
@@ -108,4 +144,3 @@ textarea:focus-visible {
     break-inside: avoid;
   }
 }
-

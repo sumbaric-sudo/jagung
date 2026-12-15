@@ -34,7 +34,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Navigasi Bawah Lapangan"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAFAF7]/95 backdrop-blur-md border-t border-[#E5E2D9] h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] px-1 sm:px-3"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAFAF7]/95 dark:bg-[#0E130F]/95 backdrop-blur-md border-t border-[#E5E2D9] dark:border-[#27332A] h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] px-1 sm:px-3 transition-colors"
     >
       <div className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto gap-0.5">
         {leftTabs.map((tab) => {
@@ -44,8 +44,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onChangeTab(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={`min-w-0 min-h-[48px] px-0.5 flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                isActive ? 'text-[#1C5D24] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
+                isActive
+                  ? 'text-[#1C5D24] dark:text-[#6EE07E] font-bold bg-[#EEF4EA] dark:bg-[#142618]'
+                  : 'text-[#57534E] dark:text-[#A4B2A6] font-medium'
               }`}
             >
               {tab.icon}
@@ -62,7 +65,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             type="button"
             onClick={onOpenFabMenu}
             aria-label="Menu Aksi Cepat Lapangan"
-            className="-mt-6 w-14 h-14 rounded-full bg-[#1C5D24] hover:bg-[#2E7D32] text-white border-4 border-[#FAFAF7] shadow-md flex items-center justify-center active:scale-95 transition-transform"
+            className="-mt-6 w-14 h-14 rounded-full bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white border-4 border-[#FAFAF7] dark:border-[#0E130F] shadow-md flex items-center justify-center active:scale-95 transition-transform"
           >
             <Plus className="w-6 h-6" />
           </button>
@@ -75,8 +78,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onChangeTab(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={`min-w-0 min-h-[48px] px-0.5 flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                isActive ? 'text-[#1C5D24] font-bold bg-[#EEF4EA]' : 'text-[#57534E] font-medium'
+                isActive
+                  ? 'text-[#1C5D24] dark:text-[#6EE07E] font-bold bg-[#EEF4EA] dark:bg-[#142618]'
+                  : 'text-[#57534E] dark:text-[#A4B2A6] font-medium'
               }`}
             >
               {tab.icon}

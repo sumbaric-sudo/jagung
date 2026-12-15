@@ -146,12 +146,12 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-modal-title"
-      className="fixed inset-0 z-50 bg-[#141815]/60 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
+      className="fixed inset-0 z-50 bg-[#141815]/60 dark:bg-black/75 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
     >
-      <div className="bg-[#FAFAF7] w-full md:max-w-lg rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] overflow-hidden max-h-[92dvh] flex flex-col">
-        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
-        <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] bg-white flex items-center justify-between shrink-0">
-          <h2 id="quick-modal-title" className="font-display text-lg font-bold text-[#141815]">
+      <div className="bg-[#FAFAF7] dark:bg-[#131914] w-full md:max-w-lg rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden max-h-[92dvh] flex flex-col shadow-xl">
+        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] dark:bg-[#344438] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+        <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] flex items-center justify-between gap-2 shrink-0">
+          <h2 id="quick-modal-title" className="font-display text-lg font-bold text-[#141815] dark:text-[#F1F5F1] min-w-0 truncate">
             {mode === 'menu'
               ? 'Aksi Cepat Lapangan Jagung'
               : isEditing
@@ -162,7 +162,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup jendela aksi cepat"
-            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#57534E] hover:bg-[#F4F3EE] shrink-0"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] shrink-0 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -174,12 +174,12 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('harvest')}
-                className="w-full min-h-[56px] p-4 rounded-xl border border-[#1C5D24] bg-[#1C5D24] hover:bg-[#2E7D32] text-white flex items-center gap-3 text-left transition-colors"
+                className="w-full min-h-[56px] p-4 rounded-xl border border-[#1C5D24] dark:border-[#237A30] bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white flex items-center gap-3 text-left transition-colors"
               >
                 <Scale className="w-6 h-6 shrink-0" aria-hidden="true" />
-                <div>
+                <div className="min-w-0">
                   <div className="font-bold text-base">Catat Panen Jagung (&lt;30 Detik)</div>
-                  <div className="text-xs text-[#EEF4EA]">
+                  <div className="text-xs text-[#EEF4EA] dark:text-[#D9F9DD]">
                     Konversi otomatis setara Pipilan Kering 14% KA, hitung HST, &amp; masuk Buku Kas
                   </div>
                 </div>
@@ -191,12 +191,12 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   onClose();
                   onGoToFertilization();
                 }}
-                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-[#141815] flex items-center gap-3 text-left transition-colors"
+                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] flex items-center gap-3 text-left transition-colors"
               >
-                <Sprout className="w-6 h-6 text-[#2E7D32] shrink-0" aria-hidden="true" />
-                <div>
+                <Sprout className="w-6 h-6 text-[#2E7D32] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
                   <div className="font-bold text-base">Catat Pemupukan Dasar / Susulan</div>
-                  <div className="text-xs text-[#57534E]">
+                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
                     Dilengkapi penjaga jeda Dolomit–Urea (21 hari) &amp; Dolomit–SP36 (14 hari)
                   </div>
                 </div>
@@ -208,12 +208,12 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   onClose();
                   onGoToDoctor();
                 }}
-                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-[#141815] flex items-center gap-3 text-left transition-colors"
+                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] flex items-center gap-3 text-left transition-colors"
               >
-                <Camera className="w-6 h-6 text-[#B45309] shrink-0" aria-hidden="true" />
-                <div>
+                <Camera className="w-6 h-6 text-[#B45309] dark:text-[#FBBF24] shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
                   <div className="font-bold text-base">Skrining FAW, Bulai &amp; Hara</div>
-                  <div className="text-xs text-[#57534E]">
+                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
                     Buka Dokter Jagung dengan gerbang bukti lapangan &amp; rotasi IRAC/FRAC
                   </div>
                 </div>
@@ -222,7 +222,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
           ) : (
             <form onSubmit={handleSubmitHarvest} className="space-y-4">
               <div>
-                <label htmlFor="harvest-block" className="block text-sm font-semibold text-[#141815] mb-1">
+                <label htmlFor="harvest-block" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
                   Pilih Petak Lahan Jagung
                 </label>
                 <select
@@ -230,7 +230,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   value={blockId}
                   disabled={isEditing}
                   onChange={(e) => setBlockId(e.target.value)}
-                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white disabled:bg-[#F4F3EE] disabled:text-[#57534E] text-sm font-medium text-[#141815]"
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] disabled:bg-[#F4F3EE] dark:disabled:bg-[#161D17] disabled:text-[#57534E] dark:disabled:text-[#A4B2A6] text-sm font-medium text-[#141815] dark:text-[#F1F5F1]"
                 >
                   {blocks.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -242,7 +242,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 [&>div]:min-w-0">
                 <div>
-                  <label htmlFor="harvest-date" className="block text-sm font-semibold text-[#141815] mb-1">
+                  <label htmlFor="harvest-date" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
                     Tanggal Panen
                   </label>
                   <input
@@ -251,18 +251,18 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-medium text-[#141815] tabular-nums"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-medium text-[#141815] dark:text-[#F1F5F1] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label htmlFor="harvest-form" className="block text-sm font-semibold text-[#141815] mb-1">
+                  <label htmlFor="harvest-form" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
                     Bentuk Hasil Panen
                   </label>
                   <select
                     id="harvest-form"
                     value={harvestForm}
                     onChange={(e) => setHarvestForm(e.target.value as HarvestForm)}
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                   >
                     {(Object.keys(HARVEST_FORM_LABELS) as HarvestForm[]).map((key) => (
                       <option key={key} value={key}>
@@ -273,9 +273,9 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
                 <div>
-                  <label htmlFor="harvest-weight" className="block text-sm font-semibold text-[#141815] mb-1">
+                  <label htmlFor="harvest-weight" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
                     Bobot Jual / Basah (kg)
                   </label>
                   <input
@@ -286,11 +286,11 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                     value={grossWeightKg}
                     onChange={(e) => setGrossWeightKg(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815] tabular-nums"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label htmlFor="harvest-moisture" className="block text-sm font-semibold text-[#141815] mb-1">
+                  <label htmlFor="harvest-moisture" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
                     Kadar Air (%)
                   </label>
                   <input
@@ -302,11 +302,11 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                     value={moisturePct}
                     onChange={(e) => setMoisturePct(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815] tabular-nums"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
                   />
                 </div>
                 <div>
-                  <label htmlFor="harvest-price" className="block text-sm font-semibold text-[#141815] mb-1">
+                  <label htmlFor="harvest-price" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
                     Harga Jual (Rp/kg)
                   </label>
                   <input
@@ -317,31 +317,31 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                     value={pricePerKgIdr}
                     onChange={(e) => setPricePerKgIdr(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815] tabular-nums"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
                   />
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#FEF3C7]/70 border border-[#B45309]/40 space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wide text-[#78350F]">
+              <div className="p-4 rounded-xl bg-[#FEF3C7]/70 dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#78350F] dark:text-[#FCD34D]">
                   Konversi Otomatis Standar SNI 14% KA
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 [&>div]:min-w-0">
                   <div>
-                    <div className="text-xs text-[#57534E]">Setara Pipilan 14%</div>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#1C5D24] tabular-nums break-words">
+                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Setara Pipilan 14%</div>
+                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums break-words">
                       {preview.dryShelled14Kg.toLocaleString('id-ID')} kg
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-[#57534E]">Umur Panen</div>
-                    <div className="font-mono text-sm sm:text-base font-bold text-[#141815] tabular-nums">
+                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Umur Panen</div>
+                    <div className="font-mono text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
                       {preview.hstAtHarvest !== null ? `${preview.hstAtHarvest} HST` : '—'}
                     </div>
                   </div>
                   <div className="col-span-2 sm:col-span-1">
-                    <div className="text-xs text-[#57534E]">Pendapatan Kotor</div>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#2E7D32] tabular-nums break-words">
+                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Pendapatan Kotor</div>
+                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums break-words">
                       {formatIdr(preview.grossRevenueIdr)}
                     </div>
                   </div>
@@ -349,7 +349,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
               </div>
 
               {errorMsg && (
-                <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] border border-[#9B2226] text-sm font-medium text-[#9B2226]">
+                <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-sm font-medium text-[#9B2226] dark:text-[#FCA5A5]">
                   {errorMsg}
                 </div>
               )}
@@ -358,15 +358,15 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#57534E] hover:bg-[#F4F3EE]"
+                  className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-sm font-bold flex items-center justify-center gap-2"
+                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
                 >
-                  <Check className="w-4 h-4" aria-hidden="true" />
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
                     {isEditing ? 'Simpan Perubahan Panen' : 'Simpan Panen & Masuk Kas'}
                   </span>

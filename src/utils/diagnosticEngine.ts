@@ -349,37 +349,53 @@ export function evaluateHaraScreening(
     }
   });
 
-  let status = 'Bukti belum cukup';
+  const isExpert = mode === 'expert';
+  let status = isExpert ? 'Bukti belum cukup' : 'Tanda belum cukup';
   let tier: ScreeningConfidenceTier = 'low';
-  let message =
-    'Observasi belum lengkap. Tambahkan posisi daun, pola di hamparan, skor BWD/PUTK, serta cek faktor pembeda (red flag).';
+  let message = isExpert
+    ? 'Observasi belum lengkap. Tambahkan posisi daun, pola di hamparan, skor BWD/PUTK, serta cek faktor pembeda (red flag).'
+    : 'Pilih dan centang dulu tanda-tanda yang terlihat di daun atau kebun Bapak/Ibu agar saran pupuknya tepat.';
 
   if (redScore > 0) {
     if (score >= threshold) {
-      status = 'Pola kompatibel + faktor pembeda terdeteksi';
+      status = isExpert
+        ? 'Pola kompatibel + faktor pembeda terdeteksi'
+        : 'Mirip kurang pupuk, tapi ada sebab lain';
       tier = 'mid';
-      message =
-        'Sebagian gejala hara cocok, tetapi ada faktor pembeda (genangan/OPT/hara lain) yang perlu dievaluasi sebelum menambah pupuk.';
+      message = isExpert
+        ? 'Sebagian gejala hara cocok, tetapi ada faktor pembeda (genangan/OPT/hara lain) yang perlu dievaluasi sebelum menambah pupuk.'
+        : 'Sebagian tanda cocok, tapi ada tanda bahaya lain (seperti tanah becek tergenang atau penyakit). Bereskan dulu sebab itu sebelum menambah pupuk.';
     } else {
-      status = 'Faktor pembeda / penyebab non-hara lebih kuat';
+      status = isExpert
+        ? 'Faktor pembeda / penyebab non-hara lebih kuat'
+        : 'Kemungkinan bukan kurang pupuk ini';
       tier = 'low';
-      message =
-        'Tanda pembeda terdeteksi (mis. genangan, gejala Bulai, atau hara lain). Periksa faktor tersebut dahulu sebelum memberi pupuk koreksi.';
+      message = isExpert
+        ? 'Tanda pembeda terdeteksi (mis. genangan, gejala Bulai, atau hara lain). Periksa faktor tersebut dahulu sebelum memberi pupuk koreksi.'
+        : 'Ada tanda lain yang lebih kuat (seperti air menggenang, penyakit Bulai, atau kurang pupuk jenis lain). Cek dulu itu sebelum beli pupuk tambahan.';
     }
   } else if (score >= threshold && confirmationChecked) {
-    status = 'Didukung bukti lapang + konfirmasi';
+    status = isExpert
+      ? 'Didukung bukti lapang + konfirmasi'
+      : 'Tanda sudah jelas · Boleh dipupuk';
     tier = 'high';
-    message =
-      'Pola gejala di daun dan butir konfirmasi konsisten. Lanjutkan pemupukan terukur sesuai fase pertumbuhan (HST) jagung.';
+    message = isExpert
+      ? 'Pola gejala di daun dan butir konfirmasi konsisten. Lanjutkan pemupukan terukur sesuai fase pertumbuhan (HST) jagung.'
+      : 'Tanda di daun dan riwayat pupuk sudah cocok. Bapak/Ibu bisa beri pupuk tambahan sesuai takaran di bawah dan umur jagung.';
   } else if (score >= threshold) {
-    status = 'Indikasi kuat untuk skrining';
+    status = isExpert
+      ? 'Indikasi kuat untuk skrining'
+      : 'Sudah mengarah ke kurang pupuk ini';
     tier = 'mid';
-    message =
-      'Bukti visual cukup kuat, lengkapi minimal satu butir konfirmasi (mis. riwayat pupuk/BWD/PUTK) untuk membuka rekomendasi koreksi penuh.';
+    message = isExpert
+      ? 'Bukti visual cukup kuat, lengkapi minimal satu butir konfirmasi (mis. riwayat pupuk/BWD/PUTK) untuk membuka rekomendasi koreksi penuh.'
+      : 'Tanda di daun sudah kuat. Centang juga bagian riwayat pupuk (yang bertanda "Kepastian riwayat") supaya saran takarannya terbuka penuh.';
   } else if (score >= Math.max(2, threshold - 2)) {
-    status = 'Indikasi awal';
+    status = isExpert ? 'Indikasi awal' : 'Baru ada sedikit tanda';
     tier = 'mid';
-    message = 'Ada sebagian kecocokan gejala. Lanjutkan pemeriksaan daun atas/bawah serta cek red flag.';
+    message = isExpert
+      ? 'Ada sebagian kecocokan gejala. Lanjutkan pemeriksaan daun atas/bawah serta cek red flag.'
+      : 'Baru sebagian kecil yang cocok. Coba periksa lagi daun bawah dan daun pucuk di beberapa tanaman lain.';
   }
 
   const treatmentUnlocked = tier === 'high' && redScore === 0;
@@ -459,21 +475,25 @@ export function evaluateOptScreening(
     selectedVisibleIndices.includes(idx)
   );
 
-  let status = 'Belum cukup bukti';
+  const isExpert = mode === 'expert';
+  let status = isExpert ? 'Belum cukup bukti' : 'Tanda belum cukup';
   let tier: ScreeningConfidenceTier = 'low';
-  let message =
-    'Bukti minimum belum terpenuhi. Sensus 20 tanaman acak dan verifikasi tanda khas OPT sebelum menyemprot pestisida.';
+  let message = isExpert
+    ? 'Bukti minimum belum terpenuhi. Sensus 20 tanaman acak dan verifikasi tanda khas OPT sebelum menyemprot pestisida.'
+    : 'Periksa dulu 20 batang jagung secara acak dan centang tanda yang benar-benar terlihat sebelum membeli atau menyemprot obat.';
 
   if (hasRequired && score >= threshold) {
-    status = 'Terbukti kuat';
+    status = isExpert ? 'Terbukti kuat' : 'Tanda sudah jelas · Segera tangani';
     tier = 'high';
-    message =
-      'Bukti lapangan & tanda kunci terpenuhi. Jalankan pengendalian PHT bertahap (hayati/sanitasi dahulu, lalu kimiawi jika di atas ambang).';
+    message = isExpert
+      ? 'Bukti lapangan & tanda kunci terpenuhi. Jalankan pengendalian PHT bertahap (hayati/sanitasi dahulu, lalu kimiawi jika di atas ambang).'
+      : 'Tanda utama sudah cocok dan serangan cukup banyak. Lakukan cara aman dulu (cabut/bersihkan/obat hayati), lalu semprot obat sesuai takaran di bawah bila perlu.';
   } else if (score >= Math.max(3, threshold - 2)) {
-    status = 'Terduga';
+    status = isExpert ? 'Terduga' : 'Baru ada dugaan awal';
     tier = 'mid';
-    message =
-      'Ada indikasi awal, tetapi tanda kunci atau ambang belum lengkap. Lanjutkan inspeksi 5 langkah di blok.';
+    message = isExpert
+      ? 'Ada indikasi awal, tetapi tanda kunci atau ambang belum lengkap. Lanjutkan inspeksi 5 langkah di blok.'
+      : 'Sudah ada sebagian tanda, tapi ciri utamanya belum lengkap. Coba periksa lebih dekat lagi di beberapa barisan kebun.';
   }
 
   const chemicalUnlocked = tier === 'high';

@@ -155,7 +155,7 @@ export const CornDiagram: React.FC<{
 
   return (
     <div
-      className={`${className} border border-[#E5E2D9] overflow-hidden flex flex-col justify-between p-3`}
+      className={`${className} border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden flex flex-col justify-between p-3`}
       style={{ backgroundColor: info.bg }}
     >
       <svg
@@ -351,9 +351,9 @@ export const CornDiagram: React.FC<{
           </g>
         )}
       </svg>
-      <div className="pt-1 border-t border-[#E5E2D9]">
-        <div className="text-xs font-extrabold text-[#141815] leading-tight">{info.title}</div>
-        <div className="text-[11px] text-[#57534E] leading-tight mt-0.5">{info.subtitle}</div>
+      <div className="pt-1 border-t border-[#E5E2D9] dark:border-[#27332A]">
+        <div className="text-xs font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-tight">{info.title}</div>
+        <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] leading-tight mt-0.5">{info.subtitle}</div>
       </div>
     </div>
   );
@@ -382,7 +382,7 @@ export const DiagnosticImage: React.FC<DiagnosticImageProps> = ({
       <div
         role="img"
         aria-label={alt}
-        className={`${className} bg-[#F4F3EE] border border-[#E5E2D9] flex items-center justify-center p-4 text-center text-xs font-semibold text-[#1C5D24]`}
+        className={`${className} bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-center p-4 text-center text-xs font-semibold text-[#1C5D24] dark:text-[#6EE07E]`}
       >
         {alt}
       </div>

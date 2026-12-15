@@ -516,23 +516,23 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       </article>
 
       {/* Header & CSV/PDF/WA Export CTA */}
-      <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#141815] tracking-tight">
+      <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tracking-tight break-words">
             Dasbor Monitoring Penelitian &amp; Pengabdian Jagung
           </h1>
-          <p className="text-sm text-[#57534E] mt-0.5">
+          <p className="text-sm text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-relaxed">
             Evaluasi kepatuhan pemupukan Balitsereal, produktivitas Pipilan 14% KA, kadar air panen, dan peringatan dini OPT lintas kelompok binaan
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           {onRefreshData && (
             <button
               type="button"
               onClick={onRefreshData}
               disabled={refreshing}
-              className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] text-[#141815] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+              className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 transition-colors"
             >
               <RefreshCw
                 className={`w-4 h-4 shrink-0 ${refreshing ? 'animate-spin' : ''}`}
@@ -545,25 +545,25 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
             type="button"
             onClick={handlePrintResearch}
             disabled={agg.rows.length === 0}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] disabled:opacity-50 text-[#141815] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] disabled:opacity-50 text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
           >
-            <Printer className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
+            <Printer className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
             <span>Cetak / PDF</span>
           </button>
           <button
             type="button"
             onClick={handleCopyResearchWa}
             disabled={agg.rows.length === 0}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] bg-white hover:bg-[#F4F3EE] disabled:opacity-50 text-[#141815] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] disabled:opacity-50 text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
           >
             {waCopied ? (
               <>
-                <Check className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
-                <span className="text-[#1C5D24]">Tersalin</span>
+                <Check className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                <span className="text-[#1C5D24] dark:text-[#6EE07E]">Tersalin</span>
               </>
             ) : (
               <>
-                <Copy className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
+                <Copy className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
                 <span>Rekap WA</span>
               </>
             )}
@@ -572,7 +572,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
             <button
               type="button"
               onClick={onLockResearcher}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#9B2226]/35 bg-[#FDECEC] hover:bg-[#FDECEC]/80 text-[#9B2226] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#9B2226]/35 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-[#FDECEC]/80 dark:hover:bg-[#3B1B1E] text-[#9B2226] dark:text-[#FCA5A5] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Kunci</span>
@@ -582,7 +582,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
             type="button"
             onClick={handleDownloadCsv}
             disabled={displayedRows.length === 0}
-            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Unduh Dataset (.CSV)</span>
@@ -591,16 +591,16 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       </div>
 
       {waFallbackText && (
-        <div className="no-print rounded-2xl border border-[#D6D2C5] bg-white p-4 space-y-2">
+        <div className="no-print rounded-2xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#141815]">
+            <span className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
               Salin rekap riset berikut untuk WhatsApp:
             </span>
             <button
               type="button"
               onClick={() => setWaFallbackText(null)}
               aria-label="Tutup pratinjau rekap WA"
-              className="p-1 text-[#57534E] hover:text-[#141815]"
+              className="p-1 text-[#57534E] dark:text-[#A4B2A6] hover:text-[#141815] dark:hover:text-[#F1F5F1]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -610,7 +610,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
             rows={8}
             value={waFallbackText}
             onFocus={(e) => e.currentTarget.select()}
-            className="w-full rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] p-2.5 text-xs font-mono text-[#141815]"
+            className="w-full rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#131914] p-2.5 text-xs font-mono text-[#141815] dark:text-[#F1F5F1]"
           />
         </div>
       )}
@@ -618,17 +618,17 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       {/* Filter Bar */}
       <section
         aria-label="Filter Variabel Penelitian"
-        className="no-print bg-white rounded-2xl border border-[#E5E2D9] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end [&>div]:min-w-0"
+        className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end [&>div]:min-w-0"
       >
         <div>
-          <label htmlFor="res-village" className="block text-xs font-bold text-[#141815] mb-1">
+          <label htmlFor="res-village" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
             Filter Desa
           </label>
           <select
             id="res-village"
             value={villageFilter}
             onChange={(e) => setVillageFilter(e.target.value)}
-            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
           >
             <option value="ALL">Semua Desa ({villageOptions.length})</option>
             {villageOptions.map((v) => (
@@ -640,14 +640,14 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </div>
 
         <div>
-          <label htmlFor="res-group" className="block text-xs font-bold text-[#141815] mb-1">
+          <label htmlFor="res-group" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
             Filter Kode Kelompok Tani
           </label>
           <select
             id="res-group"
             value={groupCodeFilter}
             onChange={(e) => setGroupCodeFilter(e.target.value)}
-            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
           >
             <option value="ALL">Semua Kode Kelompok ({groupCodeOptions.length})</option>
             {groupCodeOptions.map((g) => (
@@ -659,14 +659,14 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </div>
 
         <div>
-          <label htmlFor="res-cohort" className="block text-xs font-bold text-[#141815] mb-1">
+          <label htmlFor="res-cohort" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
             Filter Kelompok Perlakuan
           </label>
           <select
             id="res-cohort"
             value={cohortFilter}
             onChange={(e) => setCohortFilter(e.target.value as 'ALL' | TreatmentCohort)}
-            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] bg-white text-sm font-semibold text-[#141815]"
+            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
           >
             <option value="ALL">Semua Kelompok Perlakuan</option>
             <option value="PERLAKUAN_BUDIDAYA_TERPADU">
@@ -684,20 +684,20 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         <button
           type="button"
           onClick={handleResetFilters}
-          className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] bg-[#F4F3EE] hover:bg-[#E5E2D9]/60 text-sm font-bold text-[#141815] flex items-center justify-center gap-2"
+          className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#E5E2D9]/60 dark:hover:bg-[#243027] text-sm font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-2 transition-colors"
         >
-          <RotateCcw className="w-4 h-4" aria-hidden="true" />
+          <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Reset Filter</span>
         </button>
 
         {archivedCount > 0 && (
-          <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-[#E5E2D9] flex items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2.5 text-xs font-bold text-[#57534E] cursor-pointer select-none min-h-[36px]">
+          <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2.5 text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] cursor-pointer select-none min-h-[36px]">
               <input
                 type="checkbox"
                 checked={includeArchived}
                 onChange={(e) => setIncludeArchived(e.target.checked)}
-                className="w-4 h-4 accent-[#1C5D24] rounded"
+                className="w-4 h-4 accent-[#1C5D24] dark:accent-[#6EE07E] rounded shrink-0"
               />
               <span>
                 Sertakan Petak Diarsipkan ({archivedCount} petak) dalam agregasi &amp; ekspor CSV
@@ -712,52 +712,52 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         aria-label="Kartu Agregasi Program Pengabdian"
         className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0"
       >
-        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
             Petani Binaan &amp; Luas Lahan
           </div>
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#1C5D24] tabular-nums break-words">
+            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums break-words">
               {agg.totalFarmers}
             </span>
-            <span className="text-sm font-semibold text-[#57534E]">petani/petak</span>
+            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">petani/petak</span>
           </div>
-          <div className="mt-2 text-xs text-[#57534E] tabular-nums">
-            Total luas terpantau: <strong className="text-[#141815]">{agg.totalAreaHa} ha</strong>
+          <div className="mt-2 text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+            Total luas terpantau: <strong className="text-[#141815] dark:text-[#F1F5F1]">{agg.totalAreaHa} ha</strong>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
             Rata-rata Pipilan 14% KA
           </div>
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#141815] tabular-nums break-words">
+            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums break-words">
               {agg.avgYieldTonHa.toFixed(1)}
             </span>
-            <span className="text-sm font-semibold text-[#57534E]">ton/ha</span>
+            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">ton/ha</span>
           </div>
-          <div className="mt-2 text-xs text-[#57534E] tabular-nums">
+          <div className="mt-2 text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
             Kadar air panen rata-rata:{' '}
-            <strong className="text-[#141815]">
+            <strong className="text-[#141815] dark:text-[#F1F5F1]">
               {agg.avgMoisturePct > 0 ? `${agg.avgMoisturePct.toFixed(1)}%` : '—'}
             </strong>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] uppercase tracking-wide">
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
+          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
             Kepatuhan Pemupukan
           </div>
           <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#2E7D32] tabular-nums break-words">
+            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums break-words">
               {agg.avgCompliancePct}%
             </span>
-            <span className="text-sm font-semibold text-[#57534E]">realisasi dosis</span>
+            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">realisasi dosis</span>
           </div>
-          <div className="mt-3 w-full h-2.5 bg-[#E5E2D9] rounded-md overflow-hidden">
+          <div className="mt-3 w-full h-2.5 bg-[#E5E2D9] dark:bg-[#27332A] rounded-md overflow-hidden">
             <div
-              className="h-full bg-[#2E7D32] rounded-md"
+              className="h-full bg-[#2E7D32] dark:bg-[#4ADE80] rounded-md"
               style={{ width: `${agg.avgCompliancePct}%` }}
             />
           </div>
@@ -766,8 +766,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         <div
           className={`rounded-2xl border p-4 sm:p-5 ${
             agg.criticalOptCasesCount > 0
-              ? 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
-              : 'bg-white border-[#E5E2D9] text-[#1C5D24]'
+              ? 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
+              : 'bg-white dark:bg-[#161D17] border-[#E5E2D9] dark:border-[#27332A] text-[#1C5D24] dark:text-[#6EE07E]'
           }`}
         >
           <div className="text-xs font-bold uppercase tracking-wide">Peringatan Dini OPT Kritis</div>
@@ -786,37 +786,40 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       </section>
 
       {/* Cohort Comparison Strip */}
-      <section className="no-print bg-white rounded-2xl border border-[#E5E2D9] p-4 sm:p-5 space-y-3">
-        <h2 className="font-display text-base font-bold text-[#141815]">
+      <section className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-3">
+        <h2 className="font-display text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
           Perbandingan Kinerja per Kelompok Perlakuan Riset
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 [&>div]:min-w-0">
           {agg.cohortSummaries.map((cs) => (
-            <div key={cs.cohort} className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] space-y-2">
-              <div className="text-sm font-extrabold text-[#1C5D24] break-words">{cs.label}</div>
+            <div
+              key={cs.cohort}
+              className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] space-y-2"
+            >
+              <div className="text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] break-words">{cs.label}</div>
               <div className="grid grid-cols-2 gap-2 text-xs tabular-nums [&>div]:min-w-0">
                 <div>
-                  <span className="text-[#57534E] block">Petak / Luas</span>
-                  <strong className="text-sm text-[#141815] break-words">
+                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Petak / Luas</span>
+                  <strong className="text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
                     {cs.blockCount} petak ({cs.totalAreaHa} ha)
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#57534E] block">Hasil Pipilan 14%</span>
-                  <strong className="text-sm text-[#141815] break-words">
+                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Hasil Pipilan 14%</span>
+                  <strong className="text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
                     {cs.avgYieldTonHa.toFixed(1)} t/ha
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#57534E] block">Kadar Air / Margin</span>
-                  <strong className="text-sm text-[#141815] break-words">
+                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Kadar Air / Margin</span>
+                  <strong className="text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
                     {cs.avgMoisturePct > 0 ? `${cs.avgMoisturePct.toFixed(1)}%` : '—'} ·{' '}
                     {formatIdr(cs.avgNetMarginPerHaIdr)}/ha
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#57534E] block">Kepatuhan Pupuk</span>
-                  <strong className="text-sm text-[#2E7D32]">{cs.avgCompliancePct}%</strong>
+                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Kepatuhan Pupuk</span>
+                  <strong className="text-sm text-[#2E7D32] dark:text-[#6EE07E]">{cs.avgCompliancePct}%</strong>
                 </div>
               </div>
             </div>
@@ -831,8 +834,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
 
       {/* Critical OPT Early Warning List */}
       {agg.criticalOptReports.length > 0 && (
-        <section className="no-print rounded-2xl border border-[#9B2226] bg-[#FDECEC] p-4 sm:p-5 space-y-3">
-          <div className="flex items-center gap-2 text-[#9B2226]">
+        <section className="no-print rounded-2xl border border-[#9B2226] dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2 text-[#9B2226] dark:text-[#FCA5A5]">
             <AlertOctagon className="w-5 h-5 shrink-0" aria-hidden="true" />
             <h2 className="font-display text-base font-extrabold">
               Daftar Kasus OPT Kritis Terlaporkan (Lintas Desa)
@@ -842,21 +845,21 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
             {agg.criticalOptReports.map(({ report, block, symptomTitle }) => (
               <div
                 key={report.id}
-                className="p-4 rounded-xl bg-white border border-[#9B2226]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-4 rounded-xl bg-white dark:bg-[#161D17] border border-[#9B2226]/40 dark:border-[#7F292E] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-extrabold text-[#9B2226] break-words">{symptomTitle}</div>
-                  <div className="text-xs font-semibold text-[#141815] mt-0.5 break-words">
+                  <div className="text-sm font-extrabold text-[#9B2226] dark:text-[#FCA5A5] break-words">{symptomTitle}</div>
+                  <div className="text-xs font-semibold text-[#141815] dark:text-[#F1F5F1] mt-0.5 break-words">
                     {block.farmer_name} · {block.village_name} ({block.farmer_group_code})
                   </div>
-                  <div className="text-xs text-[#57534E] mt-0.5 tabular-nums">
+                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums">
                     Skor Bukti {report.evidence_score}% · Cek ulang: {report.recheck_date}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onInspectBlock(block.id)}
-                  className="min-h-[48px] px-3.5 py-2 rounded-xl bg-[#9B2226] text-white text-xs font-bold whitespace-nowrap shrink-0 w-full sm:w-auto"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#9B2226] hover:bg-[#7F1D1D] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626] text-white text-xs font-bold whitespace-nowrap shrink-0 w-full sm:w-auto transition-colors"
                 >
                   Tinjau Petak
                 </button>
@@ -867,13 +870,13 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       )}
 
       {/* Farmer Comparison Table */}
-      <section className="no-print bg-white rounded-2xl border border-[#E5E2D9] overflow-hidden">
-        <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] space-y-3">
+      <section className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+        <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] dark:border-[#27332A] space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-[#141815]">
+            <h2 className="font-display text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
               Tabel Evaluasi &amp; Perbandingan Antar-Petani Binaan
             </h2>
-            <span className="text-xs font-semibold text-[#57534E] tabular-nums">
+            <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
               Menampilkan {displayedRows.length} dari {scopedBlocks.length} petak
               {!includeArchived && archivedCount > 0 ? ` (${archivedCount} diarsipkan)` : ''}
             </span>
@@ -882,7 +885,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div className="relative">
               <Search
-                className="w-4 h-4 text-[#57534E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[#57534E] dark:text-[#A4B2A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <label htmlFor="res-table-search" className="sr-only">
@@ -894,7 +897,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari petani, petak, atau varietas..."
-                className="w-full min-h-[42px] pl-9 pr-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-[#FAFAF7] text-xs sm:text-sm text-[#141815]"
+                className="w-full min-h-[42px] pl-9 pr-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1]"
               />
             </div>
 
@@ -908,7 +911,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 onChange={(e) =>
                   setHealthFilter(e.target.value as 'ALL' | 'HIJAU' | 'KUNING' | 'MERAH')
                 }
-                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 <option value="ALL">Semua Status Kesehatan</option>
                 <option value="HIJAU">HIJAU · Optimal</option>
@@ -925,7 +928,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 id="res-table-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as ResearchSortKey)}
-                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] bg-white text-xs sm:text-sm font-semibold text-[#141815]"
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 <option value="yield_desc">Urutkan: Hasil 14% Tertinggi</option>
                 <option value="compliance_asc">Urutkan: Kepatuhan Terendah (Prioritas)</option>
@@ -939,7 +942,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
 
         {displayedRows.length === 0 ? (
           <div className="p-8 text-center space-y-3">
-            <div className="text-sm font-semibold text-[#57534E]">
+            <div className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
               {scopedBlocks.length === 0
                 ? 'Belum ada data petak jagung petani aktif yang terdaftar di cloud saat ini.'
                 : 'Tidak ada petani binaan yang sesuai dengan kombinasi filter & pencarian saat ini.'}
@@ -948,7 +951,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] text-white text-sm font-bold"
+                className="min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
               >
                 Tampilkan Semua Data
               </button>
@@ -956,13 +959,13 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           </div>
         ) : (
           <>
-            <div className="px-4 py-2 text-[11px] font-medium text-[#57534E] bg-[#F4F3EE] border-b border-[#E5E2D9] sm:hidden">
+            <div className="px-4 py-2 text-[11px] font-medium text-[#57534E] dark:text-[#A4B2A6] bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] lg:hidden">
               Geser tabel ke samping untuk melihat seluruh kolom &rarr;
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1040px] text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F4F3EE] border-b border-[#E5E2D9] text-xs font-bold text-[#57534E] uppercase">
+                  <tr className="bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
                     <th className="px-4 py-3">Nama Petani / Petak</th>
                     <th className="px-4 py-3">Desa</th>
                     <th className="px-4 py-3">Kode Kelompok</th>
@@ -977,51 +980,54 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                     <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E2D9] text-sm">
+                <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] text-sm">
                   {displayedRows.map(({ block, hstDays, landClass, metrics, healthLabel }) => {
                     const cultivar = getVarietyCatalogItem(block.variety_code, block.variety_type);
                     const cultivarDisplay = block.variety_name || cultivar.name;
                     return (
-                      <tr key={block.id} className="hover:bg-[#FAFAF7]">
-                        <td className="px-4 py-3.5 font-bold text-[#141815] whitespace-nowrap">
+                      <tr key={block.id} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E]/60">
+                        <td className="px-4 py-3.5 font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap">
                           {block.farmer_name}
                           {block.archived && (
-                            <span className="ml-1.5 text-[10px] font-bold uppercase text-[#B45309]">
+                            <span className="ml-1.5 text-[10px] font-bold uppercase text-[#B45309] dark:text-[#FCD34D]">
                               (Arsip)
                             </span>
                           )}
-                          <div className="text-xs font-normal text-[#57534E]">
-                            {block.block_name} · <span className="font-semibold text-[#1C5D24]">MT {metrics.activeSeasonNumber}</span>
+                          <div className="text-xs font-normal text-[#57534E] dark:text-[#A4B2A6]">
+                            {block.block_name} ·{' '}
+                            <span className="font-semibold text-[#1C5D24] dark:text-[#6EE07E]">
+                              MT {metrics.activeSeasonNumber}
+                            </span>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-[#57534E] whitespace-nowrap">
+                        <td className="px-4 py-3.5 text-[#57534E] dark:text-[#A4B2A6] whitespace-nowrap">
                           {block.village_name}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#141815] whitespace-nowrap">
+                        <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap">
                           {block.farmer_group_code}
                         </td>
-                        <td className="px-4 py-3.5 text-xs font-semibold text-[#57534E] whitespace-nowrap">
+                        <td className="px-4 py-3.5 text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] whitespace-nowrap">
                           {COHORT_LABELS[block.treatment_cohort]}
                         </td>
-                        <td className="px-3 py-3.5 text-center font-bold text-[#1C5D24] whitespace-nowrap">
+                        <td className="px-3 py-3.5 text-center font-bold text-[#1C5D24] dark:text-[#6EE07E] whitespace-nowrap">
                           {landClass}
                         </td>
-                        <td className="px-4 py-3.5 text-xs font-semibold text-[#141815] whitespace-nowrap tabular-nums">
+                        <td className="px-4 py-3.5 text-xs font-semibold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap tabular-nums">
                           {cultivarDisplay}
-                          <div className="text-[11px] font-bold text-[#2E7D32]">{hstDays} HST</div>
+                          <div className="text-[11px] font-bold text-[#2E7D32] dark:text-[#6EE07E]">{hstDays} HST</div>
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums whitespace-nowrap text-[#141815]">
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
                           {metrics.targetYieldTonHa.toFixed(1)} t/ha
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-bold tabular-nums whitespace-nowrap text-[#141815]">
+                        <td className="px-4 py-3.5 text-right font-mono font-bold tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
                           {metrics.yieldTonHa.toFixed(1)} t/ha
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums whitespace-nowrap text-[#141815]">
+                        <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
                           {metrics.avgMoisturePct > 0 ? `${metrics.avgMoisturePct.toFixed(1)}%` : '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-extrabold text-[#2E7D32] tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-3.5 text-right font-mono font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums whitespace-nowrap">
                           <div>{metrics.compliancePct}%</div>
-                          <div className="text-[10px] font-semibold text-[#57534E]">
+                          <div className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
                             N {metrics.complianceBreakdown.nPct}% · P {metrics.complianceBreakdown.pPct}% · K {metrics.complianceBreakdown.kPct}%
                           </div>
                         </td>
@@ -1029,10 +1035,10 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                           <span
                             className={`text-xs font-extrabold ${
                               metrics.healthStatus === 'HIJAU'
-                                ? 'text-[#1C5D24]'
+                                ? 'text-[#1C5D24] dark:text-[#6EE07E]'
                                 : metrics.healthStatus === 'KUNING'
-                                  ? 'text-[#B45309]'
-                                  : 'text-[#9B2226]'
+                                  ? 'text-[#B45309] dark:text-[#FCD34D]'
+                                  : 'text-[#9B2226] dark:text-[#FCA5A5]'
                             }`}
                           >
                             {metrics.healthStatus} · {healthLabel}
@@ -1042,7 +1048,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                           <button
                             type="button"
                             onClick={() => onInspectBlock(block.id)}
-                            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815]"
+                            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] transition-colors"
                           >
                             Buka Petak
                           </button>
@@ -1058,52 +1064,52 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       </section>
 
       {/* Keamanan Password & Manajemen Akses Co-Peneliti */}
-      <section className="no-print bg-white rounded-2xl border border-[#E5E2D9] overflow-hidden">
+      <section className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
         <button
           type="button"
           onClick={() => setShowSecurityPanel((v) => !v)}
           aria-expanded={showSecurityPanel}
-          className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 bg-[#FAFAF7] hover:bg-[#F4F3EE] text-left transition-colors min-w-0"
+          className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors min-w-0"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <ShieldCheck className="w-5 h-5 text-[#1C5D24] shrink-0" aria-hidden="true" />
+            <ShieldCheck className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm sm:text-base font-extrabold text-[#141815]">
+              <div className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1]">
                 Keamanan &amp; Manajemen Akses Co-Peneliti
               </div>
-              <div className="text-xs text-[#57534E] break-words">
+              <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] break-words">
                 Ubah password peneliti permanen di server dan kelola izin Co-Admin cloud (/admins)
               </div>
             </div>
           </div>
           {showSecurityPanel ? (
-            <ChevronUp className="w-5 h-5 text-[#57534E] shrink-0" aria-hidden="true" />
+            <ChevronUp className="w-5 h-5 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
           ) : (
-            <ChevronDown className="w-5 h-5 text-[#57534E] shrink-0" aria-hidden="true" />
+            <ChevronDown className="w-5 h-5 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
           )}
         </button>
 
         {showSecurityPanel && (
-          <div className="p-4 sm:p-5 border-t border-[#E5E2D9] grid grid-cols-1 lg:grid-cols-2 gap-6 [&>div]:min-w-0">
+          <div className="p-4 sm:p-5 border-t border-[#E5E2D9] dark:border-[#27332A] grid grid-cols-1 lg:grid-cols-2 gap-6 [&>div]:min-w-0">
             {/* Password Change Card */}
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815]">
-                <KeyRound className="w-4 h-4 text-[#1C5D24]" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+                <KeyRound className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
                 <span>Ubah Password Peneliti / Owner</span>
               </div>
 
               {authServerMode === 'static' ? (
-                <div className="p-4 rounded-xl bg-[#EEF4EA] border border-[#1C5D24]/30 text-xs text-[#1C5D24] leading-relaxed">
+                <div className="p-4 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] text-xs text-[#1C5D24] dark:text-[#A3E8AF] leading-relaxed">
                   <strong>Mode Hosting Statis Cloud Aktif:</strong> Keamanan Mode Peneliti dilindungi langsung oleh akun Google Admin &amp; aturan Firestore (<span className="font-mono">/admins</span>) di sebelah kanan tanpa memerlukan server berbayar.
                 </div>
               ) : authServerMode === 'env' ? (
-                <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 text-xs text-[#78350F] leading-relaxed">
+                <div className="p-4 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] text-xs text-[#78350F] dark:text-[#FCD34D] leading-relaxed">
                   Password peneliti saat ini dikunci oleh variabel lingkungan server (<span className="font-mono">RESEARCHER_PASSWORD</span>). Ubah langsung melalui pengaturan environment server.
                 </div>
               ) : (
                 <form onSubmit={handleChangeResearcherPassword} className="space-y-3">
                   <div>
-                    <label htmlFor="res-pwd-cur" className="block text-xs font-bold text-[#141815] mb-1">
+                    <label htmlFor="res-pwd-cur" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
                       Password Saat Ini
                     </label>
                     <input
@@ -1112,12 +1118,12 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                       value={currentPwd}
                       onChange={(e) => setCurrentPwd(e.target.value)}
                       required
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label htmlFor="res-pwd-new" className="block text-xs font-bold text-[#141815] mb-1">
+                      <label htmlFor="res-pwd-new" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
                         Password Baru (min. 8)
                       </label>
                       <input
@@ -1127,11 +1133,11 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                         value={newPwd}
                         onChange={(e) => setNewPwd(e.target.value)}
                         required
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm"
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
                       />
                     </div>
                     <div>
-                      <label htmlFor="res-pwd-conf" className="block text-xs font-bold text-[#141815] mb-1">
+                      <label htmlFor="res-pwd-conf" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
                         Konfirmasi Password Baru
                       </label>
                       <input
@@ -1140,7 +1146,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                         value={confirmNewPwd}
                         onChange={(e) => setConfirmNewPwd(e.target.value)}
                         required
-                        className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] text-sm"
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
                       />
                     </div>
                   </div>
@@ -1149,8 +1155,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                       role="alert"
                       className={`p-3 rounded-xl text-xs font-semibold border ${
                         pwdFeedback.type === 'ok'
-                          ? 'bg-[#EEF4EA] border-[#1C5D24]/40 text-[#1C5D24]'
-                          : 'bg-[#FDECEC] border-[#9B2226] text-[#9B2226]'
+                          ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/40 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
+                          : 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
                       }`}
                     >
                       {pwdFeedback.text}
@@ -1159,7 +1165,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                   <button
                     type="submit"
                     disabled={pwdSaving || !researcherToken}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] disabled:opacity-50 text-white text-xs sm:text-sm font-bold"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors"
                   >
                     {pwdSaving ? 'Menyimpan...' : 'Simpan Password Baru'}
                   </button>
@@ -1169,9 +1175,9 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
 
             {/* Co-Admin Access Manager */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815]">
-                  <UserCheck className="w-4 h-4 text-[#1C5D24]" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+                  <UserCheck className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
                   <span>Manajemen Akses Co-Admin Cloud</span>
                 </div>
                 {isFirebaseAdmin && (
@@ -1191,7 +1197,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                         )
                         .finally(() => setDirectoryLoading(false));
                     }}
-                    className="text-xs font-bold text-[#1C5D24] underline"
+                    className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] underline"
                   >
                     Segarkan Daftar
                   </button>
@@ -1199,19 +1205,19 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
               </div>
 
               {!isFirebaseAdmin ? (
-                <div className="p-4 rounded-xl bg-[#F4F3EE] border border-[#E5E2D9] text-xs text-[#57534E] leading-relaxed">
+                <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
                   Hanya Owner Utama atau Co-Admin yang terdaftar di Firestore (<span className="font-mono">/admins</span>) yang dapat memberikan atau mencabut hak akses Co-Admin cloud kepada akun Google lain.
                 </div>
               ) : directoryLoading ? (
-                <div className="p-4 rounded-xl bg-[#F4F3EE] text-xs text-[#57534E]">
+                <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] text-xs text-[#57534E] dark:text-[#A4B2A6]">
                   Memuat seluruh daftar pengguna terdaftar dari cloud...
                 </div>
               ) : directoryError ? (
-                <div className="p-3 rounded-xl bg-[#FDECEC] border border-[#9B2226] text-xs font-semibold text-[#9B2226]">
+                <div className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5]">
                   {directoryError}
                 </div>
               ) : directoryUsers.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[#F4F3EE] text-xs text-[#57534E]">
+                <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] text-xs text-[#57534E] dark:text-[#A4B2A6]">
                   Belum ada akun Google lain yang tercatat pada koleksi pengguna cloud.
                 </div>
               ) : (
@@ -1223,81 +1229,81 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                       onChange={(e) => setDirectorySearch(e.target.value)}
                       placeholder="Cari nama, email, atau UID..."
                       aria-label="Cari akun Co-Admin atau petani"
-                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#D6D2C5] text-xs bg-white"
+                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-xs bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
                     />
-                    <span className="text-[11px] font-semibold text-[#57534E] shrink-0">
+                    <span className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6] shrink-0">
                       Menampilkan {filteredDirectoryUsers.length} dari {directoryUsers.length} akun
                     </span>
                   </div>
                   {directoryTruncated && (
-                    <div className="p-2.5 rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 text-[11px] font-semibold text-[#78350F]">
+                    <div className="p-2.5 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] text-[11px] font-semibold text-[#78350F] dark:text-[#FCD34D]">
                       Daftar mencapai batas pemuatan halaman maksimum. Sebagian akun di luar batas belum ditampilkan.
                     </div>
                   )}
-                  <div className="divide-y divide-[#E5E2D9] border border-[#E5E2D9] rounded-xl max-h-72 overflow-y-auto">
+                  <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] border border-[#E5E2D9] dark:border-[#27332A] rounded-xl max-h-72 overflow-y-auto">
                     {filteredDirectoryUsers.length === 0 ? (
-                      <div className="p-4 text-xs text-[#57534E] text-center">
+                      <div className="p-4 text-xs text-[#57534E] dark:text-[#A4B2A6] text-center">
                         Tidak ada akun yang cocok dengan pencarian &ldquo;{directorySearch}&rdquo;.
                       </div>
                     ) : (
                       filteredDirectoryUsers.map((u) => {
-                    const isSelf = Boolean(currentUserUid && u.uid === currentUserUid);
-                    const lockedAdmin = u.isBootstrapped || isSelf;
-                    return (
-                      <div
-                        key={u.uid}
-                        className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="font-bold text-[#141815] truncate">
-                            {u.displayName}{' '}
-                            {u.isBootstrapped && (
-                              <span className="text-[10px] font-extrabold text-[#1C5D24]">
-                                (Owner Utama)
-                              </span>
-                            )}
-                            {isSelf && !u.isBootstrapped && (
-                              <span className="text-[10px] font-bold text-[#57534E]">(Anda)</span>
-                            )}
-                          </div>
-                          <div className="text-[#57534E] font-mono text-[11px] truncate">
-                            {u.email || u.uid}
-                          </div>
-                        </div>
+                        const isSelf = Boolean(currentUserUid && u.uid === currentUserUid);
+                        const lockedAdmin = u.isBootstrapped || isSelf;
+                        return (
+                          <div
+                            key={u.uid}
+                            className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="font-bold text-[#141815] dark:text-[#F1F5F1] truncate">
+                                {u.displayName}{' '}
+                                {u.isBootstrapped && (
+                                  <span className="text-[10px] font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                                    (Owner Utama)
+                                  </span>
+                                )}
+                                {isSelf && !u.isBootstrapped && (
+                                  <span className="text-[10px] font-bold text-[#57534E] dark:text-[#A4B2A6]">(Anda)</span>
+                                )}
+                              </div>
+                              <div className="text-[#57534E] dark:text-[#A4B2A6] font-mono text-[11px] truncate">
+                                {u.email || u.uid}
+                              </div>
+                            </div>
 
-                        {u.isAdmin ? (
-                          <button
-                            type="button"
-                            disabled={lockedAdmin || adminMutatingUid === u.uid}
-                            onClick={() => void handleToggleCoAdmin(u, false)}
-                            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#9B2226]/40 bg-[#FDECEC] hover:bg-[#FDECEC]/80 disabled:opacity-45 text-[#9B2226] font-bold flex items-center gap-1 shrink-0"
-                          >
-                            <UserX className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>
-                              {lockedAdmin
-                                ? 'Admin Permanen'
-                                : adminMutatingUid === u.uid
-                                  ? 'Memproses...'
-                                  : 'Cabut Co-Admin'}
-                            </span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={adminMutatingUid === u.uid}
-                            onClick={() => void handleToggleCoAdmin(u, true)}
-                            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#1C5D24] bg-[#EEF4EA] hover:bg-[#1C5D24] hover:text-white disabled:opacity-45 text-[#1C5D24] font-bold flex items-center gap-1 shrink-0 transition-colors"
-                          >
-                            <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>
-                              {adminMutatingUid === u.uid ? 'Memproses...' : 'Jadikan Co-Admin'}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
+                            {u.isAdmin ? (
+                              <button
+                                type="button"
+                                disabled={lockedAdmin || adminMutatingUid === u.uid}
+                                onClick={() => void handleToggleCoAdmin(u, false)}
+                                className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#9B2226]/40 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-[#FDECEC]/80 dark:hover:bg-[#3B1B1E] disabled:opacity-45 text-[#9B2226] dark:text-[#FCA5A5] font-bold flex items-center justify-center gap-1 shrink-0"
+                              >
+                                <UserX className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>
+                                  {lockedAdmin
+                                    ? 'Admin Permanen'
+                                    : adminMutatingUid === u.uid
+                                      ? 'Memproses...'
+                                      : 'Cabut Co-Admin'}
+                                </span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={adminMutatingUid === u.uid}
+                                onClick={() => void handleToggleCoAdmin(u, true)}
+                                className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#1C5D24] dark:border-[#2C5B35] bg-[#EEF4EA] dark:bg-[#142618] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white disabled:opacity-45 text-[#1C5D24] dark:text-[#6EE07E] font-bold flex items-center justify-center gap-1 shrink-0 transition-colors"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>
+                                  {adminMutatingUid === u.uid ? 'Memproses...' : 'Jadikan Co-Admin'}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               )}

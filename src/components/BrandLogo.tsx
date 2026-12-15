@@ -43,7 +43,7 @@ export const BrandEmblem: React.FC<BrandEmblemProps> = ({
 
   return (
     <span
-      className={`${SIZE_CLASSES[size]} ${FRAME_PADDING[size]} bg-white border border-[#E5E2D9] shadow-xs flex items-center justify-center shrink-0 overflow-hidden select-none ${className}`}
+      className={`${SIZE_CLASSES[size]} ${FRAME_PADDING[size]} bg-white dark:bg-[#F4F3EE] border border-[#E5E2D9] dark:border-[#344438] shadow-xs flex items-center justify-center shrink-0 overflow-hidden select-none ${className}`}
     >
       <img
         src={BRAND_EMBLEM_SRC}
@@ -62,12 +62,14 @@ interface BrandFullLockupProps {
 export const BrandFullLockup: React.FC<BrandFullLockupProps> = ({ className = '' }) => {
   return (
     <div className={`flex flex-col items-center justify-center select-none ${className}`}>
-      <img
-        src={BRAND_FULL_LOGO_SRC}
-        alt="Jagung Pintar — Budidaya Jagung Presisi"
-        className="w-48 h-48 sm:w-56 sm:h-56 object-contain mix-blend-multiply brightness-[1.06] contrast-[1.06]"
-        draggable={false}
-      />
+      <div className="rounded-3xl transition-colors dark:bg-[#F5F4EF] dark:p-2.5 dark:shadow-lg dark:ring-1 dark:ring-[#2C5B35]/40">
+        <img
+          src={BRAND_FULL_LOGO_SRC}
+          alt="Jagung Pintar — Budidaya Jagung Presisi"
+          className="w-32 h-32 sm:w-40 sm:h-40 object-contain mix-blend-multiply brightness-[1.06] contrast-[1.06]"
+          draggable={false}
+        />
+      </div>
     </div>
   );
 };
