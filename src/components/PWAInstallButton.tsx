@@ -78,16 +78,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {variant === 'card' && (
         <div
-          className={`rounded-xl border border-[#D8E2D0] dark:border-[#2C5B35] bg-[#F6F9F2] dark:bg-[#142618] p-3.5 ${className}`}
+          className={`rounded-xl border border-[#D8E2D0] dark:border-[#2C5B35] bg-[#F6F9F2] dark:bg-[#142618] p-4 ${className}`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0 flex-1">
-              <BrandEmblem size="md" className="mt-0.5" />
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <BrandEmblem size="md" className="shrink-0 mt-0.5" />
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1] leading-snug">
                   Pasang di Layar Utama (Mode Offline)
                 </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-[#4F5D51] dark:text-[#A4B2A6]">
+                <p className="text-xs leading-relaxed text-[#4F5D51] dark:text-[#A4B2A6]">
                   Buka Jagung Pintar tanpa sinyal di kebun. Foto panduan hama, kalkulator pupuk,
                   dan catatan kebun tetap bisa diakses offline.
                 </p>
@@ -96,7 +96,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <button
               type="button"
               onClick={handleTrigger}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C5D24] dark:bg-[#237A30] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#14471B] dark:hover:bg-[#2C933B] min-h-[44px] shrink-0"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#1C5D24] dark:bg-[#237A30] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#14471B] dark:hover:bg-[#2C933B] min-h-[44px] shrink-0"
             >
               <Download className="h-4 w-4 shrink-0" />
               <span>{buttonLabel}</span>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Eye, EyeOff } from 'lucide-react';
+import { BarChart3, Check, Eye, EyeOff } from 'lucide-react';
 import type { MonthlyChartPoint } from '../../utils/farmMetrics';
 import { formatIdr } from '../../utils/farmMetrics';
 
@@ -33,7 +33,7 @@ const INDICATORS: IndicatorMeta[] = [
   },
   {
     key: 'weight',
-    label: 'Pipilan Kering 14%',
+    label: 'Pipilan 14%',
     dotColor: '#0F766E',
     subtitle: 'Akumulasi hasil panen setara pipilan kering kadar air 14% per bulan (kg)',
   },
@@ -121,17 +121,24 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
   return (
     <section
       aria-label="Grafik Rekap Otomatis per Indikator"
-      className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-4"
+      className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-3.5"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-start gap-2.5 min-w-0">
           <BarChart3 className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] mt-0.5 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
-              Grafik Rekap Otomatis per Indikator
-            </h2>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+                Grafik Rekap Otomatis per Indikator
+              </h2>
+              {activeKeys.length > 0 && (
+                <span className="text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+                  {activeKeys.length}/{INDICATORS.length} aktif
+                </span>
+              )}
+            </div>
             <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5">
-              Aktifkan indikator yang ingin dipantau agar tampilan tetap ringkas di layar.
+              Pilih indikator di bawah untuk memunculkan grafik bulanan.
             </p>
           </div>
         </div>
@@ -139,12 +146,12 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
         <button
           type="button"
           onClick={toggleAll}
-          className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 self-start sm:self-auto whitespace-normal sm:whitespace-nowrap shrink-0 transition-colors"
+          className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
         >
           {allActive ? (
             <>
               <EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Tutup Semua Grafik</span>
+              <span>Tutup Semua</span>
             </>
           ) : (
             <>
@@ -158,103 +165,111 @@ export const PanenIndicatorCharts: React.FC<PanenIndicatorChartsProps> = ({ mont
       <div
         role="group"
         aria-label="Pilih Indikator Grafik Panen dan Kas"
-        className="flex flex-wrap gap-2"
+        className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2"
       >
-        {INDICATORS.map((ind) => {
+        {INDICATORS.map((ind, index) => {
           const isOn = activeMap[ind.key];
+          const isLastOdd = index === INDICATORS.length - 1 && INDICATORS.length % 2 === 1;
           return (
             <button
               key={ind.key}
               type="button"
               aria-pressed={isOn}
               onClick={() => toggleIndicator(ind.key)}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors max-w-full whitespace-normal text-left sm:whitespace-nowrap ${
+              className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-between sm:justify-start gap-2 transition-colors min-w-0 ${
+                isLastOdd ? 'col-span-2 sm:col-span-1' : ''
+              } ${
                 isOn
                   ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
-                  : 'bg-[#F4F3EE] dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#EAE7DE] dark:hover:bg-[#243027]'
+                  : 'bg-[#FAFAF7] dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#F0EFE9] dark:hover:bg-[#243027]'
               }`}
             >
-              <span
-                className="w-2.5 h-2.5 rounded-sm shrink-0 border border-white/40"
-                style={{ backgroundColor: isOn ? '#FFFFFF' : ind.dotColor }}
-                aria-hidden="true"
-              />
-              <span>{ind.label}</span>
-              <span
-                className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-md ${
-                  isOn
-                    ? 'bg-white/15 text-white'
-                    : 'bg-[#E5E2D9] dark:bg-[#27332A] text-[#57534E] dark:text-[#A4B2A6]'
-                }`}
-              >
-                {isOn ? 'Aktif' : 'Nonaktif'}
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-2.5 h-2.5 rounded-sm shrink-0"
+                  style={{ backgroundColor: isOn ? '#FFFFFF' : ind.dotColor }}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{ind.label}</span>
               </span>
+              {isOn && <Check className="w-3.5 h-3.5 shrink-0 text-white" aria-hidden="true" />}
             </button>
           );
         })}
       </div>
 
       {activeKeys.length === 0 ? (
-        <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-dashed border-[#D6D2C5] dark:border-[#344438] px-4 py-3 text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6]">
-          Grafik disembunyikan untuk menghemat ruang. Pilih salah satu tombol indikator di atas (misalnya{' '}
+        <div className="rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-dashed border-[#D6D2C5] dark:border-[#344438] px-3.5 py-2.5 text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+          Grafik disembunyikan agar layar tetap ringkas. Ketuk{' '}
           <strong className="text-[#141815] dark:text-[#F1F5F1]">Keuntungan</strong> atau{' '}
-          <strong className="text-[#141815] dark:text-[#F1F5F1]">Pipilan Kering 14%</strong>) untuk menampilkan grafik otomatisnya.
+          <strong className="text-[#141815] dark:text-[#F1F5F1]">Pipilan 14%</strong> di atas untuk membuka grafiknya.
         </div>
       ) : monthlyData.length === 0 ? (
-        <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] p-6 text-center text-sm text-[#57534E] dark:text-[#A4B2A6]">
+        <div className="rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] p-5 text-center text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6]">
           Belum ada data panen atau transaksi kas pada petak ini untuk ditampilkan sebagai grafik.
         </div>
       ) : (
-        <div className="space-y-4 pt-1">
+        <div className="space-y-3.5 pt-0.5">
           {activePoint && (
-            <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[#141815] dark:text-[#D5DFD6] tabular-nums">
-              <span className="font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
-                Sorotan {activePoint.monthLabel}:
-              </span>
-              {activeMap.income && (
-                <span>
-                  Pemasukan:{' '}
-                  <strong className="text-[#2E7D32] dark:text-[#6EE07E]">{formatIdr(activePoint.incomeIdr)}</strong>
+            <div className="rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                  Sorotan {activePoint.monthLabel}
                 </span>
-              )}
-              {activeMap.expense && (
-                <span>
-                  Pengeluaran:{' '}
-                  <strong className="text-[#9B2226] dark:text-[#FCA5A5]">{formatIdr(activePoint.expenseIdr)}</strong>
+                <span className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                  Ketuk batang bulan lain untuk detail
                 </span>
-              )}
-              {activeMap.profit && (
-                <span>
-                  Keuntungan:{' '}
-                  <strong
-                    className={
-                      activePoint.profitIdr >= 0
-                        ? 'text-[#1C5D24] dark:text-[#6EE07E]'
-                        : 'text-[#9B2226] dark:text-[#FCA5A5]'
-                    }
-                  >
-                    {formatIdr(activePoint.profitIdr)}
-                  </strong>
-                </span>
-              )}
-              {activeMap.weight && (
-                <span>
-                  Pipilan 14%:{' '}
-                  <strong className="text-[#0F766E] dark:text-[#5EEAD4]">
-                    {activePoint.dryGrain14Kg.toLocaleString('id-ID')} kg
-                  </strong>
-                </span>
-              )}
-              {activeMap.hpp && (
-                <span>
-                  HPP/kg:{' '}
-                  <strong className="text-[#B45309] dark:text-[#FCD34D]">
-                    {activePoint.dryGrain14Kg > 0
-                      ? `${formatIdr(activePoint.hppPerKgIdr)}/kg`
-                      : 'Tanpa panen'}
-                  </strong>
-                </span>
-              )}
+              </div>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 tabular-nums">
+                {activeMap.income && (
+                  <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Pemasukan</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-[#2E7D32] dark:text-[#6EE07E] truncate">
+                      {formatIdr(activePoint.incomeIdr)}
+                    </div>
+                  </div>
+                )}
+                {activeMap.expense && (
+                  <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Pengeluaran</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-[#9B2226] dark:text-[#FCA5A5] truncate">
+                      {formatIdr(activePoint.expenseIdr)}
+                    </div>
+                  </div>
+                )}
+                {activeMap.profit && (
+                  <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Keuntungan</div>
+                    <div
+                      className={`text-xs sm:text-sm font-extrabold truncate ${
+                        activePoint.profitIdr >= 0
+                          ? 'text-[#1C5D24] dark:text-[#6EE07E]'
+                          : 'text-[#9B2226] dark:text-[#FCA5A5]'
+                      }`}
+                    >
+                      {formatIdr(activePoint.profitIdr)}
+                    </div>
+                  </div>
+                )}
+                {activeMap.weight && (
+                  <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Pipilan 14%</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-[#0F766E] dark:text-[#5EEAD4] truncate">
+                      {activePoint.dryGrain14Kg.toLocaleString('id-ID')} kg
+                    </div>
+                  </div>
+                )}
+                {activeMap.hpp && (
+                  <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">HPP / kg</div>
+                    <div className="text-xs sm:text-sm font-extrabold text-[#B45309] dark:text-[#FCD34D] truncate">
+                      {activePoint.dryGrain14Kg > 0
+                        ? `${formatIdr(activePoint.hppPerKgIdr)}/kg`
+                        : 'Tanpa panen'}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

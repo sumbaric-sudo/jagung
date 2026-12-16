@@ -354,7 +354,6 @@ export default function App() {
       setProfileSavedNotice('');
       setProfileModalOpen(true);
     },
-    onOpenQuickHarvest: () => openQuickModal('harvest'),
   };
 
   return (
@@ -529,10 +528,6 @@ export default function App() {
             onChangeWeather={setWeatherCondition}
             onRefreshWeatherNow={refreshWeatherNow}
             onOpenQuickHarvest={() => openQuickModal('harvest')}
-            onOpenProfile={() => {
-              setProfileSavedNotice('');
-              setProfileModalOpen(true);
-            }}
             onGoToTab={(tab) => handleTabChange(tab)}
           />
         )}

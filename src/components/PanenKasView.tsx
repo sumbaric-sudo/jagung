@@ -108,6 +108,14 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
   const [confirmDeleteHarvestId, setConfirmDeleteHarvestId] = useState<string | null>(null);
   const [confirmDeleteCashId, setConfirmDeleteCashId] = useState<string | null>(null);
 
+  useEffect(() => {
+    setConfirmDeleteHarvestId(null);
+    setConfirmDeleteCashId(null);
+    setEditingCashId(null);
+    setShowCashForm(false);
+    setExpError('');
+  }, [block.id, selectedSeason]);
+
   const blockHarvests = useMemo(
     () =>
       harvests
@@ -667,10 +675,10 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       )}
 
       {/* Two-Column Split: Harvest History & Cashbook */}
-      <div className="no-print grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="no-print grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
         <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
-          <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1] min-w-0 truncate">
               Riwayat Panen Jagung (MT {selectedSeason})
             </h2>
             <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums shrink-0">
@@ -682,62 +690,76 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
               Belum ada riwayat panen pada Musim Tanam {selectedSeason}. Tekan &ldquo;Catat Panen Jagung&rdquo; untuk memulai.
             </div>
           ) : (
-            <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A]">
+            <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] max-h-[520px] overflow-y-auto">
               {blockHarvests.map((h) => (
                 <div
                   key={h.id}
-                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
+                  className="px-4 sm:px-5 py-3.5 space-y-2.5"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums break-words">
-                      {h.dry_shelled_14_kg.toLocaleString('id-ID')} kg (14% KA) · Bruto{' '}
-                      {h.gross_weight_kg.toLocaleString('id-ID')} kg
-                    </div>
-                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums break-words">
-                      {h.date} · KA {h.moisture_pct}% · {HARVEST_FORM_LABELS[h.harvest_form].split(' (')[0]}
-                      {h.hst_at_harvest !== null ? ` · ${h.hst_at_harvest} HST` : ''}
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
-                    <div className="text-left sm:text-right">
-                      <div className="text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
-                        {formatIdr(h.gross_revenue_idr)}
+                  {/* Tier 1: Weight & Revenue */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+                        <span className="text-base font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+                          {h.dry_shelled_14_kg.toLocaleString('id-ID')} kg
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          pipilan 14% KA
+                        </span>
                       </div>
-                      <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-                        @ {formatIdr(h.price_per_kg_idr)}/kg
+                      <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums">
+                        Bruto {h.gross_weight_kg.toLocaleString('id-ID')} kg · KA {h.moisture_pct}% ·{' '}
+                        {HARVEST_FORM_LABELS[h.harvest_form].split(' (')[0]}
                       </div>
                     </div>
 
+                    <div className="text-right shrink-0 tabular-nums">
+                      <div className="text-sm sm:text-base font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                        {formatIdr(h.gross_revenue_idr)}
+                      </div>
+                      <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                        @ {formatIdr(h.price_per_kg_idr)}/kg
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tier 2: Date/HST + Actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F2EFE8] dark:border-[#202B22]">
+                    <div className="text-xs font-medium text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+                      {h.date}
+                      {h.hst_at_harvest !== null ? ` · ${h.hst_at_harvest} HST` : ''}
+                    </div>
+
                     {(onEditHarvest || onDeleteHarvest) && (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {onEditHarvest && (
                           <button
                             type="button"
                             onClick={() => onEditHarvest(h)}
                             aria-label={`Edit panen ${h.date} ${h.gross_weight_kg} kg`}
-                            className="min-h-[38px] min-w-[38px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-1"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F0EFE9] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center justify-center gap-1.5 transition-colors"
                           >
-                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span className="hidden sm:inline">Edit</span>
+                            <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Edit</span>
                           </button>
                         )}
                         {onDeleteHarvest && (
                           confirmDeleteHarvestId === h.id ? (
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => {
                                   onDeleteHarvest(h.id);
                                   setConfirmDeleteHarvestId(null);
                                 }}
-                                className="min-h-[38px] px-2.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white text-xs font-bold"
+                                className="min-h-[36px] px-2.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white text-xs font-bold"
                               >
                                 Yakin Hapus?
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteHarvestId(null)}
-                                className="min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]"
+                                className="min-h-[36px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]"
                               >
                                 Batal
                               </button>
@@ -747,7 +769,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteHarvestId(h.id)}
                               aria-label={`Hapus panen ${h.date} ${h.gross_weight_kg} kg`}
-                              className="min-h-[38px] min-w-[38px] px-2 rounded-lg border border-[#E5E2D9] dark:border-[#7F292E] hover:border-[#9B2226] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center"
+                              className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#E5E2D9] dark:border-[#7F292E] hover:border-[#9B2226] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] inline-flex items-center justify-center transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -763,8 +785,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
         </section>
 
         <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
-          <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1] min-w-0 truncate">
               Buku Kas Usaha Tani (MT {selectedSeason})
             </h2>
             <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums shrink-0">
@@ -776,85 +798,88 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
               Belum ada transaksi kas pada Musim Tanam {selectedSeason}.
             </div>
           ) : (
-            <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] max-h-[480px] overflow-y-auto">
+            <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] max-h-[520px] overflow-y-auto">
               {blockCash.map((c) => {
                 const isLinked = Boolean(c.linked_ref_id);
                 return (
                   <div
                     key={c.id}
-                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
+                    className="px-4 sm:px-5 py-3.5 space-y-2"
                   >
-                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                      {c.type === 'income' ? (
-                        <ArrowUpRight className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] mt-0.5 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <ArrowDownRight className="w-5 h-5 text-[#9B2226] dark:text-[#FCA5A5] mt-0.5 shrink-0" aria-hidden="true" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] break-words">{c.description}</div>
-                        <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums break-words">
-                          {c.date} · {c.category === 'harvest' ? 'Penjualan Jagung' : EXPENSE_CATEGORY_LABELS[c.category]}
-                          {isLinked ? ' · Terkait catatan panen/pupuk' : ''}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        {c.type === 'income' ? (
+                          <ArrowUpRight className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] mt-1 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <ArrowDownRight className="w-4 h-4 text-[#9B2226] dark:text-[#FCA5A5] mt-1 shrink-0" aria-hidden="true" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] leading-snug break-words">
+                            {c.description}
+                          </div>
+                          <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums">
+                            {c.date} · {c.category === 'harvest' ? 'Penjualan Jagung' : EXPENSE_CATEGORY_LABELS[c.category]}
+                            {isLinked ? ' · Otomatis' : ''}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
                       <div
-                        className={`text-sm font-extrabold tabular-nums ${
+                        className={`text-sm font-extrabold tabular-nums shrink-0 text-right ${
                           c.type === 'income' ? 'text-[#1C5D24] dark:text-[#6EE07E]' : 'text-[#9B2226] dark:text-[#FCA5A5]'
                         }`}
                       >
                         {c.type === 'income' ? '+' : '-'} {formatIdr(c.amount_idr)}
                       </div>
+                    </div>
 
-                      {!isLinked && (onUpdateCashEntry || onDeleteCashEntry) && (
-                        <div className="flex items-center gap-1">
-                          {onUpdateCashEntry && (
-                            <button
-                              type="button"
-                              onClick={() => openEditCashForm(c)}
-                              aria-label={`Edit transaksi kas ${c.description}`}
-                              className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center"
-                            >
-                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-                          {onDeleteCashEntry && (
-                            confirmDeleteCashId === c.id ? (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onDeleteCashEntry(c.id);
-                                    setConfirmDeleteCashId(null);
-                                  }}
-                                  className="min-h-[36px] px-2 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white text-[11px] font-bold"
-                                >
-                                  Hapus?
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteCashId(null)}
-                                  className="min-h-[36px] px-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]"
-                                >
-                                  Batal
-                                </button>
-                              </div>
-                            ) : (
+                    {!isLinked && (onUpdateCashEntry || onDeleteCashEntry) && (
+                      <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-[#F2EFE8] dark:border-[#202B22]">
+                        {onUpdateCashEntry && (
+                          <button
+                            type="button"
+                            onClick={() => openEditCashForm(c)}
+                            aria-label={`Edit transaksi kas ${c.description}`}
+                            className="min-h-[34px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F0EFE9] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center justify-center gap-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        {onDeleteCashEntry && (
+                          confirmDeleteCashId === c.id ? (
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => setConfirmDeleteCashId(c.id)}
-                                aria-label={`Hapus transaksi kas ${c.description}`}
-                                className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#E5E2D9] dark:border-[#7F292E] hover:border-[#9B2226] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center"
+                                onClick={() => {
+                                  onDeleteCashEntry(c.id);
+                                  setConfirmDeleteCashId(null);
+                                }}
+                                className="min-h-[34px] px-2.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white text-xs font-bold"
                               >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                Hapus?
                               </button>
-                            )
-                          )}
-                        </div>
-                      )}
-                    </div>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCashId(null)}
+                                className="min-h-[34px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCashId(c.id)}
+                              aria-label={`Hapus transaksi kas ${c.description}`}
+                              className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[#E5E2D9] dark:border-[#7F292E] hover:border-[#9B2226] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] inline-flex items-center justify-center"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

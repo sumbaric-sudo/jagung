@@ -675,49 +675,78 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
                     </div>
 
                     {/* Integrated PHT Action Protocol Directly Inside the Same Card */}
-                    <div className="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] space-y-3.5 text-xs sm:text-sm">
-                      <div className="font-extrabold text-[#141815] dark:text-[#F1F5F1]">
-                        {isExpert
-                          ? `Protokol Pengendalian Terpadu (PHT) — ${activeTreatment.name}`
-                          : `Langkah Penanganan Aman — ${activeTreatment.name}`}
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
-                        <p>
-                          <strong className="text-[#141815] dark:text-[#F1F5F1]">
-                            {isExpert ? 'Ambang ekonomi:' : 'Batas mulai semprot:'}
-                          </strong>{' '}
-                          {activeTreatment.threshold}
-                        </p>
-                        <p>
-                          <strong className="text-[#141815] dark:text-[#F1F5F1]">
-                            {isExpert ? 'Langkah cepat pertama:' : 'Langkah pertama:'}
-                          </strong>{' '}
-                          {activeTreatment.firstAction}
-                        </p>
-                        <p>
-                          <strong className="text-[#141815] dark:text-[#F1F5F1]">
-                            {isExpert ? 'Pengendalian hayati / kultural:' : 'Cara alami / bersih kebun:'}
-                          </strong>{' '}
-                          {activeTreatment.bio}
-                        </p>
-                        <p>
-                          <strong className="text-[#141815] dark:text-[#F1F5F1]">
-                            {isExpert ? 'Rotasi resistensi (IRAC/FRAC):' : 'Ganti jenis obat biar tidak kebal:'}
-                          </strong>{' '}
-                          {activeTreatment.rotation}
-                        </p>
-                      </div>
-                      <div className="pt-2.5 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
-                        <p className="text-[#9B2226] dark:text-[#FCA5A5]">
-                          <strong>{isExpert ? 'Ringkasan rekomendasi kimiawi:' : 'Ringkasan obat:'}</strong>{' '}
-                          {activeTreatment.chem}
-                        </p>
-                        <div className="p-2.5 rounded-lg bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/20 dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5] text-xs flex items-start gap-2">
-                          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>
-                            <strong>{isExpert ? 'Keamanan & PHI:' : 'Keselamatan & jarak panen:'}</strong>{' '}
-                            {activeTreatment.safety}
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E5E2D9] dark:border-[#27332A]">
+                        <h5 className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+                          {isExpert
+                            ? `Protokol Pengendalian Terpadu (PHT) — ${activeTreatment.name}`
+                            : `Langkah Penanganan Aman — ${activeTreatment.name}`}
+                        </h5>
+                        {!isExpert && (
+                          <span className="text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E]">
+                            {activeTreatment.badge}
                           </span>
+                        )}
+                      </div>
+
+                      {/* 4 Scannable Step Blocks */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {[
+                          {
+                            num: '1',
+                            label: isExpert ? 'Ambang Ekonomi' : 'Batas Mulai Semprot',
+                            value: activeTreatment.threshold,
+                          },
+                          {
+                            num: '2',
+                            label: isExpert ? 'Langkah Cepat Pertama' : 'Langkah Pertama',
+                            value: activeTreatment.firstAction,
+                          },
+                          {
+                            num: '3',
+                            label: isExpert ? 'Pengendalian Hayati / Kultural' : 'Cara Alami & Bersih Kebun',
+                            value: activeTreatment.bio,
+                          },
+                          {
+                            num: '4',
+                            label: isExpert ? 'Rotasi Resistensi (IRAC/FRAC)' : 'Ganti Obat Biar Tidak Kebal',
+                            value: activeTreatment.rotation,
+                          },
+                        ].map((step) => (
+                          <div
+                            key={step.num}
+                            className="rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] p-3 space-y-1 min-w-0"
+                          >
+                            <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1C5D24] dark:text-[#6EE07E]">
+                              <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] font-mono text-[10px] shrink-0">
+                                {step.num}
+                              </span>
+                              <span className="leading-tight">{step.label}</span>
+                            </div>
+                            <p className="text-xs sm:text-sm text-[#141815]/90 dark:text-[#D5DFD6] leading-relaxed break-words">
+                              {step.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Paired Chemical Summary & Safety/PHI Box */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <div className="rounded-xl bg-[#FEF3C7]/60 dark:bg-[#2B200B] border border-[#D97706]/35 dark:border-[#785315] p-3 text-xs text-[#78350F] dark:text-[#FCD34D] space-y-1">
+                          <div className="font-extrabold uppercase tracking-wide text-[11px] text-[#92400E] dark:text-[#FBBF24]">
+                            {isExpert ? 'Ringkasan Rekomendasi Kimiawi' : 'Ringkasan Obat'}
+                          </div>
+                          <p className="leading-relaxed">{activeTreatment.chem}</p>
+                        </div>
+
+                        <div className="rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/25 dark:border-[#7F292E] p-3 text-xs text-[#9B2226] dark:text-[#FCA5A5] flex items-start gap-2">
+                          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="font-extrabold uppercase tracking-wide text-[11px]">
+                              {isExpert ? 'Keamanan & PHI' : 'Keselamatan & Jarak Panen'}
+                            </div>
+                            <p className="leading-relaxed">{activeTreatment.safety}</p>
+                          </div>
                         </div>
                       </div>
 

@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "lint:rules": "eslint .",
     "lint": "tsc --noEmit && eslint .",
-    "test": "tsx --test src/utils/*.test.ts"
+    "test": "tsx --test src/hooks/*.test.ts src/utils/*.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

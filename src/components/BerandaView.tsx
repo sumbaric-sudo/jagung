@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   ShieldAlert,
-  UserCog,
+  SlidersHorizontal,
   Sprout,
   RefreshCw,
 } from 'lucide-react';
@@ -44,7 +44,6 @@ interface BerandaViewProps {
   onChangeWeather: (status: WeatherWindowStatus, rainfall7d: number, dryDays: number) => void;
   onRefreshWeatherNow?: () => Promise<{ ok: boolean; error?: string }>;
   onOpenQuickHarvest: () => void;
-  onOpenProfile?: () => void;
   onGoToTab: (tab: 'kebun' | 'dokter' | 'panen') => void;
 }
 
@@ -71,7 +70,6 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   onChangeWeather,
   onRefreshWeatherNow,
   onOpenQuickHarvest,
-  onOpenProfile,
   onGoToTab,
 }) => {
   const applyLab = farmerMode === 'profesional';
@@ -83,9 +81,12 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   const [selectedSeason, setSelectedSeason] = useState<number>(activeSeasonNumber);
   const [refreshingWeather, setRefreshingWeather] = useState(false);
   const [weatherFeedback, setWeatherFeedback] = useState('');
+  const [showWeatherSim, setShowWeatherSim] = useState(false);
 
   useEffect(() => {
     setSelectedSeason(getActiveSeasonNumber(block));
+    setHoveredMonthKey(null);
+    setWeatherFeedback('');
   }, [block.id, block.active_season]);
 
   const plan = useMemo(
@@ -176,13 +177,17 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
     [block, plan, fertilizations, diagnostics, weather]
   );
 
-  const formatShortDay = (isoDate: string, idx: number): string => {
-    if (idx === 0) return 'Hari Ini';
-    if (idx === 1) return 'Besok';
+  const formatShortDay = (isoDate: string, idx: number, compact = false): string => {
+    if (idx === 0) return compact ? 'Ini' : 'Hari Ini';
+    if (idx === 1) return compact ? 'Bsk' : 'Besok';
     const [y, m, d] = isoDate.split('-').map(Number);
     if (!y || !m || !d) return isoDate;
     const dt = new Date(Date.UTC(y, m - 1, d));
-    return dt.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+    return dt.toLocaleDateString('id-ID', {
+      weekday: 'short',
+      ...(compact ? {} : { day: 'numeric' }),
+      timeZone: 'UTC',
+    });
   };
 
   return (
@@ -223,28 +228,18 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {onOpenProfile && (
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              className="min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#EEF4EA] dark:hover:bg-[#1C2E20] text-xs sm:text-sm font-semibold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-            >
-              <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Edit Profil / Musim Baru</span>
-            </button>
-          )}
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto">
           <button
             type="button"
             onClick={() => onGoToTab('kebun')}
-            className="min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[44px] sm:min-h-[46px] px-3 sm:px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] text-center whitespace-nowrap transition-colors"
           >
             Lihat Dosis Pupuk
           </button>
           <button
             type="button"
             onClick={onOpenQuickHarvest}
-            className="min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[44px] sm:min-h-[46px] px-3 sm:px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs sm:text-sm font-bold text-center whitespace-nowrap transition-colors"
           >
             + Catat Panen Cepat
           </button>
@@ -309,69 +304,74 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         </div>
       </section>
 
-      {/* Banner Weather Gatekeeper */}
+      {/* Banner Weather Gatekeeper — Compact Mobile & Desktop */}
       <section
         aria-label="Weather Gatekeeper Jendela Pemupukan"
-        className={`rounded-2xl border p-4 md:p-5 ${
+        className={`rounded-2xl border p-3.5 sm:p-4 md:p-5 space-y-3 ${
           weather.status === 'OPTIMAL'
-            ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/40 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
+            ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/35 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
             : weather.status === 'HEAVY_RAIN'
               ? 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
               : 'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#B45309] dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
         }`}
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
+        {/* Top Compact Status + Quick Actions */}
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <div className="mt-0.5 shrink-0">
               {weather.status === 'OPTIMAL' ? (
-                <CheckCircle2 className="w-6 h-6 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
+                <CheckCircle2 className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
               ) : weather.status === 'HEAVY_RAIN' ? (
-                <ShieldAlert className="w-6 h-6 text-[#9B2226] dark:text-[#FCA5A5]" aria-hidden="true" />
+                <ShieldAlert className="w-5 h-5 text-[#9B2226] dark:text-[#FCA5A5]" aria-hidden="true" />
               ) : (
-                <AlertTriangle className="w-6 h-6 text-[#B45309] dark:text-[#FBBF24]" aria-hidden="true" />
+                <AlertTriangle className="w-5 h-5 text-[#B45309] dark:text-[#FBBF24]" aria-hidden="true" />
               )}
             </div>
-            <div className="min-w-0">
-              <div className="text-sm font-extrabold flex flex-wrap items-center gap-2">
-                <span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h2 className="text-sm font-extrabold leading-snug">
                   Weather Gatekeeper:{' '}
                   {weather.status === 'OPTIMAL'
-                    ? 'Jendela Pemupukan Jagung Optimal'
+                    ? 'Pemupukan Optimal'
                     : weather.status === 'HEAVY_RAIN'
-                      ? 'TUNDA PEMUPUKAN — Hujan Lebat (>120 mm)'
-                      : 'TUNDA PEMUPUKAN — Kekeringan Lahan'}
-                </span>
+                      ? 'Tunda — Hujan Lebat (>120 mm)'
+                      : 'Tunda — Kekeringan Lahan'}
+                </h2>
                 {lastWeatherLabel && (
-                  <span className="text-[11px] font-semibold opacity-80 tabular-nums">
-                    (Sinkron {lastWeatherLabel})
+                  <span className="text-[11px] font-semibold opacity-75 tabular-nums whitespace-nowrap">
+                    Sinkron {lastWeatherLabel}
                   </span>
                 )}
               </div>
-              <p className="text-xs sm:text-sm mt-1 opacity-90 tabular-nums leading-relaxed">
+
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-bold tabular-nums opacity-95">
+                <span>Hujan 7 hr: {weather.rainfall_7d_mm} mm</span>
+                <span aria-hidden="true">·</span>
+                <span>Kering: {weather.dry_days_consecutive} hari</span>
+              </div>
+
+              <p className="text-xs mt-1 opacity-90 leading-snug">
                 {weather.status === 'OPTIMAL' &&
-                  `Curah hujan 7 hari terakhir ${weather.rainfall_7d_mm} mm (${weather.dry_days_consecutive} hari kering). Tanah lembap ideal untuk pemupukan tugal & pembumbunan jagung.`}
+                  'Tanah lembap ideal untuk pemupukan tugal & pembumbunan jagung.'}
                 {weather.status === 'HEAVY_RAIN' &&
-                  `Curah hujan 7 hari mencapai ${weather.rainfall_7d_mm} mm (>120 mm). Risiko tinggi pencucian Urea & KCl serta genangan perakaran jagung. Tunda aplikasi hingga aliran permukaan surut.`}
+                  'Risiko tinggi pencucian Urea & KCl serta genangan akar. Tunda hingga surut.'}
                 {weather.status === 'DROUGHT' &&
-                  `Sudah ${weather.dry_days_consecutive} hari tanpa hujan memadai (curah hujan ${weather.rainfall_7d_mm} mm). Risiko volatilisasi Urea & stres kekeringan di fase pengisian tongkol.`}
+                  'Risiko penguapan Urea & stres kekeringan saat pengisian tongkol. Tunda pupuk.'}
               </p>
+
               {weatherFeedback && (
-                <p className="text-xs font-bold mt-1">{weatherFeedback}</p>
+                <p className="text-[11px] font-bold mt-1">{weatherFeedback}</p>
               )}
             </div>
           </div>
 
-          <div
-            role="group"
-            aria-label="Simulasi Kondisi Cuaca Lahan"
-            className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full lg:w-auto shrink-0"
-          >
+          <div className="flex items-center gap-1.5 shrink-0">
             {onRefreshWeatherNow && (
               <button
                 type="button"
                 onClick={handleRefreshWeather}
                 disabled={refreshingWeather}
-                className="min-h-[42px] md:min-h-[46px] px-3 py-2 rounded-xl text-xs font-bold border bg-white dark:bg-[#161D17] text-[#1C5D24] dark:text-[#6EE07E] border-[#1C5D24]/40 dark:border-[#2C5B35] hover:bg-[#EEF4EA] dark:hover:bg-[#1C2E20] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-60 transition-colors"
+                className="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border bg-white dark:bg-[#161D17] text-[#1C5D24] dark:text-[#6EE07E] border-[#1C5D24]/35 dark:border-[#2C5B35] hover:bg-[#EEF4EA] dark:hover:bg-[#1C2E20] flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 transition-colors"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 shrink-0 ${refreshingWeather ? 'animate-spin' : ''}`}
@@ -382,72 +382,93 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             )}
             <button
               type="button"
+              onClick={() => setShowWeatherSim((v) => !v)}
+              aria-expanded={showWeatherSim}
+              className={`flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                showWeatherSim
+                  ? 'bg-[#141815] dark:bg-[#F1F5F1] text-white dark:text-[#141815] border-[#141815] dark:border-[#F1F5F1]'
+                  : 'bg-white/90 dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438] hover:bg-white dark:hover:bg-[#1C251E]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Simulasi</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Weather Simulation Bar */}
+        {showWeatherSim && (
+          <div
+            role="group"
+            aria-label="Simulasi Kondisi Cuaca Lahan"
+            className="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-current/15"
+          >
+            <button
+              type="button"
               onClick={() => onChangeWeather('OPTIMAL', 54, 2)}
-              className={`min-h-[42px] md:min-h-[46px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center justify-center gap-1 transition-colors ${
                 weather.status === 'OPTIMAL'
                   ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white border-[#1C5D24] dark:border-[#237A30]'
                   : 'bg-white dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438]'
               }`}
             >
-              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Optimal (54 mm)</span>
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Optimal (54 mm)</span>
             </button>
             <button
               type="button"
               onClick={() => onChangeWeather('HEAVY_RAIN', 148, 0)}
-              className={`min-h-[42px] md:min-h-[46px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center justify-center gap-1 transition-colors ${
                 weather.status === 'HEAVY_RAIN'
                   ? 'bg-[#9B2226] dark:bg-[#B91C1C] text-white border-[#9B2226] dark:border-[#B91C1C]'
                   : 'bg-white dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438]'
               }`}
             >
-              <CloudRain className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Hujan &gt;120 mm</span>
+              <CloudRain className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Hujan &gt;120</span>
             </button>
             <button
               type="button"
               onClick={() => onChangeWeather('DROUGHT', 4, 16)}
-              className={`min-h-[42px] md:min-h-[46px] px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center justify-center gap-1 transition-colors ${
                 weather.status === 'DROUGHT'
                   ? 'bg-[#B45309] dark:bg-[#D97706] text-white border-[#B45309] dark:border-[#D97706]'
                   : 'bg-white dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438]'
               }`}
             >
-              <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Kekeringan (16 hr)</span>
+              <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Kering (16 hr)</span>
             </button>
           </div>
-        </div>
+        )}
 
-        {/* 5-Day Forecast Strip & Drying Window Advisory */}
+        {/* Compact Single-Row 5-Day Forecast Strip & Drying Window Advisory */}
         {forecastDays.length > 0 && (
-          <div className="mt-4 pt-3.5 border-t border-current/15 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="font-extrabold uppercase tracking-wide">
-                Prakiraan Hujan 5 Hari ke Depan (48 Jam: {forecastAdvisory.forecast48hMm} mm)
+          <div className="pt-2.5 border-t border-current/15 space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] sm:text-xs">
+              <div className="font-extrabold tracking-wide tabular-nums">
+                Prakiraan 5 Hari (48 Jam: {forecastAdvisory.forecast48hMm} mm)
               </div>
-              <div className="font-semibold opacity-95">
+              <div className="font-semibold opacity-90">
                 {weather.drying_window_label || forecastAdvisory.dryingWindowLabel}
               </div>
             </div>
 
             {weather.status === 'OPTIMAL' && forecastAdvisory.fertilizer48hWarning && (
-              <div className="rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/50 dark:border-[#785315] px-3.5 py-2.5 text-xs font-semibold text-[#78350F] dark:text-[#FCD34D] flex items-start gap-2">
+              <div className="rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/50 dark:border-[#785315] px-3 py-2 text-xs font-semibold text-[#78350F] dark:text-[#FCD34D] flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FBBF24]" aria-hidden="true" />
                 <span>{forecastAdvisory.fertilizer48hWarning}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
               {forecastDays.slice(0, 5).map((day, idx) => {
                 const isHeavy = day.precip_mm >= 25;
                 const isRainy = day.precip_mm >= 5;
                 return (
                   <div
                     key={day.date}
-                    className={`rounded-xl border px-3 py-2 bg-white/85 dark:bg-[#161D17]/95 text-[#141815] dark:text-[#F1F5F1] tabular-nums min-w-0 ${
-                      idx === forecastDays.slice(0, 5).length - 1 ? 'col-span-2 sm:col-span-1' : ''
-                    } ${
+                    className={`rounded-xl border px-1.5 sm:px-3 py-2 bg-white/85 dark:bg-[#161D17]/95 text-[#141815] dark:text-[#F1F5F1] tabular-nums min-w-0 text-center sm:text-left ${
                       isHeavy
                         ? 'border-[#9B2226]/50 dark:border-[#7F292E]'
                         : isRainy
@@ -455,12 +476,13 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                           : 'border-[#E5E2D9] dark:border-[#27332A]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6]">
-                      <span className="truncate">{formatShortDay(day.date, idx)}</span>
-                      <span className="shrink-0">{day.precip_prob_pct}%</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 text-[10px] sm:text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6]">
+                      <span className="truncate sm:hidden">{formatShortDay(day.date, idx, true)}</span>
+                      <span className="truncate hidden sm:inline">{formatShortDay(day.date, idx, false)}</span>
+                      <span className="hidden sm:inline shrink-0">{day.precip_prob_pct}%</span>
                     </div>
                     <div
-                      className={`mt-1 text-sm font-extrabold ${
+                      className={`mt-1 text-xs sm:text-sm font-extrabold leading-tight ${
                         isHeavy
                           ? 'text-[#9B2226] dark:text-[#FCA5A5]'
                           : isRainy
@@ -468,10 +490,14 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                             : 'text-[#1C5D24] dark:text-[#6EE07E]'
                       }`}
                     >
-                      {day.precip_mm.toFixed(1)} mm
+                      {day.precip_mm.toFixed(1)}
+                      <span className="text-[10px] font-semibold"> mm</span>
                     </div>
-                    <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5">
-                      {Math.round(day.temp_min_c)}°–{Math.round(day.temp_max_c)}°C
+                    <div className="text-[10px] sm:text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-tight">
+                      <span className="sm:hidden">{day.precip_prob_pct}%</span>
+                      <span className="hidden sm:inline">
+                        {Math.round(day.temp_min_c)}°–{Math.round(day.temp_max_c)}°C
+                      </span>
                     </div>
                   </div>
                 );

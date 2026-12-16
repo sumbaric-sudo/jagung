@@ -343,27 +343,35 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
       {/* Evidence-Gated Observation Logger */}
       {block && onSaveDiagnosticReport && (
         <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-4">
-          <div className="flex items-start gap-2.5 text-[#141815] dark:text-[#F1F5F1]">
-            <Microscope
-              className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-extrabold leading-snug">
-                {isExpert
-                  ? 'Pencatat Bukti Lapangan Terstruktur (Sensus 5 Langkah)'
-                  : 'Catat Hasil Cek Kebun Hari Ini'}
-              </h2>
-              <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6] mt-0.5">
-                {isExpert
-                  ? 'Dokumentasikan zona tanaman, dugaan gejala, pola sebaran blok, dan bukti pembeda untuk membuka protokol tindakan.'
-                  : 'Pilih masalah yang terlihat di kebun, bagian tanaman yang kena, lalu simpan supaya ada pengingat periksa ulang.'}
-              </p>
+          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E5E2D9] dark:border-[#27332A]">
+            <div className="flex items-start gap-2.5 text-[#141815] dark:text-[#F1F5F1] min-w-0">
+              <Microscope
+                className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-extrabold leading-snug">
+                  {isExpert
+                    ? 'Pencatat Bukti Lapangan Terstruktur (Sensus 5 Langkah)'
+                    : 'Catat Hasil Cek Kebun Hari Ini'}
+                </h2>
+                <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-relaxed">
+                  {isExpert
+                    ? 'Dokumentasikan zona tanaman, dugaan gejala, pola sebaran blok, dan bukti pembeda untuk membuka protokol tindakan.'
+                    : 'Pilih masalah & bagian tanaman yang kena, centang pembeda, lalu simpan agar ada pengingat cek ulang.'}
+                </p>
+              </div>
             </div>
+            {isExpert && (
+              <span className="font-mono text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums shrink-0">
+                {evidenceResult.totalScore}%
+              </span>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 [&>div]:min-w-0">
-            <div>
+          {/* Step 1: Compact 2-Row Field Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 [&>div]:min-w-0">
+            <div className="sm:col-span-2 lg:col-span-1">
               <label
                 htmlFor="val-symptom"
                 className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1"
@@ -374,7 +382,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                 id="val-symptom"
                 value={symptom}
                 onChange={(e) => handleChangeSymptom(e.target.value as VisualSymptomId)}
-                className="w-full min-h-[46px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 {Object.values(SYMPTOM_PROTOCOLS).map((p) => (
                   <option key={p.id} value={p.id}>
@@ -389,13 +397,13 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                 htmlFor="val-zone"
                 className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1"
               >
-                {isExpert ? 'Zona Tanaman Jagung' : 'Bagian tanaman yang kena'}
+                {isExpert ? 'Zona Tanaman Jagung' : 'Bagian tanaman kena'}
               </label>
               <select
                 id="val-zone"
                 value={zone}
                 onChange={(e) => onUpdateDraft({ zone: e.target.value as CornZone })}
-                className="w-full min-h-[46px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 {ZONE_OPTIONS.map((z) => (
                   <option key={z.id} value={z.id}>
@@ -416,7 +424,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                 id="val-spread"
                 value={spread}
                 onChange={(e) => onUpdateDraft({ spread: e.target.value as SpreadPattern })}
-                className="w-full min-h-[46px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 {SPREAD_OPTIONS.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -427,22 +435,28 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
             </div>
           </div>
 
-          <div className="p-3.5 sm:p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
-            <div className="text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
-              {isExpert ? 'Pembeda Wajib: ' : 'Cara membedakan: '}
-              <span className="font-normal text-[#57534E] dark:text-[#A4B2A6]">
-                {activeProtocol.differentialComparison}
+          {/* Step 2: Compact Differential Checks */}
+          <div className="p-3.5 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-[#1C5D24] dark:text-[#6EE07E]">
+                {isExpert ? 'Verifikasi Pembeda Wajib' : 'Centang Tanda Pembeda'}
+              </div>
+              <span className="text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+                {checkedDiffIds.length}/{activeProtocol.differentialChecks.length} dipilih
               </span>
             </div>
-            <div className="space-y-2">
+            <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+              {activeProtocol.differentialComparison}
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {activeProtocol.differentialChecks.map((chk) => {
                 const checked = checkedDiffIds.includes(chk.id);
                 return (
                   <label
                     key={chk.id}
-                    className={`flex items-start sm:items-center gap-3 p-3 rounded-xl border cursor-pointer text-xs sm:text-sm transition-colors ${
+                    className={`flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border cursor-pointer text-xs sm:text-sm transition-colors ${
                       checked
-                        ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/40 dark:border-[#2C5B35] font-semibold text-[#1C5D24] dark:text-[#6EE07E]'
+                        ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/45 dark:border-[#2C5B35] font-semibold text-[#1C5D24] dark:text-[#6EE07E]'
                         : 'bg-white dark:bg-[#161D17] border-[#E5E2D9] dark:border-[#27332A] text-[#57534E] dark:text-[#A4B2A6]'
                     }`}
                   >
@@ -450,44 +464,37 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleDiffCheck(chk.id)}
-                      className="w-4 h-4 mt-0.5 sm:mt-0 shrink-0 accent-[#1C5D24]"
+                      className="w-4 h-4 mt-0.5 shrink-0 accent-[#1C5D24]"
                     />
-                    <span className="min-w-0 break-words">{chk.label}</span>
+                    <span className="min-w-0 leading-snug break-words">{chk.label}</span>
                   </label>
                 );
               })}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-            <div className="p-4 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] space-y-2 text-xs sm:text-sm">
-              <div className="flex items-center justify-between gap-2">
+          {/* Step 3: Advice + Evidence & Save */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
+            <div className="p-3.5 sm:p-4 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] space-y-2 text-xs sm:text-sm">
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#1C5D24]/15 dark:border-[#2C5B35]">
                 <strong className="text-[#1C5D24] dark:text-[#6EE07E]">
-                  {isExpert ? 'Skor Kelengkapan Bukti' : 'Saran Langkah Berikutnya'}
+                  {isExpert ? 'Status Gerbang & Protokol' : 'Saran Langkah Berikutnya'}
                 </strong>
-                {isExpert && (
-                  <span className="text-lg font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
-                    {evidenceResult.totalScore}%
-                  </span>
-                )}
-              </div>
-              <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
-                {isExpert ? 'Status gerbang: ' : 'Status tanda: '}
-                <strong className="text-[#141815] dark:text-[#F1F5F1]">
+                <span className="text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
                   {gateTier === 'VERIFIED_FIELD_SCREENING'
                     ? isExpert
-                      ? 'Terverifikasi Lapangan (≥75%)'
-                      : 'Tanda sudah jelas · Lakukan langkah di bawah'
+                      ? `Terverifikasi (${evidenceResult.totalScore}%)`
+                      : 'Tanda jelas'
                     : gateTier === 'PROVISIONAL_HYPOTHESIS'
                       ? isExpert
-                        ? 'Dugaan Sementara (50–74%)'
-                        : 'Dugaan sementara · Pantau dulu'
+                        ? `Sementara (${evidenceResult.totalScore}%)`
+                        : 'Pantau dulu'
                       : isExpert
-                        ? 'Observasi Awal (<50%)'
-                        : 'Baru dicek awal · Lengkapi centangan'}
-                </strong>
+                        ? `Awal (${evidenceResult.totalScore}%)`
+                        : 'Lengkapi centangan'}
+                </span>
               </div>
-              <ul className="list-disc pl-4 text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1] space-y-1 pt-1 leading-relaxed">
+              <ul className="list-disc pl-4 text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1] space-y-1 leading-relaxed">
                 {(gateTier === 'VERIFIED_FIELD_SCREENING'
                   ? activeProtocol.verifiedProtocolSteps
                   : activeProtocol.provisionalSanitationSteps
@@ -497,104 +504,114 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               </ul>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCaptureLiveGps}
-                  disabled={gpsLoading}
-                  className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 max-w-full text-left transition-colors ${
-                    photoCoords
-                      ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
-                      : 'bg-white dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#FAFAF7] dark:hover:bg-[#243027]'
-                  }`}
-                >
-                  <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="break-words min-w-0">
-                    {gpsLoading
-                      ? 'Mencari GPS...'
-                      : photoCoords
-                        ? `GPS (${gpsSource === 'device' ? 'Lapangan' : 'Petak'}): ${photoCoords}`
-                        : isExpert
-                          ? 'Ambil GPS Lapangan'
-                          : 'Catat Lokasi GPS'}
-                  </span>
-                </button>
-
-                <label className="min-h-[42px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#FAFAF7] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 cursor-pointer transition-colors">
-                  <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{localPhoto ? 'Ganti Foto' : 'Ambil Foto Daun'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={(e) => {
-                      void handlePhotoSelect(e);
-                    }}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-
-              {gpsNotice && (
-                <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A4B2A6]">
-                  {gpsNotice}
-                </p>
-              )}
-              {photoError && (
-                <p className="text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5]">
-                  {photoError}
-                </p>
-              )}
-
-              {isValidFieldPhotoUrl(localPhoto) && (
-                <div className="flex items-center gap-3 p-2 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A]">
-                  <img
-                    src={localPhoto}
-                    alt="Foto bukti validasi lapangan"
-                    className="w-16 h-16 object-cover rounded-lg border border-[#D6D2C5] dark:border-[#344438] shrink-0"
-                  />
-                  <div className="min-w-0 flex-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
-                    Foto bukti tersimpan aman di HP ini.
-                  </div>
+            <div className="p-3.5 sm:p-4 rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] flex flex-col justify-between gap-2.5">
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={handleRemovePhoto}
-                    aria-label="Hapus foto bukti validasi"
-                    className="min-h-[34px] min-w-[34px] rounded-lg border border-[#E5E2D9] dark:border-[#27332A] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center shrink-0"
+                    onClick={handleCaptureLiveGps}
+                    disabled={gpsLoading}
+                    className={`min-h-[42px] px-2.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 min-w-0 transition-colors ${
+                      photoCoords
+                        ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
+                        : 'bg-white dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#F4F3EE] dark:hover:bg-[#243027]'
+                    }`}
                   >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {gpsLoading
+                        ? 'Mencari...'
+                        : photoCoords
+                          ? 'GPS Tercatat'
+                          : isExpert
+                            ? 'Ambil GPS'
+                            : 'Catat GPS'}
+                    </span>
                   </button>
-                </div>
-              )}
 
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => onUpdateDraft({ notes: e.target.value })}
-                placeholder={
-                  isExpert
-                    ? 'Catatan lokasi petak / persentase tanaman terdampak...'
-                    : 'Catatan singkat kebun (contoh: 4 batang di pojok barat daunnya berlubang)'
-                }
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm"
-              />
-              <button
-                type="button"
-                onClick={handleSaveObservation}
-                className="w-full min-h-[46px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
-              >
-                <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {isExpert ? 'Simpan Hasil Validasi ke Field Log' : 'Simpan Catatan Kebun'}
-                </span>
-              </button>
-              {savedMsg && (
-                <div className="p-2.5 rounded-lg bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/40 dark:border-[#2C5B35] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{savedMsg}</span>
+                  <label className="min-h-[42px] px-2.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-1.5 cursor-pointer min-w-0 transition-colors">
+                    <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{localPhoto ? 'Ganti Foto' : 'Foto Daun'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => {
+                        void handlePhotoSelect(e);
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
                 </div>
-              )}
+
+                {photoCoords && (
+                  <p className="text-[11px] font-mono font-semibold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+                    Koordinat ({gpsSource === 'device' ? 'Lapangan' : 'Petak'}): {photoCoords}
+                  </p>
+                )}
+                {gpsNotice && (
+                  <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A4B2A6]">
+                    {gpsNotice}
+                  </p>
+                )}
+                {photoError && (
+                  <p className="text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5]">
+                    {photoError}
+                  </p>
+                )}
+
+                {isValidFieldPhotoUrl(localPhoto) && (
+                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A]">
+                    <img
+                      src={localPhoto}
+                      alt="Foto bukti validasi lapangan"
+                      className="w-12 h-12 object-cover rounded-lg border border-[#D6D2C5] dark:border-[#344438] shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                      Foto bukti tersimpan aman di HP ini.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      aria-label="Hapus foto bukti validasi"
+                      className="min-h-[34px] min-w-[34px] rounded-lg border border-[#E5E2D9] dark:border-[#27332A] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => onUpdateDraft({ notes: e.target.value })}
+                  placeholder={
+                    isExpert
+                      ? 'Catatan lokasi petak / persentase tanaman terdampak...'
+                      : 'Catatan singkat kebun (mis. 4 batang pojok barat berlubang)'
+                  }
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleSaveObservation}
+                  className="w-full min-h-[46px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isExpert ? 'Simpan Hasil Validasi ke Field Log' : 'Simpan Catatan Kebun'}
+                  </span>
+                </button>
+                {savedMsg && (
+                  <div className="p-2.5 rounded-lg bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/40 dark:border-[#2C5B35] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{savedMsg}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </section>

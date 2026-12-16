@@ -523,83 +523,108 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             </div>
 
             {/* Split Schedule Table */}
-            <div className="overflow-x-auto border border-[#E5E2D9] dark:border-[#27332A] rounded-xl">
-              <table className="w-full min-w-[680px] text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
-                    <th className="px-4 py-3">Tahap Aplikasi</th>
-                    {simpleScheme === 'majemuk' && <th className="px-3 py-3 text-right">NPK</th>}
-                    <th className="px-3 py-3 text-right">Urea</th>
-                    <th className="px-3 py-3 text-right">SP-36</th>
-                    <th className="px-3 py-3 text-right">KCl</th>
-                    <th className="px-3 py-3 text-right">Dolomit</th>
-                    <th className="px-3 py-3 text-right">ZnSO₄</th>
-                    <th className="px-4 py-3">Panduan Lapang</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] text-[#141815] dark:text-[#F1F5F1]">
-                  {simplePlan.stages.map((st) => {
-                    const quickStageItems: Array<{ label: string; type: FertilizerType; kg: number }> = [
-                      ...(simpleScheme === 'majemuk' && st.npkKgBlock > 0
-                        ? [
-                            {
-                              label: 'NPK',
-                              type: mapCompoundFormulaToFertilizerType(simpleCompoundFormula),
-                              kg: st.npkKgBlock,
-                            },
-                          ]
-                        : []),
-                      ...(st.ureaKgBlock > 0 ? [{ label: 'Urea', type: 'UREA' as const, kg: st.ureaKgBlock }] : []),
-                      ...(st.sp36KgBlock > 0 ? [{ label: 'SP-36', type: 'SP36' as const, kg: st.sp36KgBlock }] : []),
-                      ...(st.kclKgBlock > 0 ? [{ label: 'KCl', type: 'KCL' as const, kg: st.kclKgBlock }] : []),
-                      ...(st.dolomitKgBlock > 0 ? [{ label: 'Dolomit', type: 'DOLOMIT' as const, kg: st.dolomitKgBlock }] : []),
-                      ...(st.znso4KgBlock > 0 ? [{ label: 'ZnSO₄', type: 'ZNSO4' as const, kg: st.znso4KgBlock }] : []),
-                    ];
-                    return (
-                      <tr key={st.stageTitle} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] align-top">
-                        <td className="px-4 py-3 font-bold text-[#141815] dark:text-[#F1F5F1]">
-                          {st.stageTitle}
-                          <div className="text-[11px] font-semibold text-[#1C5D24] dark:text-[#6EE07E]">{st.hstWindow}</div>
-                        </td>
-                        {simpleScheme === 'majemuk' && (
-                          <td className="px-3 py-3 text-right font-bold tabular-nums text-[#1C5D24] dark:text-[#6EE07E]">
-                            {st.npkKgBlock} kg
-                          </td>
-                        )}
-                        <td className="px-3 py-3 text-right font-bold tabular-nums">{st.ureaKgBlock} kg</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{st.sp36KgBlock} kg</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{st.kclKgBlock} kg</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{st.dolomitKgBlock} kg</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{st.znso4KgBlock} kg</td>
-                        <td className="px-4 py-3 text-xs text-[#57534E] dark:text-[#A4B2A6] space-y-2">
-                          <div>{st.notes}</div>
-                          {onQuickLogFertilizer && quickStageItems.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {quickStageItems.map((qi) => (
-                                <button
-                                  key={`${st.stageTitle}-${qi.type}`}
-                                  type="button"
-                                  onClick={() =>
-                                    onQuickLogFertilizer({
-                                      fertilizerType: qi.type,
-                                      totalKg: qi.kg,
-                                      splitPhase: `${st.stageTitle} (${st.hstWindow})`,
-                                      sourceNote: `Dari Mode Sederhana: ${st.stageTitle}`,
-                                    })
-                                  }
-                                  className="px-2.5 py-1 rounded-lg bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] transition-colors tabular-nums"
-                                >
-                                  Catat {qi.label} ({qi.kg} kg)
-                                </button>
-                              ))}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6] lg:hidden">
+                <span>Geser tabel ke samping untuk melihat dosis &amp; panduan lapang</span>
+              </div>
+              <div className="overflow-x-auto border border-[#E5E2D9] dark:border-[#27332A] rounded-xl">
+                <table
+                  className={`w-full ${
+                    simpleScheme === 'majemuk' ? 'min-w-[980px]' : 'min-w-[900px]'
+                  } text-left border-collapse text-xs sm:text-sm`}
+                >
+                  <thead>
+                    <tr className="bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] text-[11px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
+                      <th className="px-3.5 py-3 min-w-[140px] whitespace-nowrap">Tahap Aplikasi</th>
+                      {simpleScheme === 'majemuk' && (
+                        <th className="px-2.5 py-3 text-right whitespace-nowrap w-[76px]">NPK</th>
+                      )}
+                      <th className="px-2.5 py-3 text-right whitespace-nowrap w-[76px]">Urea</th>
+                      <th className="px-2.5 py-3 text-right whitespace-nowrap w-[76px]">SP-36</th>
+                      <th className="px-2.5 py-3 text-right whitespace-nowrap w-[72px]">KCl</th>
+                      <th className="px-2.5 py-3 text-right whitespace-nowrap w-[80px]">Dolomit</th>
+                      <th className="px-2.5 py-3 text-right whitespace-nowrap w-[78px]">ZnSO₄</th>
+                      <th className="px-4 py-3 min-w-[360px] sm:min-w-[400px]">Panduan Lapang</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] text-[#141815] dark:text-[#F1F5F1]">
+                    {simplePlan.stages.map((st) => {
+                      const quickStageItems: Array<{ label: string; type: FertilizerType; kg: number }> = [
+                        ...(simpleScheme === 'majemuk' && st.npkKgBlock > 0
+                          ? [
+                              {
+                                label: 'NPK',
+                                type: mapCompoundFormulaToFertilizerType(simpleCompoundFormula),
+                                kg: st.npkKgBlock,
+                              },
+                            ]
+                          : []),
+                        ...(st.ureaKgBlock > 0 ? [{ label: 'Urea', type: 'UREA' as const, kg: st.ureaKgBlock }] : []),
+                        ...(st.sp36KgBlock > 0 ? [{ label: 'SP-36', type: 'SP36' as const, kg: st.sp36KgBlock }] : []),
+                        ...(st.kclKgBlock > 0 ? [{ label: 'KCl', type: 'KCL' as const, kg: st.kclKgBlock }] : []),
+                        ...(st.dolomitKgBlock > 0 ? [{ label: 'Dolomit', type: 'DOLOMIT' as const, kg: st.dolomitKgBlock }] : []),
+                        ...(st.znso4KgBlock > 0 ? [{ label: 'ZnSO₄', type: 'ZNSO4' as const, kg: st.znso4KgBlock }] : []),
+                      ];
+                      return (
+                        <tr key={st.stageTitle} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] align-top">
+                          <td className="px-3.5 py-3 font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap">
+                            <div>{st.stageTitle}</div>
+                            <div className="text-[11px] font-semibold text-[#1C5D24] dark:text-[#6EE07E] mt-0.5">
+                              {st.hstWindow}
                             </div>
+                          </td>
+                          {simpleScheme === 'majemuk' && (
+                            <td className="px-2.5 py-3 text-right font-bold tabular-nums whitespace-nowrap text-[#1C5D24] dark:text-[#6EE07E]">
+                              {st.npkKgBlock} kg
+                            </td>
                           )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <td className="px-2.5 py-3 text-right font-bold tabular-nums whitespace-nowrap">
+                            {st.ureaKgBlock} kg
+                          </td>
+                          <td className="px-2.5 py-3 text-right tabular-nums whitespace-nowrap">
+                            {st.sp36KgBlock} kg
+                          </td>
+                          <td className="px-2.5 py-3 text-right tabular-nums whitespace-nowrap">
+                            {st.kclKgBlock} kg
+                          </td>
+                          <td className="px-2.5 py-3 text-right tabular-nums whitespace-nowrap">
+                            {st.dolomitKgBlock} kg
+                          </td>
+                          <td className="px-2.5 py-3 text-right tabular-nums whitespace-nowrap">
+                            {st.znso4KgBlock} kg
+                          </td>
+                          <td className="px-4 py-3 min-w-[360px] sm:min-w-[400px] text-xs text-[#57534E] dark:text-[#A4B2A6] space-y-2.5">
+                            <p className="leading-relaxed text-[#141815]/90 dark:text-[#D5DFD6]">
+                              {st.notes}
+                            </p>
+                            {onQuickLogFertilizer && quickStageItems.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {quickStageItems.map((qi) => (
+                                  <button
+                                    key={`${st.stageTitle}-${qi.type}`}
+                                    type="button"
+                                    onClick={() =>
+                                      onQuickLogFertilizer({
+                                        fertilizerType: qi.type,
+                                        totalKg: qi.kg,
+                                        splitPhase: `${st.stageTitle} (${st.hstWindow})`,
+                                        sourceNote: `Dari Mode Sederhana: ${st.stageTitle}`,
+                                      })
+                                    }
+                                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] whitespace-nowrap transition-colors tabular-nums"
+                                  >
+                                    Catat {qi.label} ({qi.kg} kg)
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {/* Sack Summary */}
@@ -1092,15 +1117,46 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
           </>
         )}
 
-        {/* Guardrails Footer */}
-        <div className="p-3.5 rounded-xl bg-[#FEF3C7]/70 dark:bg-[#2B200B] border border-[#B45309]/35 dark:border-[#785315] text-xs text-[#78350F] dark:text-[#FCD34D] space-y-1">
-          <div className="font-extrabold flex items-center gap-1.5">
-            <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+        {/* Guardrails Footer — Clean Scannable 3-Rule Grid */}
+        <div className="rounded-2xl bg-[#FEF3C7]/65 dark:bg-[#2B200B] border border-[#B45309]/35 dark:border-[#785315] p-3.5 sm:p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#78350F] dark:text-[#FCD34D]">
+            <ShieldAlert className="w-4 h-4 shrink-0 text-[#B45309] dark:text-[#FBBF24]" aria-hidden="true" />
             <span>Aturan Keselamatan Agronomi Jagung</span>
           </div>
-          <p>{CORN_GUARDRAILS.splitNitrogenRule}</p>
-          <p>{CORN_GUARDRAILS.dolomitGapRule}</p>
-          <p>{CORN_GUARDRAILS.bwdSusulanRule}</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {[
+              {
+                num: '1',
+                title: 'Bagi Dosis Urea (2×–3×)',
+                body: CORN_GUARDRAILS.splitNitrogenRule,
+              },
+              {
+                num: '2',
+                title: 'Jeda Kapur Dolomit',
+                body: CORN_GUARDRAILS.dolomitGapRule,
+              },
+              {
+                num: '3',
+                title: 'Kalibrasi Susulan II (BWD)',
+                body: CORN_GUARDRAILS.bwdSusulanRule,
+              },
+            ].map((rule) => (
+              <div
+                key={rule.num}
+                className="rounded-xl bg-white/80 dark:bg-[#1B1508]/90 border border-[#B45309]/20 dark:border-[#785315]/60 p-3 space-y-1 min-w-0"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#92400E] dark:text-[#FCD34D]">
+                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-[#FEF3C7] dark:bg-[#3A2B0E] border border-[#B45309]/30 dark:border-[#785315] font-mono text-[11px] shrink-0">
+                    {rule.num}
+                  </span>
+                  <span className="leading-snug">{rule.title}</span>
+                </div>
+                <p className="text-xs text-[#78350F] dark:text-[#FDE68A]/90 leading-relaxed">
+                  {rule.body}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

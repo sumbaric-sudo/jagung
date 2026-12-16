@@ -9,7 +9,6 @@ import {
   LogIn,
   LogOut,
   Moon,
-  Plus,
   RefreshCw,
   ShieldCheck,
   Sprout,
@@ -56,7 +55,6 @@ export interface WorkspaceNavProps {
   onSignInGoogle: () => void;
   onSignOutGoogle: () => void;
   onOpenProfile: () => void;
-  onOpenQuickHarvest: () => void;
 }
 
 function getNavItems(role: UserRole): Array<{
@@ -400,7 +398,6 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
   onSignInGoogle,
   onSignOutGoogle,
   onOpenProfile,
-  onOpenQuickHarvest,
 }) => {
   const navItems = getNavItems(role);
   const currentTabMeta = navItems.find((item) => item.id === activeTab) ?? navItems[0];
@@ -448,6 +445,13 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
               type="button"
               onClick={onToggleOffline}
               aria-pressed={isOffline}
+              aria-label={
+                isOffline
+                  ? `Mode Offline aktif, ${pendingOutboxCount} antrean`
+                  : pendingOutboxCount > 0
+                  ? `Status online, ${pendingOutboxCount} antrean belum tersinkron`
+                  : 'Status sinkronisasi cloud: tersinkron'
+              }
               title={isOffline ? 'Mode Offline aktif' : 'Status sinkronisasi cloud'}
               className={`min-h-[40px] lg:min-h-[42px] px-2 sm:px-3 py-1.5 rounded-xl border text-[11px] sm:text-xs font-semibold flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 isOffline
@@ -525,14 +529,12 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
 
             <button
               type="button"
-              onClick={onOpenQuickHarvest}
-              disabled={blocks.length === 0}
-              className="min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              onClick={onOpenProfile}
+              disabled={blocks.length === 0 && archivedBlockCount === 0}
+              className="min-h-[40px] lg:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold rounded-xl flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
-              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>
-                <span className="max-[420px]:hidden">Catat </span>Panen
-              </span>
+              <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Edit Profil</span>
             </button>
           </div>
         </div>
@@ -633,18 +635,6 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                   </option>
                 ))}
               </select>
-            )}
-
-            {(blocks.length > 0 || archivedBlockCount > 0) && (
-              <button
-                type="button"
-                onClick={onOpenProfile}
-                aria-label="Buka Profil Lahan"
-                className="min-h-[42px] px-3 py-1 rounded-xl bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-1 shrink-0 transition-colors"
-              >
-                <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Profil</span>
-              </button>
             )}
 
             <PWAInstallButton variant="compact" />
