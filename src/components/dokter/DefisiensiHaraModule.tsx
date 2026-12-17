@@ -651,26 +651,27 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                       </div>
                     </div>
 
-                    {/* Structured Fertilizer & Foliar Correction Products with Practical Measures */}
+                    {/* Collapsible Fertilizer & Foliar Correction Products with Practical Measures */}
                     {correctionOptions.length > 0 && (
-                      <div className="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A]">
-                        <ChemicalOptionList
-                          title={
-                            isExpert
-                              ? `Produk Koreksi, Dosis, Takaran Praktis & Jadwal — ${item.name}`
-                              : `Pilihan Pupuk, Merek Pengganti & Takaran — ${item.name}`
-                          }
-                          subtitle={
-                            isExpert
-                              ? 'Prioritaskan pupuk akar (tugal/sebar) untuk hara makro; gunakan semprot daun hanya sebagai koreksi cepat hara mikro atau dukungan transisi fase.'
-                              : 'Utamakan pupuk tabur/tugal di tanah untuk pupuk utama. Semprot daun dipakai sebagai penolong cepat atau untuk pupuk mikro.'
-                          }
-                          options={correctionOptions}
-                          gateLocked={!evalResult.treatmentUnlocked}
-                          mode={mode}
-                          onApplySprayPreset={onApplySprayPreset}
-                        />
-                      </div>
+                      <ChemicalOptionList
+                        key={`hara-chem-${id}-${mode}`}
+                        title={
+                          isExpert
+                            ? `Produk Koreksi, Dosis, Takaran Praktis & Jadwal — ${item.name}`
+                            : `Pilihan Pupuk, Merek Pengganti & Takaran — ${item.name}`
+                        }
+                        subtitle={
+                          isExpert
+                            ? 'Prioritaskan pupuk akar (tugal/sebar) untuk hara makro; gunakan semprot daun hanya sebagai koreksi cepat hara mikro atau dukungan transisi fase.'
+                            : 'Utamakan pupuk tabur/tugal di tanah untuk pupuk utama. Semprot daun dipakai sebagai penolong cepat atau untuk pupuk mikro.'
+                        }
+                        options={correctionOptions}
+                        gateLocked={!evalResult.treatmentUnlocked}
+                        mode={mode}
+                        collapsible
+                        defaultOpen={false}
+                        onApplySprayPreset={onApplySprayPreset}
+                      />
                     )}
                   </div>
                 )}

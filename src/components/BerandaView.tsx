@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CloudRain,
   Sun,
@@ -8,6 +8,10 @@ import {
   SlidersHorizontal,
   Sprout,
   RefreshCw,
+  MapPin,
+  ChevronDown,
+  ChevronUp,
+  BarChart3,
 } from 'lucide-react';
 import type {
   BlockProfile,
@@ -32,6 +36,7 @@ import { calculateCornFertilizationPlan } from '../utils/agronomyEngine';
 import { buildWeeklyAgenda } from '../utils/agendaEngine';
 import { evaluateForecastAdvisory } from '../utils/weatherService';
 import { WeeklyAgendaCard } from './beranda/WeeklyAgendaCard';
+import { GardenLocationPicker, type GardenCoordinates, type LocationPickSource } from './GardenLocationPicker';
 
 interface BerandaViewProps {
   block: BlockProfile;
@@ -43,6 +48,16 @@ interface BerandaViewProps {
   diagnostics: DiagnosticReport[];
   onChangeWeather: (status: WeatherWindowStatus, rainfall7d: number, dryDays: number) => void;
   onRefreshWeatherNow?: () => Promise<{ ok: boolean; error?: string }>;
+  onSyncLocationAndWeather?: (
+    coords: GardenCoordinates,
+    blockId?: string
+  ) => Promise<{
+    ok: boolean;
+    status?: WeatherWindowStatus;
+    rainfall7d?: number;
+    dryDays?: number;
+    error?: string;
+  }>;
   onOpenQuickHarvest: () => void;
   onGoToTab: (tab: 'kebun' | 'dokter' | 'panen') => void;
 }
@@ -50,13 +65,14 @@ interface BerandaViewProps {
 const CORN_TIMELINE_STAGES: Array<{
   code: CornPhaseCode;
   shortLabel: string;
+  mobileLabel: string;
   hstRange: string;
 }> = [
-  { code: 'PRA_TANAM', shortLabel: 'Tanam', hstRange: '0 HST' },
-  { code: 'V1_V5', shortLabel: 'Vegetatif Awal', hstRange: '1–20 HST' },
-  { code: 'V6_VT', shortLabel: 'Cepat–Malai', hstRange: '21–50 HST' },
-  { code: 'R1_R3', shortLabel: 'Silking–Isi Biji', hstRange: '51–75 HST' },
-  { code: 'R4_R6', shortLabel: 'Masak–Panen', hstRange: '76+ HST' },
+  { code: 'PRA_TANAM', shortLabel: 'Tanam', mobileLabel: 'Tanam', hstRange: '0 HST' },
+  { code: 'V1_V5', shortLabel: 'Vegetatif Awal', mobileLabel: 'Awal', hstRange: '1–20 HST' },
+  { code: 'V6_VT', shortLabel: 'Cepat–Malai', mobileLabel: 'Malai', hstRange: '21–50 HST' },
+  { code: 'R1_R3', shortLabel: 'Silking–Isi Biji', mobileLabel: 'Silking', hstRange: '51–75 HST' },
+  { code: 'R4_R6', shortLabel: 'Masak–Panen', mobileLabel: 'Panen', hstRange: '76+ HST' },
 ];
 
 export const BerandaView: React.FC<BerandaViewProps> = ({
@@ -69,6 +85,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   diagnostics,
   onChangeWeather,
   onRefreshWeatherNow,
+  onSyncLocationAndWeather,
   onOpenQuickHarvest,
   onGoToTab,
 }) => {
@@ -82,12 +99,71 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   const [refreshingWeather, setRefreshingWeather] = useState(false);
   const [weatherFeedback, setWeatherFeedback] = useState('');
   const [showWeatherSim, setShowWeatherSim] = useState(false);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+  const [showCharts, setShowCharts] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [pickerCoords, setPickerCoords] = useState<GardenCoordinates | null>(
+    block.center_lat !== null && block.center_lng !== null
+      ? { lat: block.center_lat, lng: block.center_lng }
+      : null
+  );
+  const locSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setSelectedSeason(getActiveSeasonNumber(block));
     setHoveredMonthKey(null);
     setWeatherFeedback('');
+    setShowLocationPicker(false);
   }, [block.id, block.active_season]);
+
+  useEffect(() => {
+    setPickerCoords(
+      block.center_lat !== null && block.center_lng !== null
+        ? { lat: block.center_lat, lng: block.center_lng }
+        : null
+    );
+  }, [block.center_lat, block.center_lng]);
+
+  useEffect(() => {
+    return () => {
+      if (locSyncTimerRef.current) clearTimeout(locSyncTimerRef.current);
+    };
+  }, []);
+
+  const syncFromWeatherGatekeeper = useCallback(
+    async (picked: GardenCoordinates) => {
+      if (!onSyncLocationAndWeather) return;
+      setRefreshingWeather(true);
+      setWeatherFeedback('');
+      const res = await onSyncLocationAndWeather(picked, block.id);
+      setRefreshingWeather(false);
+      setWeatherFeedback(
+        res.ok
+          ? `Weather Gatekeeper tersinkron untuk titik (${picked.lat.toFixed(4)}, ${picked.lng.toFixed(4)}) · Hujan 7 hr: ${res.rainfall7d ?? 0} mm.`
+          : res.error ?? 'Koordinat lahan disimpan, tetapi sinkronisasi cuaca gagal.'
+      );
+    },
+    [onSyncLocationAndWeather, block.id]
+  );
+
+  const handleWeatherLocationCommitted = useCallback(
+    (picked: GardenCoordinates, source: LocationPickSource) => {
+      setPickerCoords(picked);
+      if (locSyncTimerRef.current) {
+        clearTimeout(locSyncTimerRef.current);
+        locSyncTimerRef.current = null;
+      }
+      if (source === 'manual') {
+        locSyncTimerRef.current = setTimeout(() => {
+          void syncFromWeatherGatekeeper(picked);
+        }, 450);
+      } else {
+        void syncFromWeatherGatekeeper(picked);
+      }
+    },
+    [syncFromWeatherGatekeeper]
+  );
 
   const plan = useMemo(
     () => calculateCornFertilizationPlan(block, { applyLabCorrection: applyLab }),
@@ -191,7 +267,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Plot Summary Header */}
       <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="min-w-0 flex-1">
@@ -261,22 +337,22 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         </div>
       )}
 
-      {/* Corn HST Growth Stage Timeline Strip */}
+      {/* Corn HST Growth Stage Timeline Strip — Single Row on Mobile & Desktop */}
       <section
         aria-label="Lini Masa Fase Pertumbuhan Jagung"
-        className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 md:p-5 space-y-3"
+        className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3.5 sm:p-4 space-y-2.5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
             <Sprout className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-            <span>Fase Pertumbuhan Jagung (Tanam: {block.planting_date})</span>
+            <span>Fase Jagung (Tanam: {block.planting_date})</span>
           </div>
-          <span className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
-            Umur Tanaman: {plan.hstDays} HST · Populasi ±{plan.populationPerHa.toLocaleString('id-ID')} tan/ha
+          <span className="text-[11px] sm:text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+            {plan.hstDays} HST · ±{plan.populationPerHa.toLocaleString('id-ID')} tan/ha
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <div className="grid grid-cols-5 gap-1 sm:gap-2">
           {CORN_TIMELINE_STAGES.map((stage, idx) => {
             const activeIdx = CORN_TIMELINE_STAGES.findIndex((s) => s.code === plan.phaseCode);
             const isActive = stage.code === plan.phaseCode;
@@ -284,9 +360,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             return (
               <div
                 key={stage.code}
-                className={`rounded-xl border px-3 py-2.5 transition-colors min-w-0 ${
-                  idx === CORN_TIMELINE_STAGES.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-                } ${
+                className={`rounded-xl border px-1.5 sm:px-3 py-1.5 sm:py-2 transition-colors min-w-0 text-center sm:text-left ${
                   isActive
                     ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
                     : isPassed
@@ -294,10 +368,14 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                       : 'bg-[#F4F3EE] dark:bg-[#1C251E] border-[#E5E2D9] dark:border-[#27332A] text-[#57534E] dark:text-[#A4B2A6]'
                 }`}
               >
-                <div className="text-[11px] font-bold uppercase tracking-wide opacity-90">
-                  {stage.hstRange}
+                <div className="text-[9px] sm:text-[11px] font-bold uppercase tracking-tight opacity-90 truncate">
+                  {stage.hstRange.replace(' HST', '')}
+                  <span className="hidden sm:inline"> HST</span>
                 </div>
-                <div className="text-xs sm:text-sm font-extrabold mt-0.5 break-words">{stage.shortLabel}</div>
+                <div className="text-[10px] sm:text-xs font-extrabold mt-0.5 truncate">
+                  <span className="sm:hidden">{stage.mobileLabel}</span>
+                  <span className="hidden sm:inline">{stage.shortLabel}</span>
+                </div>
               </div>
             );
           })}
@@ -344,10 +422,18 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 )}
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-bold tabular-nums opacity-95">
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-bold tabular-nums opacity-95">
                 <span>Hujan 7 hr: {weather.rainfall_7d_mm} mm</span>
                 <span aria-hidden="true">·</span>
                 <span>Kering: {weather.dry_days_consecutive} hari</span>
+                {block.center_lat !== null && block.center_lng !== null && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono text-[11px]">
+                      {block.center_lat.toFixed(4)}, {block.center_lng.toFixed(4)}
+                    </span>
+                  </>
+                )}
               </div>
 
               <p className="text-xs mt-1 opacity-90 leading-snug">
@@ -365,26 +451,47 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 shrink-0">
+            {onSyncLocationAndWeather && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLocationPicker((v) => !v);
+                  setShowWeatherSim(false);
+                }}
+                aria-expanded={showLocationPicker}
+                className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                  showLocationPicker
+                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white border-[#1C5D24] dark:border-[#237A30]'
+                    : 'bg-white dark:bg-[#161D17] text-[#1C5D24] dark:text-[#6EE07E] border-[#1C5D24]/35 dark:border-[#2C5B35] hover:bg-[#EEF4EA] dark:hover:bg-[#1C2E20]'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Lokasi Peta</span>
+              </button>
+            )}
             {onRefreshWeatherNow && (
               <button
                 type="button"
                 onClick={handleRefreshWeather}
                 disabled={refreshingWeather}
-                className="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border bg-white dark:bg-[#161D17] text-[#1C5D24] dark:text-[#6EE07E] border-[#1C5D24]/35 dark:border-[#2C5B35] hover:bg-[#EEF4EA] dark:hover:bg-[#1C2E20] flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 transition-colors"
+                className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border bg-white dark:bg-[#161D17] text-[#1C5D24] dark:text-[#6EE07E] border-[#1C5D24]/35 dark:border-[#2C5B35] hover:bg-[#EEF4EA] dark:hover:bg-[#1C2E20] flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 transition-colors"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 shrink-0 ${refreshingWeather ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                <span>{refreshingWeather ? 'Menyegarkan...' : 'Cuaca Live'}</span>
+                <span>{refreshingWeather ? 'Sinkron...' : 'Cuaca Live'}</span>
               </button>
             )}
             <button
               type="button"
-              onClick={() => setShowWeatherSim((v) => !v)}
+              onClick={() => {
+                setShowWeatherSim((v) => !v);
+                setShowLocationPicker(false);
+              }}
               aria-expanded={showWeatherSim}
-              className={`flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+              className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
                 showWeatherSim
                   ? 'bg-[#141815] dark:bg-[#F1F5F1] text-white dark:text-[#141815] border-[#141815] dark:border-[#F1F5F1]'
                   : 'bg-white/90 dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438] hover:bg-white dark:hover:bg-[#1C251E]'
@@ -395,6 +502,23 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Collapsible Interactive Google Maps + Coordinate Picker directly inside Weather Gatekeeper */}
+        {showLocationPicker && onSyncLocationAndWeather && (
+          <div className="pt-2.5 border-t border-current/15 text-[#141815] dark:text-[#F1F5F1]">
+            <GardenLocationPicker
+              key={`beranda-loc-${block.id}`}
+              coords={pickerCoords}
+              onChangeCoords={setPickerCoords}
+              onCoordsCommitted={handleWeatherLocationCommitted}
+              title={`Atur Lokasi Lahan — ${block.block_name}`}
+              helperText="Gunakan GPS sekarang, ketuk titik lahan di peta Google Maps, atau masukkan koordinat lahan. Weather Gatekeeper langsung menyinkronkan curah hujan & prakiraan 5 hari."
+              defaultOpenOption="map"
+              syncingWeather={refreshingWeather}
+              weatherSyncNotice={weatherFeedback}
+            />
+          </div>
+        )}
 
         {/* Collapsible Weather Simulation Bar */}
         {showWeatherSim && (
@@ -534,59 +658,59 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         </div>
       )}
 
-      {/* Grid KPI 2x2 */}
+      {/* Grid KPI 2x2 on Mobile / 4-col on Desktop */}
       <section
         aria-label="Indikator Kinerja Utama Petak Jagung"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 [&>div]:min-w-0"
       >
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
-            Produktivitas Pipilan 14% KA
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3 sm:p-4">
+          <div className="text-[10px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide truncate">
+            Hasil 14% KA
           </div>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-2xl xl:text-3xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
               {metrics.yieldTonHa.toFixed(1)}
             </span>
-            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">ton/ha</span>
+            <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]">t/ha</span>
           </div>
-          <div className="mt-2 text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-            Target Musim ({plan.landClass}):{' '}
+          <div className="mt-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums truncate">
+            Target ({plan.landClass}):{' '}
             <span className="font-bold text-[#141815] dark:text-[#F1F5F1]">
-              {metrics.targetYieldTonHa.toFixed(1)} ton/ha
+              {metrics.targetYieldTonHa.toFixed(1)} t/ha
             </span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
-            Kadar Air &amp; Bobot Pipilan
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3 sm:p-4">
+          <div className="text-[10px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide truncate">
+            Kadar Air &amp; Bobot
           </div>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-2xl xl:text-3xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
               {metrics.avgMoisturePct > 0 ? `${metrics.avgMoisturePct.toFixed(1)}%` : '—'}
             </span>
-            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">kadar air rata-rata</span>
+            <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]">KA</span>
           </div>
-          <div className="mt-2 text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-            Total setara 14% KA:{' '}
+          <div className="mt-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums truncate">
+            Total:{' '}
             <span className="font-bold text-[#141815] dark:text-[#F1F5F1]">
               {metrics.seasonalDryGrainKg.toLocaleString('id-ID')} kg
             </span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
-            HPP Pipilan Kering 14%
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3 sm:p-4">
+          <div className="text-[10px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide truncate">
+            HPP Kering 14%
           </div>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-2xl xl:text-3xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums break-words">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1">
+            <span className="text-lg sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums truncate">
               {formatIdr(metrics.hppPerKgDryIdr)}
             </span>
-            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">/kg</span>
+            <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]">/kg</span>
           </div>
-          <div className="mt-2 text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-            Margin Bersih:{' '}
+          <div className="mt-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums truncate">
+            Margin:{' '}
             <span
               className={`font-bold ${
                 metrics.netMarginIdr >= 0
@@ -599,52 +723,70 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
-            Kepatuhan Hara N-P-K (MT {selectedSeason})
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3 sm:p-4">
+          <div className="text-[10px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide truncate">
+            Kepatuhan N-P-K
           </div>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-2xl xl:text-3xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
               {metrics.compliancePct}%
             </span>
-            <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-              hara murni tercapai
+            <span className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+              MT {selectedSeason}
             </span>
           </div>
-          <div className="mt-2.5 w-full h-2.5 bg-[#E5E2D9] dark:bg-[#243027] rounded-md overflow-hidden">
+          <div className="mt-1.5 w-full h-2 bg-[#E5E2D9] dark:bg-[#243027] rounded-md overflow-hidden">
             <div
               className="h-full bg-[#1C5D24] dark:bg-[#34A853] rounded-md transition-all"
               style={{ width: `${metrics.compliancePct}%` }}
             />
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-1 text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-            <span>N: {metrics.complianceBreakdown.nPct}%</span>
-            <span>P₂O₅: {metrics.complianceBreakdown.pPct}%</span>
-            <span>K₂O: {metrics.complianceBreakdown.kPct}%</span>
+          <div className="mt-1.5 grid grid-cols-3 gap-0.5 text-[10px] sm:text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+            <span>N:{metrics.complianceBreakdown.nPct}%</span>
+            <span>P:{metrics.complianceBreakdown.pPct}%</span>
+            <span>K:{metrics.complianceBreakdown.kPct}%</span>
           </div>
         </div>
       </section>
 
-      {/* Synchronized Charts Section */}
-      <section aria-label="Grafik Tersinkronisasi Kinerja Lahan" className="space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-baseline justify-between gap-1.5 border-b border-[#E5E2D9] dark:border-[#27332A] pb-2.5">
-          <h2 className="text-lg font-bold text-[#141815] dark:text-[#F1F5F1]">
-            Grafik Tersinkronisasi Bulanan (Musim ke-{selectedSeason})
-          </h2>
-          {activePoint && (
-            <div className="text-xs md:text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-              <span className="text-[#1C5D24] dark:text-[#6EE07E] font-bold">Sorotan {activePoint.monthLabel}:</span>{' '}
-              {(activePoint.dryGrain14Kg / 1000).toFixed(2)} ton kering 14% · KA{' '}
-              {activePoint.avgMoisturePct.toFixed(1)}% · Masuk{' '}
-              <span className="text-[#1C5D24] dark:text-[#6EE07E]">{formatIdr(activePoint.incomeIdr)}</span> · Keluar{' '}
-              <span className="text-[#9B2226] dark:text-[#FCA5A5]">{formatIdr(activePoint.expenseIdr)}</span>
+      {/* Synchronized Charts Section — Collapsible on Mobile to Prevent Long Scrolling */}
+      <section
+        aria-label="Grafik Tersinkronisasi Kinerja Lahan"
+        className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden"
+      >
+        <button
+          type="button"
+          onClick={() => setShowCharts((v) => !v)}
+          aria-expanded={showCharts}
+          className="w-full px-4 py-3 flex items-center justify-between gap-2 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <BarChart3 className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] truncate">
+                Grafik Bulanan Hasil &amp; Kas (MT {selectedSeason})
+              </h2>
+              {activePoint && (
+                <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums truncate">
+                  {activePoint.monthLabel}: {(activePoint.dryGrain14Kg / 1000).toFixed(2)} t · Masuk {formatIdr(activePoint.incomeIdr)} · Keluar {formatIdr(activePoint.expenseIdr)}
+                </p>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] shrink-0">
+            <span className="hidden sm:inline">{showCharts ? 'Sembunyikan' : 'Tampilkan'}</span>
+            {showCharts ? (
+              <ChevronUp className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+            )}
+          </span>
+        </button>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {showCharts && (
+        <div className="p-3.5 sm:p-4 border-t border-[#E5E2D9] dark:border-[#27332A] grid grid-cols-1 lg:grid-cols-2 gap-3.5">
           {/* Chart 1: Pipilan Kering 14% & Kadar Air */}
-          <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 min-w-0">
+          <div className="bg-[#FAFAF7] dark:bg-[#131914] rounded-xl border border-[#E5E2D9] dark:border-[#27332A] p-3.5 sm:p-4 min-w-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div className="min-w-0">
                 <h3 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
@@ -792,7 +934,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </div>
 
           {/* Chart 2: Pendapatan vs Pengeluaran */}
-          <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 min-w-0">
+          <div className="bg-[#FAFAF7] dark:bg-[#131914] rounded-xl border border-[#E5E2D9] dark:border-[#27332A] p-3.5 sm:p-4 min-w-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div className="min-w-0">
                 <h3 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
@@ -902,6 +1044,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             )}
           </div>
         </div>
+        )}
       </section>
 
       {/* Mode Pakar Extra Diagnostic & Population Card */}

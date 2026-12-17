@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   CloudRain,
   Compass,
-  Loader2,
   MapPin,
   RotateCcw,
   ShieldCheck,
@@ -39,10 +38,10 @@ import type {
   WeatherWindowStatus,
 } from '../types/agronomy';
 import { formatIdr, getActiveSeasonNumber } from '../utils/farmMetrics';
-import { fetchOpenMeteoWeather } from '../utils/weatherService';
-import { GardenLocationPicker } from './GardenLocationPicker';
+import { GardenLocationPicker, type LocationPickSource } from './GardenLocationPicker';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
+import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
 
 export interface BlockRecordCountSummary {
   harvests: number;
@@ -75,6 +74,16 @@ interface ProfileSettingsModalProps {
     coords?: UserCoordinates | null,
     extras?: WeatherForecastExtras
   ) => void;
+  onSyncLocationAndWeather?: (
+    coords: UserCoordinates,
+    blockId?: string
+  ) => Promise<{
+    ok: boolean;
+    status?: WeatherWindowStatus;
+    rainfall7d?: number;
+    dryDays?: number;
+    error?: string;
+  }>;
   onResetLocationOnboarding: () => void;
 }
 
@@ -98,6 +107,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   onRestoreBlock,
   onDeleteBlock,
   onUpdateWeather,
+  onSyncLocationAndWeather,
   onResetLocationOnboarding,
 }) => {
   const [tab, setTab] = useState<ModalTab>('garden');
@@ -135,9 +145,24 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const [locError, setLocError] = useState('');
 
   const selectedBlock = blocks.find((b) => b.id === editBlockId) ?? blocks[0];
+  const prevOpenRef = useRef(false);
+  const prevSyncedBlockIdRef = useRef<string | null>(null);
+  const weatherSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    return () => {
+      if (weatherSyncTimerRef.current) clearTimeout(weatherSyncTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const justOpened = isOpen && !prevOpenRef.current;
+    prevOpenRef.current = isOpen;
+    if (!isOpen) {
+      prevSyncedBlockIdRef.current = null;
+      return;
+    }
+    if (!justOpened) return;
     setTab('garden');
     setEditBlockId(activeBlockId || blocks[0]?.id || '');
     setShowNewSeasonPanel(false);
@@ -150,6 +175,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || !selectedBlock) return;
+    if (prevSyncedBlockIdRef.current === selectedBlock.id) return;
+    prevSyncedBlockIdRef.current = selectedBlock.id;
     const resolvedVariety = getVarietyCatalogItem(
       selectedBlock.variety_code,
       selectedBlock.variety_type
@@ -183,6 +210,50 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     setFormError('');
   }, [isOpen, selectedBlock]);
 
+  const runWeatherLocationSync = useCallback(
+    async (picked: UserCoordinates) => {
+      setLocError('');
+      setLocNotice('');
+      setDetectingLoc(true);
+      try {
+        if (onSyncLocationAndWeather) {
+          const res = await onSyncLocationAndWeather(picked, selectedBlock?.id);
+          if (res.ok) {
+            setLocNotice(
+              `Lokasi (${picked.lat.toFixed(4)}, ${picked.lng.toFixed(4)}) & Weather Gatekeeper tersinkron · Hujan 7 hari: ${res.rainfall7d ?? weather.rainfall_7d_mm} mm.`
+            );
+          } else {
+            setLocError(
+              res.error ||
+                'Koordinat lahan disimpan, tetapi sinkronisasi satelit cuaca tertunda. Anda dapat memilih kondisi cuaca manual di bawah.'
+            );
+          }
+        }
+      } finally {
+        setDetectingLoc(false);
+      }
+    },
+    [onSyncLocationAndWeather, selectedBlock?.id, weather.rainfall_7d_mm]
+  );
+
+  const handleWeatherTabCoordsCommitted = useCallback(
+    (picked: UserCoordinates, source: LocationPickSource) => {
+      setCoords(picked);
+      if (weatherSyncTimerRef.current) {
+        clearTimeout(weatherSyncTimerRef.current);
+        weatherSyncTimerRef.current = null;
+      }
+      if (source === 'manual') {
+        weatherSyncTimerRef.current = setTimeout(() => {
+          void runWeatherLocationSync(picked);
+        }, 450);
+      } else {
+        void runWeatherLocationSync(picked);
+      }
+    },
+    [runWeatherLocationSync]
+  );
+
   if (!isOpen) return null;
 
   const handleSavePlot = (e: React.FormEvent) => {
@@ -194,8 +265,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     const cleanBlock = blockName.trim();
     const cleanVillage = villageName.trim();
     const cleanGroup = groupCode.trim().toUpperCase();
-    const areaNum = Number(areaHa);
-    const plantsNum = Math.round(Number(totalPlants));
+    const areaNum = parseNumericInput(areaHa);
+    const plantsNum = Math.round(parseNumericInput(totalPlants));
 
     if (!cleanFarmer || cleanFarmer.length > 120) {
       setFormError('Nama petani / pemilik lahan wajib diisi (maksimal 120 karakter).');
@@ -221,8 +292,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       setFormError('Tanggal tanam wajib diisi (YYYY-MM-DD).');
       return;
     }
-    if (!Number.isFinite(plantsNum) || plantsNum < 1 || plantsNum > 500000000) {
-      setFormError('Populasi tanaman jagung wajib antara 1 sampai 500.000.000 tanaman.');
+    if (!Number.isFinite(plantsNum) || plantsNum < 1 || plantsNum > 10000000) {
+      setFormError('Populasi tanaman jagung wajib antara 1 sampai 10.000.000 tanaman.');
       return;
     }
 
@@ -246,58 +317,6 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       center_lng: coords?.lng ?? null,
     });
     onClose();
-  };
-
-  const handleRedetectWeather = () => {
-    setLocError('');
-    setLocNotice('');
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocError(
-        'Browser Anda tidak mendukung GPS otomatis. Gunakan tombol kondisi cuaca manual di bawah.'
-      );
-      return;
-    }
-
-    setDetectingLoc(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = Number(position.coords.latitude.toFixed(5));
-        const lng = Number(position.coords.longitude.toFixed(5));
-        const resolvedCoords = { lat, lng };
-
-        try {
-          const snap = await fetchOpenMeteoWeather(lat, lng);
-          onUpdateWeather(
-            snap.status,
-            snap.rainfall_7d_mm,
-            snap.dry_days_consecutive,
-            resolvedCoords,
-            {
-              forecast_days: snap.forecast_days,
-              forecast_48h_mm: snap.forecast_48h_mm,
-              drying_window_label: snap.drying_window_label,
-            }
-          );
-          setLocNotice(
-            `Lokasi & prakiraan 5 hari diperbarui (${lat.toFixed(4)}, ${lng.toFixed(4)}) · Curah hujan 7 hari: ${snap.rainfall_7d_mm} mm.`
-          );
-        } catch {
-          onUpdateWeather('OPTIMAL', 48, 2, resolvedCoords);
-          setLocNotice(
-            `Koordinat GPS diperbarui (${lat.toFixed(4)}, ${lng.toFixed(4)}) dengan estimasi cuaca optimal.`
-          );
-        } finally {
-          setDetectingLoc(false);
-        }
-      },
-      () => {
-        setDetectingLoc(false);
-        setLocError(
-          'Izin GPS ditolak atau tidak tersedia. Silakan pilih kondisi cuaca setempat secara manual di bawah.'
-        );
-      },
-      { enableHighAccuracy: false, timeout: 10000 }
-    );
   };
 
   return (
@@ -366,7 +385,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </div>
               ) : (
                 <>
-                  <form onSubmit={handleSavePlot} className="space-y-4">
+                  <form onSubmit={handleSavePlot} noValidate className="space-y-4">
                     {blocks.length > 1 && (
                       <div className="p-3.5 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] space-y-1.5">
                         <label
@@ -481,12 +500,14 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                         </label>
                         <input
                           id="prof-area"
-                          type="number"
-                          min="0.1"
-                          step="0.1"
-                          required
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder="Contoh: 0.75"
                           value={areaHa}
-                          onChange={(e) => setAreaHa(e.target.value)}
+                          onChange={(e) =>
+                            setAreaHa(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                          }
                           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
                         />
                       </div>
@@ -515,11 +536,16 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                         </label>
                         <input
                           id="prof-plants"
-                          type="number"
-                          min="1"
-                          required
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder="Contoh: 66667"
                           value={totalPlants}
-                          onChange={(e) => setTotalPlants(e.target.value)}
+                          onChange={(e) =>
+                            setTotalPlants(
+                              sanitizeNumericInput(e.target.value, { allowDecimal: true })
+                            )
+                          }
                           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
                         />
                       </div>
@@ -595,7 +621,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       key={selectedBlock.id}
                       coords={coords}
                       onChangeCoords={setCoords}
-                      helperText="Ubah titik lokasi petak jagung dengan GPS, klik di Google Maps, atau ketik koordinat lintang & bujur."
+                      onCoordsCommitted={handleWeatherTabCoordsCommitted}
+                      syncingWeather={detectingLoc}
+                      weatherSyncNotice={locNotice}
+                      helperText="Ubah titik lokasi petak jagung dengan GPS, klik langsung di peta interaktif, atau ketik koordinat lintang & bujur untuk menyinkronkan Weather Gatekeeper."
                     />
 
                     {coords && (
@@ -1052,24 +1081,17 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleRedetectWeather}
-                  disabled={detectingLoc}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
-                >
-                  {detectingLoc ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Mendeteksi Lokasi &amp; Curah Hujan...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Compass className="w-4 h-4" aria-hidden="true" />
-                      <span>Deteksi Ulang Lokasi GPS &amp; Cuaca Setempat</span>
-                    </>
-                  )}
-                </button>
+                <GardenLocationPicker
+                  key={`weather-loc-${selectedBlock?.id ?? 'default'}`}
+                  coords={coords ?? userCoords}
+                  onChangeCoords={(picked) => setCoords(picked)}
+                  onCoordsCommitted={handleWeatherTabCoordsCommitted}
+                  title="Atur Titik Lokasi & Sinkronisasi Weather Gatekeeper"
+                  helperText="Pilih lokasi lahan lewat GPS sekarang, ketuk langsung di peta Google Maps, atau masukkan koordinat lahan agar Weather Gatekeeper langsung menyesuaikan."
+                  defaultOpenOption="none"
+                  syncingWeather={detectingLoc}
+                  weatherSyncNotice={locNotice}
+                />
 
                 <div className="space-y-2">
                   <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6]">

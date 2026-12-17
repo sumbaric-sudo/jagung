@@ -189,7 +189,10 @@ export function buildFirestoreHarvestPayload(
     moisture_pct: Math.min(50, Math.max(5, Number(h.moisture_pct) || 14)),
     harvest_form: h.harvest_form,
     dry_shelled_14_kg: Math.min(10000000, Math.max(0, Number(h.dry_shelled_14_kg) || 0)),
-    price_per_kg_idr: Math.min(1000000, Math.max(1, Math.round(Number(h.price_per_kg_idr) || 1))),
+    price_per_kg_idr: Math.min(
+      1000000,
+      Math.max(1, Math.round((Number(h.price_per_kg_idr) || 1) * 100) / 100)
+    ),
     hst_at_harvest:
       typeof h.hst_at_harvest === 'number' && Number.isFinite(h.hst_at_harvest)
         ? Math.min(365, Math.max(0, Math.round(h.hst_at_harvest)))
@@ -211,9 +214,12 @@ export function buildFirestoreFertilizationPayload(
     date: normalizeDate(f.date),
     fertilizer_type: f.fertilizer_type,
     total_kg: Math.min(1000000, Math.max(0.1, Number(f.total_kg) || 1)),
-    sacks_used: Math.min(100000, Math.max(1, Number(f.sacks_used) || 1)),
-    fertilizer_cost_idr: Math.max(0, Math.round(Number(f.fertilizer_cost_idr) || 0)),
-    labor_cost_idr: Math.max(0, Math.round(Number(f.labor_cost_idr) || 0)),
+    sacks_used: Math.min(100000, Math.max(0.01, Number(f.sacks_used) || 0.1)),
+    fertilizer_cost_idr: Math.max(
+      0,
+      Math.round((Number(f.fertilizer_cost_idr) || 0) * 100) / 100
+    ),
+    labor_cost_idr: Math.max(0, Math.round((Number(f.labor_cost_idr) || 0) * 100) / 100),
     split_phase: clampString(f.split_phase, getMaxLen('FertilizationLog', 'split_phase', 100)),
     risk_override_confirmed: Boolean(f.risk_override_confirmed),
     notes: f.notes ? clampString(f.notes, getMaxLen('FertilizationLog', 'notes', 500), '') : null,
@@ -233,7 +239,7 @@ export function buildFirestoreCashbookPayload(
     type: c.type,
     category: c.category,
     description: clampString(c.description, getMaxLen('CashbookEntry', 'description', 240)),
-    amount_idr: Math.max(0, Math.round(Number(c.amount_idr) || 0)),
+    amount_idr: Math.max(0, Math.round((Number(c.amount_idr) || 0) * 100) / 100),
     linked_ref_id: c.linked_ref_id ? sanitizeDocId(c.linked_ref_id) : null,
   };
 }

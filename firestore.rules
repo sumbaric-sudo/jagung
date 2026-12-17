@@ -379,7 +379,7 @@ service cloud.firestore {
 
     match /blocks/{blockId} {
       allow get: if isValidId(blockId) && (
-        (isSignedIn() && existing().ownerUid == request.auth.uid) || isAdmin()
+        (isSignedIn() && (resource == null || existing().ownerUid == request.auth.uid)) || isAdmin()
       );
       allow list: if (isSignedIn() && existing().ownerUid == request.auth.uid) || isAdmin();
       allow create: if isVerifiedUser()

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import net from 'node:net';
 
 export interface VerifiedFirebaseToken {
   uid: string;
@@ -113,4 +114,54 @@ export function resolveTrustedClientIp(
   const candidate = (reqIp || remoteAddress || 'unknown').trim();
   const cleaned = candidate.replace(/[^0-9a-fA-F.:]/g, '').slice(0, 64);
   return cleaned || 'unknown';
+}
+
+const EXPRESS_NAMED_TRUST_SUBNETS = new Set(['loopback', 'linklocal', 'uniquelocal']);
+
+function isValidTrustProxyToken(token: string): boolean {
+  const trimmed = token.trim();
+  if (!trimmed) return false;
+  if (EXPRESS_NAMED_TRUST_SUBNETS.has(trimmed.toLowerCase())) return true;
+  if (net.isIP(trimmed) !== 0) return true;
+
+  const slashIdx = trimmed.indexOf('/');
+  if (slashIdx <= 0 || slashIdx !== trimmed.lastIndexOf('/')) return false;
+  const ipPart = trimmed.slice(0, slashIdx);
+  const prefixPart = trimmed.slice(slashIdx + 1);
+  if (!/^\d+$/.test(prefixPart)) return false;
+
+  const ipVersion = net.isIP(ipPart);
+  const prefix = Number(prefixPart);
+  if (ipVersion === 4) return prefix >= 0 && prefix <= 32;
+  if (ipVersion === 6) return prefix >= 0 && prefix <= 128;
+  return false;
+}
+
+/**
+ * Resolves Express `trust proxy` configuration safely so malformed TRUST_PROXY env values
+ * never crash server startup.
+ */
+export function resolveTrustProxySetting(
+  rawValue: string | undefined = process.env.TRUST_PROXY
+): { value: boolean | number | string; invalid: boolean } {
+  const raw = typeof rawValue === 'string' ? rawValue.trim() : '';
+  if (!raw) return { value: false, invalid: false };
+
+  const lower = raw.toLowerCase();
+  if (lower === 'false' || lower === '0') return { value: false, invalid: false };
+  if (lower === 'true') return { value: 1, invalid: false };
+  if (/^\d+$/.test(lower)) {
+    const hops = Number(lower);
+    if (Number.isSafeInteger(hops) && hops >= 0 && hops <= 16) {
+      return { value: hops, invalid: false };
+    }
+    return { value: false, invalid: true };
+  }
+
+  const tokens = raw.split(',').map((part) => part.trim());
+  if (tokens.length > 0 && tokens.every(isValidTrustProxyToken)) {
+    return { value: tokens.join(','), invalid: false };
+  }
+
+  return { value: false, invalid: true };
 }

@@ -1,5 +1,14 @@
-import React from 'react';
-import { Calculator, CalendarClock, FlaskConical, Info, Scale, Store } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Calculator,
+  CalendarClock,
+  ChevronDown,
+  ChevronUp,
+  FlaskConical,
+  Info,
+  Scale,
+  Store,
+} from 'lucide-react';
 import type { ChemicalProductOption } from '../../data/dokterJagungKnowledge';
 import type { ScreeningMode } from '../../utils/diagnosticEngine';
 
@@ -17,6 +26,9 @@ interface ChemicalOptionListProps {
   options: ChemicalProductOption[];
   gateLocked?: boolean;
   mode?: ScreeningMode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  collapsedSummary?: string;
   onApplySprayPreset?: (preset: SprayPresetPayload) => void;
 }
 
@@ -26,41 +38,39 @@ export const ChemicalOptionList: React.FC<ChemicalOptionListProps> = ({
   options,
   gateLocked = false,
   mode = 'simple',
+  collapsible = false,
+  defaultOpen = true,
+  collapsedSummary,
   onApplySprayPreset,
 }) => {
+  const [isOpen, setIsOpen] = useState(collapsible ? defaultOpen : true);
+
   if (!options || options.length === 0) return null;
 
   const isExpert = mode === 'expert';
+  const showBody = !collapsible || isOpen;
 
-  return (
-    <div className="space-y-3 pt-3.5 border-t border-[#E5E2D9] dark:border-[#27332A]">
-      {/* Section Heading */}
-      <div className="space-y-2">
-        <div className="flex items-start gap-2 min-w-0">
-          <FlaskConical
-            className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <h5 className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug">
-              {title}
-            </h5>
-            {subtitle && (
-              <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-relaxed">
-                {subtitle}
-              </p>
-            )}
-          </div>
+  const summaryHint =
+    collapsedSummary ||
+    (isExpert
+      ? `${options.length} produk terdaftar · ketuk untuk lihat bahan aktif, dosis, takaran & jadwal`
+      : `${options.length} pilihan · ketuk untuk lihat merek pengganti, takaran sendok/tutup & cara pakai`);
+
+  const bodyContent = (
+    <div className={collapsible ? 'space-y-3 px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-3 border-t border-[#E5E2D9] dark:border-[#27332A]' : 'space-y-3'}>
+      {collapsible && subtitle && (
+        <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+          {subtitle}
+        </p>
+      )}
+
+      {gateLocked && (
+        <div className="rounded-xl border bg-[#FEF3C7] dark:bg-[#2B200B] border-[#D97706]/45 dark:border-[#785315] px-3 py-2 text-xs font-semibold text-[#92400E] dark:text-[#FCD34D] leading-snug">
+          {isExpert
+            ? 'Referensi saja · Gerbang verifikasi PHT/hara belum terbuka.'
+            : 'Sebagai catatan dulu · Centang gejala di atas sampai tanda jelas sebelum beli atau semprot obat/pupuk.'}
         </div>
-
-        {gateLocked && (
-          <div className="rounded-xl border bg-[#FEF3C7] dark:bg-[#2B200B] border-[#D97706]/45 dark:border-[#785315] px-3 py-2 text-xs font-semibold text-[#92400E] dark:text-[#FCD34D] leading-snug">
-            {isExpert
-              ? 'Referensi saja · Gerbang verifikasi PHT/hara belum terbuka.'
-              : 'Sebagai catatan dulu · Centang gejala di atas sampai tanda jelas sebelum beli atau semprot obat/pupuk.'}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Product Cards — compact scannable flow on mobile, 2 columns on xl desktop */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
@@ -206,6 +216,68 @@ export const ChemicalOptionList: React.FC<ChemicalOptionListProps> = ({
             : 'Kalau merek utama kosong di kios terdekat, Bapak/Ibu bisa minta merek pengganti di atas atau tanya ke penjual obat yang kandungannya sama. Ukuran tutup botol beda-beda (biasanya 10–15 ml), jadi sebaiknya pakai gelas takar bawaan botol atau sendok makan rumah.'}
         </span>
       </div>
+    </div>
+  );
+
+  if (collapsible) {
+    return (
+      <div className="rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsOpen((v) => !v)}
+          aria-expanded={isOpen}
+          className="w-full min-h-[54px] px-3.5 sm:px-4 py-3 text-left flex items-center justify-between gap-3 hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] transition-colors"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <FlaskConical
+              className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <h5 className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug break-words">
+                {title}
+              </h5>
+              <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-snug">
+                {summaryHint}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] shrink-0">
+            <span>{isOpen ? 'Tutup' : 'Lihat'}</span>
+            {isOpen ? (
+              <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+          </span>
+        </button>
+
+        {showBody && bodyContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 pt-3.5 border-t border-[#E5E2D9] dark:border-[#27332A]">
+      {/* Section Heading */}
+      <div className="flex items-start gap-2 min-w-0">
+        <FlaskConical
+          className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5"
+          aria-hidden="true"
+        />
+        <div className="min-w-0">
+          <h5 className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+            {title}
+          </h5>
+          {subtitle && (
+            <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-relaxed">
+              {subtitle}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {bodyContent}
     </div>
   );
 };

@@ -10,6 +10,8 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type { HaraNutrientId, OptConditionId } from '../data/dokterJagungKnowledge';
 import type {
@@ -87,6 +89,9 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [logFilter, setLogFilter] = useState<'all' | 'active' | 'resolved' | 'hara' | 'hama'>('all');
   const [logSearch, setLogSearch] = useState('');
+  const [showFieldLog, setShowFieldLog] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
 
   useEffect(() => {
     setSelectedSeason(activeSeason);
@@ -248,9 +253,9 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header & 3 Sub-Tabs Navigation */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-tight">
             {isExpert
@@ -346,22 +351,45 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
       {/* PHT Knapsack Spray Tank Calibration Calculator */}
       <SprayCalibrationCard block={block} mode={screeningMode} preset={sprayPreset} />
 
-      {/* Integrated Block Field Log History */}
+      {/* Integrated Block Field Log History — Collapsible on Mobile */}
       <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
-        <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] dark:border-[#27332A] space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowFieldLog((v) => !v)}
+          aria-expanded={showFieldLog}
+          className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors"
+        >
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] truncate">
+              {isExpert
+                ? `Riwayat Field Log — ${block.block_name} (MT ${selectedSeason})`
+                : `Catatan Pemeriksaan Kebun (MT ${selectedSeason})`}
+            </h2>
+            <p className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums mt-0.5 truncate">
+              {blockReports.length === 0
+                ? 'Belum ada catatan pemeriksaan pada musim ini'
+                : `${blockReports.filter((r) => r.resolution_status !== 'resolved').length} aktif dipantau · ${blockReports.filter((r) => r.resolution_status === 'resolved').length} terkendali`}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] shrink-0">
+            <span className="tabular-nums">{blockReports.length}</span>
+            {showFieldLog ? (
+              <ChevronUp className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+            )}
+          </span>
+        </button>
+
+        {showFieldLog && (
+        <>
+        <div className="px-4 sm:px-5 py-3 border-t border-b border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-base font-extrabold text-[#141815] dark:text-[#F1F5F1]">
-                {isExpert
-                  ? `Riwayat Field Log Petak — ${block.block_name} (MT ${selectedSeason})`
-                  : `Catatan Pemeriksaan Kebun — ${block.block_name} (MT ${selectedSeason})`}
-              </h2>
-              <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
-                {isExpert
-                  ? 'Laporan OPT kritis yang ditandai Terkendali tidak lagi memicu status peringatan MERAH pada Beranda & Dasbor Peneliti.'
-                  : 'Kalau hama atau penyakit sudah sembuh, tekan "Tandai Terkendali" supaya tanda merah di Beranda hilang.'}
-              </p>
-            </div>
+            <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
+              {isExpert
+                ? 'Laporan OPT kritis yang ditandai Terkendali tidak lagi memicu status peringatan MERAH pada Beranda & Dasbor Peneliti.'
+                : 'Kalau hama/penyakit sudah sembuh, tekan "Tandai Terkendali" agar tanda merah di Beranda hilang.'}
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               {availableSeasons.length > 1 && (
                 <div className="flex items-center gap-1.5 bg-[#FAFAF7] dark:bg-[#1C251E] border border-[#D6D2C5] dark:border-[#344438] rounded-lg px-2.5 min-h-[36px]">
@@ -723,6 +751,8 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
               );
             })}
           </div>
+        )}
+        </>
         )}
       </section>
     </div>

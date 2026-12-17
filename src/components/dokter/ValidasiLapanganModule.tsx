@@ -4,8 +4,10 @@ import {
   CalendarClock,
   Camera,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardCheck,
   Image as ImageIcon,
   MapPin,
@@ -66,6 +68,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
 
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [showGuideImage, setShowGuideImage] = useState(false);
+  const [showLogger, setShowLogger] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsNotice, setGpsNotice] = useState('');
   const [photoError, setPhotoError] = useState('');
@@ -340,10 +343,15 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
         </div>
       </section>
 
-      {/* Evidence-Gated Observation Logger */}
+      {/* Collapsible Evidence-Gated Observation Logger */}
       {block && onSaveDiagnosticReport && (
-        <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-4">
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E5E2D9] dark:border-[#27332A]">
+        <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowLogger((v) => !v)}
+            aria-expanded={showLogger}
+            className="w-full p-4 sm:p-5 text-left flex items-start justify-between gap-3 hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] transition-colors"
+          >
             <div className="flex items-start gap-2.5 text-[#141815] dark:text-[#F1F5F1] min-w-0">
               <Microscope
                 className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5"
@@ -362,15 +370,27 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                 </p>
               </div>
             </div>
-            {isExpert && (
-              <span className="font-mono text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums shrink-0">
-                {evidenceResult.totalScore}%
+            <div className="flex items-center gap-2 shrink-0 pt-0.5">
+              {isExpert && (
+                <span className="font-mono text-xs sm:text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+                  {evidenceResult.totalScore}%
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E]">
+                <span>{showLogger ? 'Tutup' : 'Buka'}</span>
+                {showLogger ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
               </span>
-            )}
-          </div>
+            </div>
+          </button>
 
-          {/* Step 1: Compact 2-Row Field Selector */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 [&>div]:min-w-0">
+          {showLogger && (
+            <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-4 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-4">
+              {/* Step 1: Compact 2-Row Field Selector */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 [&>div]:min-w-0">
             <div className="sm:col-span-2 lg:col-span-1">
               <label
                 htmlFor="val-symptom"
@@ -614,6 +634,8 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               </div>
             </div>
           </div>
+          </div>
+          )}
         </section>
       )}
 

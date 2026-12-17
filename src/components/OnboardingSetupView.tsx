@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
   CloudRain,
-  Compass,
   Loader2,
   Lock,
   LogOut,
@@ -19,10 +18,11 @@ import {
 } from '../data/fertilizerKnowledge';
 import type { UserCoordinates } from '../store/useFarmStore';
 import type { AppTheme } from '../hooks/useTheme';
-import { GardenLocationPicker } from './GardenLocationPicker';
+import { GardenLocationPicker, type LocationPickSource } from './GardenLocationPicker';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
 import { BrandEmblem } from './BrandLogo';
 import { fetchOpenMeteoWeather } from '../utils/weatherService';
+import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
 import type {
   BlockProfile,
   PlantingSpacingId,
@@ -90,10 +90,12 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   onSignOut,
 }) => {
   const isDark = theme === 'dark';
-  const [detectingLoc, setDetectingLoc] = useState(false);
-  const [locError, setLocError] = useState('');
+  const [syncingWeather, setSyncingWeather] = useState(false);
+  const [weatherNotice, setWeatherNotice] = useState('');
   const [weatherPreview, setWeatherPreview] = useState<WeatherPreview | null>(null);
   const [showManualWeather, setShowManualWeather] = useState(false);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const weatherReqSeqRef = useRef(0);
 
   const initialVariety = getVarietyCatalogItem(undefined, 'hibrida');
 
@@ -118,9 +120,87 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   const [coords, setCoords] = useState<UserCoordinates | null>(initialCoords);
   const [formError, setFormError] = useState('');
 
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, []);
+
+  const syncWeatherForCoords = useCallback(
+    async (picked: UserCoordinates, source: LocationPickSource) => {
+      const reqId = ++weatherReqSeqRef.current;
+      setSyncingWeather(true);
+      setWeatherNotice('');
+
+      const sourcePrefix =
+        source === 'gps'
+          ? 'GPS perangkat'
+          : source === 'map'
+            ? 'Peta Google Maps'
+            : 'Koordinat lahan';
+
+      try {
+        const snap = await fetchOpenMeteoWeather(picked.lat, picked.lng);
+        if (reqId !== weatherReqSeqRef.current) return;
+        setWeatherPreview({
+          status: snap.status,
+          rainfall7d: snap.rainfall_7d_mm,
+          dryDays: snap.dry_days_consecutive,
+          coords: picked,
+          sourceLabel: `Weather Gatekeeper tersinkron · ${sourcePrefix} (${picked.lat.toFixed(4)}, ${picked.lng.toFixed(4)})`,
+          extras: {
+            forecast_days: snap.forecast_days,
+            forecast_48h_mm: snap.forecast_48h_mm,
+            drying_window_label: snap.drying_window_label,
+          },
+        });
+        setWeatherNotice(
+          `Cuaca & prakiraan 5 hari tersinkron (${picked.lat.toFixed(4)}, ${picked.lng.toFixed(4)}) · Hujan 7 hari: ${snap.rainfall_7d_mm} mm.`
+        );
+      } catch {
+        if (reqId !== weatherReqSeqRef.current) return;
+        setWeatherPreview({
+          status: 'OPTIMAL',
+          rainfall7d: 48,
+          dryDays: 2,
+          coords: picked,
+          sourceLabel: `Titik ${sourcePrefix} tersimpan (${picked.lat.toFixed(4)}, ${picked.lng.toFixed(4)}) — estimasi cuaca optimal`,
+        });
+        setWeatherNotice(
+          'Koordinat lahan tersimpan. Layanan satelit cuaca sedang padat, Anda bisa lanjut dengan estimasi optimal atau pilih kondisi manual.'
+        );
+        setShowManualWeather(true);
+      } finally {
+        if (reqId === weatherReqSeqRef.current) {
+          setSyncingWeather(false);
+        }
+      }
+    },
+    []
+  );
+
+  const handleStep1CoordsCommitted = useCallback(
+    (picked: UserCoordinates, source: LocationPickSource) => {
+      setCoords(picked);
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      if (source === 'manual') {
+        syncTimerRef.current = setTimeout(() => {
+          void syncWeatherForCoords(picked, source);
+        }, 450);
+      } else {
+        void syncWeatherForCoords(picked, source);
+      }
+    },
+    [syncWeatherForCoords]
+  );
+
   const handleAreaChange = (val: string) => {
-    setAreaHa(val);
-    const num = Number(val);
+    const cleaned = sanitizeNumericInput(val, { allowDecimal: true });
+    setAreaHa(cleaned);
+    const num = parseNumericInput(cleaned);
     if (Number.isFinite(num) && num > 0) {
       const pop = Math.round(num * PLANTING_SPACING_PRESETS[plantingSpacing].plantsPerHa);
       setTotalPlants(String(pop));
@@ -129,7 +209,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
 
   const handleSpacingChange = (nextSpacing: PlantingSpacingId) => {
     setPlantingSpacing(nextSpacing);
-    const num = Number(areaHa);
+    const num = parseNumericInput(areaHa);
     if (Number.isFinite(num) && num > 0) {
       const pop = Math.round(num * PLANTING_SPACING_PRESETS[nextSpacing].plantsPerHa);
       setTotalPlants(String(pop));
@@ -158,62 +238,6 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     );
   }
 
-  const handleActivateLocation = () => {
-    setLocError('');
-    if (!navigator.geolocation) {
-      setLocError(
-        'Browser Anda tidak mendukung GPS otomatis. Silakan pilih kondisi cuaca setempat secara manual di bawah.'
-      );
-      setShowManualWeather(true);
-      return;
-    }
-
-    setDetectingLoc(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = Number(position.coords.latitude.toFixed(5));
-        const lng = Number(position.coords.longitude.toFixed(5));
-        const resolvedCoords = { lat, lng };
-        setCoords(resolvedCoords);
-
-        try {
-          const snap = await fetchOpenMeteoWeather(lat, lng);
-          setWeatherPreview({
-            status: snap.status,
-            rainfall7d: snap.rainfall_7d_mm,
-            dryDays: snap.dry_days_consecutive,
-            coords: resolvedCoords,
-            sourceLabel: `Deteksi otomatis cuaca & prakiraan 5 hari (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-            extras: {
-              forecast_days: snap.forecast_days,
-              forecast_48h_mm: snap.forecast_48h_mm,
-              drying_window_label: snap.drying_window_label,
-            },
-          });
-        } catch {
-          setWeatherPreview({
-            status: 'OPTIMAL',
-            rainfall7d: 48,
-            dryDays: 2,
-            coords: resolvedCoords,
-            sourceLabel: `Lokasi GPS aktif (${lat.toFixed(4)}, ${lng.toFixed(4)}) — estimasi cuaca normal`,
-          });
-          setShowManualWeather(true);
-        } finally {
-          setDetectingLoc(false);
-        }
-      },
-      () => {
-        setDetectingLoc(false);
-        setLocError(
-          'Izin lokasi ditolak atau GPS tidak tersedia. Anda dapat memilih kondisi cuaca lahan saat ini secara manual.'
-        );
-        setShowManualWeather(true);
-      },
-      { enableHighAccuracy: false, timeout: 10000 }
-    );
-  };
-
   const handleConfirmWeather = () => {
     if (!weatherPreview) return;
     onCompleteLocation(
@@ -241,8 +265,8 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     const cleanBlock = blockName.trim();
     const cleanVillage = villageName.trim();
     const cleanGroup = groupCode.trim() || 'MANDIRI-01';
-    const areaNum = Number(areaHa);
-    const plantsNum = Math.round(Number(totalPlants));
+    const areaNum = parseNumericInput(areaHa);
+    const plantsNum = Math.round(parseNumericInput(totalPlants));
 
     if (!cleanFarmer) {
       setFormError('Nama pemilik lahan wajib diisi.');
@@ -264,8 +288,8 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
       setFormError('Tanggal tanam wajib diisi (YYYY-MM-DD).');
       return;
     }
-    if (!Number.isFinite(plantsNum) || plantsNum <= 0 || plantsNum > 500000000) {
-      setFormError('Populasi tanaman jagung harus lebih dari 0.');
+    if (!Number.isFinite(plantsNum) || plantsNum <= 0 || plantsNum > 10000000) {
+      setFormError('Populasi tanaman jagung wajib antara 1 sampai 10.000.000 tanaman.');
       return;
     }
 
@@ -368,29 +392,21 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
           {!locationConfigured ? (
             <div className="space-y-5">
               <p className="text-sm text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
-                Izinkan akses lokasi agar aplikasi otomatis membaca curah hujan 7 hari terakhir di wilayah lahan jagung Anda dan menyesuaikan jendela waktu pemupukan (<em>Weather Gatekeeper</em>).
+                Tentukan lokasi lahan jagung Anda lewat <strong>GPS sekarang</strong>, <strong>pilih langsung di peta Google Maps</strong>, atau <strong>masukkan koordinat lahan</strong>. <em>Weather Gatekeeper</em> akan langsung membaca curah hujan 7 hari terakhir dan prakiraan 5 hari secara otomatis.
               </p>
 
-              {!weatherPreview ? (
-                <button
-                  type="button"
-                  onClick={handleActivateLocation}
-                  disabled={detectingLoc}
-                  className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-60 text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2.5 transition-colors"
-                >
-                  {detectingLoc ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                      <span>Mendeteksi Lokasi &amp; Cuaca Setempat...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Compass className="w-5 h-5" aria-hidden="true" />
-                      <span>Aktifkan Lokasi &amp; Cek Cuaca Setempat</span>
-                    </>
-                  )}
-                </button>
-              ) : (
+              <GardenLocationPicker
+                coords={coords}
+                onChangeCoords={setCoords}
+                onCoordsCommitted={handleStep1CoordsCommitted}
+                title="Pilih Lokasi Lahan untuk Sinkronisasi Cuaca"
+                helperText="Gunakan GPS perangkat, ketuk titik lahan pada peta Google Maps, atau masukkan/tempel koordinat lahan."
+                defaultOpenOption="map"
+                syncingWeather={syncingWeather}
+                weatherSyncNotice={weatherNotice}
+              />
+
+              {weatherPreview && (
                 <div className="space-y-4">
                   <div
                     className={`rounded-xl border p-4 space-y-2 ${
@@ -401,18 +417,23 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                         : 'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#B45309] dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
                     }`}
                   >
-                    <div className="text-xs font-bold uppercase">
+                    <div className="text-xs font-bold uppercase break-words">
                       {weatherPreview.sourceLabel}
                     </div>
                     <div className="text-base font-extrabold">
                       {weatherPreview.status === 'OPTIMAL'
-                        ? 'Cuaca Optimal untuk Pemupukan Jagung'
+                        ? 'Weather Gatekeeper: Cuaca Optimal untuk Pemupukan'
                         : weatherPreview.status === 'HEAVY_RAIN'
-                        ? 'Peringatan Hujan Lebat — Tunda Pemupukan'
-                        : 'Peringatan Lahan Kering — Tunda Pemupukan'}
+                        ? 'Weather Gatekeeper: Hujan Lebat — Tunda Pemupukan'
+                        : 'Weather Gatekeeper: Lahan Kering — Tunda Pemupukan'}
                     </div>
                     <div className="text-sm tabular-nums">
                       Curah hujan 7 hari terakhir: <strong>{weatherPreview.rainfall7d} mm</strong> · Hari kering berturut-turut: <strong>{weatherPreview.dryDays} hari</strong>
+                      {typeof weatherPreview.extras?.forecast_48h_mm === 'number' && (
+                        <>
+                          {' · '}Prakiraan 48 jam: <strong>{weatherPreview.extras.forecast_48h_mm} mm</strong>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -424,19 +445,10 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                     <span>
                       {hasBlocks
-                        ? 'Gunakan Cuaca Ini & Masuk ke Aplikasi'
+                        ? 'Gunakan Lokasi & Cuaca Ini'
                         : 'Lanjut Isi Informasi Lahan Jagung'}
                     </span>
                   </button>
-                </div>
-              )}
-
-              {locError && (
-                <div
-                  role="alert"
-                  className="p-3.5 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309] dark:border-[#785315] text-xs sm:text-sm font-medium text-[#78350F] dark:text-[#FCD34D]"
-                >
-                  {locError}
                 </div>
               )}
 
@@ -482,7 +494,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmitPlot} className="space-y-4">
+            <form onSubmit={handleSubmitPlot} noValidate className="space-y-4">
               {onBackToLocation && (
                 <button
                   type="button"
@@ -592,10 +604,10 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   </label>
                   <input
                     id="onb-area"
-                    type="number"
-                    min="0.1"
-                    step="0.1"
-                    required
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Contoh: 0.75"
                     value={areaHa}
                     onChange={(e) => handleAreaChange(e.target.value)}
                     className={`${inputCls} font-bold tabular-nums`}
@@ -626,11 +638,14 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   </label>
                   <input
                     id="onb-plants"
-                    type="number"
-                    min="1"
-                    required
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Contoh: 66667"
                     value={totalPlants}
-                    onChange={(e) => setTotalPlants(e.target.value)}
+                    onChange={(e) =>
+                      setTotalPlants(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                    }
                     className={`${inputCls} font-bold tabular-nums`}
                   />
                 </div>

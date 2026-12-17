@@ -19,8 +19,12 @@ import {
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { BOOTSTRAPPED_ADMIN_EMAILS, db } from './firebaseApp';
-import { handleFirestoreError, OperationType } from './firestoreErrors';
+import { auth, BOOTSTRAPPED_ADMIN_EMAILS, db } from './firebaseApp';
+import {
+  handleFirestoreError,
+  isFirestoreOfflineError,
+  OperationType,
+} from './firestoreErrors';
 import {
   buildFirestoreBlockPayload,
   buildFirestoreCashbookPayload,
@@ -296,6 +300,17 @@ export async function fetchUserCloudFarmData(
   return { blocks, harvests, fertilizations, cashbook, diagnostics, isTruncated };
 }
 
+function isMissingDocOrRuleRejectError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = 'code' in err ? String((err as { code?: unknown }).code) : '';
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    code === 'not-found' ||
+    code === 'permission-denied' ||
+    /not-found|no document to update|missing or insufficient permissions|permission-denied/i.test(msg)
+  );
+}
+
 export async function saveBlockToFirestore(block: BlockProfile, ownerUid: string): Promise<void> {
   const bid = sanitizeDocId(block.id);
   const path = `blocks/${bid}`;
@@ -312,16 +327,32 @@ export async function saveBlockToFirestore(block: BlockProfile, ownerUid: string
 
 export async function updateBlockLabInFirestore(
   blockId: string,
-  lab: LabCorrection
+  lab: LabCorrection,
+  fallbackBlock?: BlockProfile,
+  ownerUid?: string
 ): Promise<void> {
   const bid = sanitizeDocId(blockId);
   const path = `blocks/${bid}`;
+  const blockRef = doc(db, 'blocks', bid);
   try {
-    await updateDoc(doc(db, 'blocks', bid), {
+    await updateDoc(blockRef, {
       lab_correction: sanitizeLabCorrection(lab),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    const resolvedOwner = auth.currentUser?.uid || ownerUid || fallbackBlock?.ownerUid;
+    if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
+      try {
+        await setDoc(blockRef, {
+          ...buildFirestoreBlockPayload({ ...fallbackBlock, lab_correction: lab }, resolvedOwner),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
@@ -332,9 +363,10 @@ export async function updateBlockProfileInFirestore(
 ): Promise<void> {
   const bid = sanitizeDocId(block.id);
   const path = `blocks/${bid}`;
+  const blockRef = doc(db, 'blocks', bid);
   const payload = buildFirestoreBlockPayload(block, ownerUid);
   try {
-    await updateDoc(doc(db, 'blocks', bid), {
+    await updateDoc(blockRef, {
       farmer_name: payload.farmer_name,
       village_name: payload.village_name,
       farmer_group_code: payload.farmer_group_code,
@@ -360,6 +392,19 @@ export async function updateBlockProfileInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    if (isMissingDocOrRuleRejectError(err)) {
+      const createOwner = auth.currentUser?.uid || ownerUid;
+      try {
+        await setDoc(blockRef, {
+          ...buildFirestoreBlockPayload(block, createOwner),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
@@ -367,17 +412,40 @@ export async function updateBlockProfileInFirestore(
 export async function updateBlockArchiveInFirestore(
   blockId: string,
   archived: boolean,
-  archivedAt: string | null
+  archivedAt: string | null,
+  fallbackBlock?: BlockProfile,
+  ownerUid?: string
 ): Promise<void> {
   const bid = sanitizeDocId(blockId);
   const path = `blocks/${bid}`;
+  const blockRef = doc(db, 'blocks', bid);
   try {
-    await updateDoc(doc(db, 'blocks', bid), {
+    await updateDoc(blockRef, {
       archived,
       archived_at: archived && archivedAt ? archivedAt : null,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    const resolvedOwner = auth.currentUser?.uid || ownerUid || fallbackBlock?.ownerUid;
+    if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
+      try {
+        await setDoc(blockRef, {
+          ...buildFirestoreBlockPayload(
+            {
+              ...fallbackBlock,
+              archived,
+              archived_at: archived && archivedAt ? archivedAt : undefined,
+            },
+            resolvedOwner
+          ),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
@@ -428,16 +496,36 @@ export async function deleteBlockInFirestore(blockId: string): Promise<void> {
 
 export async function updateBlockWeatherInFirestore(
   blockId: string,
-  weather: BlockWeatherSnapshot
+  weather: BlockWeatherSnapshot,
+  fallbackBlock?: BlockProfile,
+  ownerUid?: string
 ): Promise<void> {
   const bid = sanitizeDocId(blockId);
   const path = `blocks/${bid}`;
+  const blockRef = doc(db, 'blocks', bid);
   try {
-    await updateDoc(doc(db, 'blocks', bid), {
+    await updateDoc(blockRef, {
       last_weather: sanitizeWeatherSnapshot(weather),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    if (isFirestoreOfflineError(err)) {
+      return;
+    }
+    const resolvedOwner = auth.currentUser?.uid || ownerUid || fallbackBlock?.ownerUid;
+    if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
+      try {
+        await setDoc(blockRef, {
+          ...buildFirestoreBlockPayload({ ...fallbackBlock, last_weather: weather }, resolvedOwner),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (upsertErr) {
+        if (isFirestoreOfflineError(upsertErr)) return;
+        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
@@ -512,6 +600,14 @@ export async function updateHarvestInFirestore(
     }
     await batch.commit();
   } catch (err) {
+    if (isMissingDocOrRuleRejectError(err)) {
+      try {
+        await saveHarvestToFirestore(harvest, cashEntry, ownerUid);
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(upsertErr, OperationType.UPDATE, `blocks/${bid}/harvests/${hid}`);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, `blocks/${bid}/harvests/${hid}`);
   }
 }
@@ -633,6 +729,14 @@ export async function updateFertilizationInFirestore(
 
     await batch.commit();
   } catch (err) {
+    if (isMissingDocOrRuleRejectError(err)) {
+      try {
+        await saveFertilizationToFirestore(fert, cashEntries, ownerUid);
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(upsertErr, OperationType.UPDATE, `blocks/${bid}/fertilizations/${fid}`);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, `blocks/${bid}/fertilizations/${fid}`);
   }
 }
@@ -678,9 +782,10 @@ export async function updateCashbookInFirestore(
   const bid = sanitizeDocId(entry.block_id);
   const cid = sanitizeDocId(entry.id);
   const path = `blocks/${bid}/cashbook/${cid}`;
+  const cashRef = doc(db, 'blocks', bid, 'cashbook', cid);
   const payload = buildFirestoreCashbookPayload(entry, ownerUid);
   try {
-    await updateDoc(doc(db, 'blocks', bid, 'cashbook', cid), {
+    await updateDoc(cashRef, {
       season_number: payload.season_number,
       date: payload.date,
       type: payload.type,
@@ -691,6 +796,14 @@ export async function updateCashbookInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    if (isMissingDocOrRuleRejectError(err)) {
+      try {
+        await setDoc(cashRef, { ...payload, createdAt: serverTimestamp() });
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
@@ -733,9 +846,10 @@ export async function updateDiagnosticInFirestore(
   const bid = sanitizeDocId(report.block_id);
   const did = sanitizeDocId(report.id);
   const path = `blocks/${bid}/diagnostics/${did}`;
+  const diagRef = doc(db, 'blocks', bid, 'diagnostics', did);
   const payload = buildFirestoreDiagnosticPayload(report, ownerUid);
   try {
-    await updateDoc(doc(db, 'blocks', bid, 'diagnostics', did), {
+    await updateDoc(diagRef, {
       season_number: payload.season_number,
       date: payload.date,
       zone: payload.zone,
@@ -760,6 +874,14 @@ export async function updateDiagnosticInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    if (isMissingDocOrRuleRejectError(err)) {
+      try {
+        await setDoc(diagRef, { ...payload, createdAt: serverTimestamp() });
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }

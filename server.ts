@@ -8,13 +8,22 @@ import {
   isAuthorizedOwnerEmail,
   parseMaxAgeSeconds,
   resolveTrustedClientIp,
+  resolveTrustProxySetting,
   verifyFirebaseIdTokenWithCerts,
 } from './src/utils/serverAuthUtils.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+const DEFAULT_PORT = Number(process.env.DEFAULT_APP_PORT) || 3000;
+const ENV_PORT = Number(process.env.PORT);
+const NGINX_PORT = Number(process.env.NGINX_PORT);
+// In AI Studio preview containers, Cloud Run sets PORT=8080 for the Nginx proxy (NGINX_PORT=8080),
+// while the application server must listen on DEFAULT_APP_PORT (3000).
+const PORT =
+  process.env.NODE_ENV === 'production' && ENV_PORT && ENV_PORT !== NGINX_PORT
+    ? ENV_PORT
+    : DEFAULT_PORT;
 const HOST = '0.0.0.0';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 
@@ -246,22 +255,29 @@ function getClientIp(req: Request): string {
   return resolveTrustedClientIp(req.ip, req.socket?.remoteAddress);
 }
 
-function resolveTrustProxySetting(): boolean | number | string {
-  const raw = process.env.TRUST_PROXY?.trim();
-  if (!raw) return false;
-  const lower = raw.toLowerCase();
-  if (lower === 'false' || lower === '0') return false;
-  if (lower === 'true') return 1;
-  if (/^\d+$/.test(lower)) return Number(lower);
-  // Allow Express named proxy subnets like "loopback", "linklocal", "uniquelocal", or CIDR
-  return raw;
-}
-
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', resolveTrustProxySetting());
+  const trustProxy = resolveTrustProxySetting(process.env.TRUST_PROXY);
+  if (trustProxy.invalid) {
+    console.warn('Warning: invalid TRUST_PROXY value ignored; falling back to trust proxy = false.');
+  }
+  try {
+    app.set('trust proxy', trustProxy.value);
+  } catch {
+    console.warn('Warning: failed to apply trust proxy setting; falling back to false.');
+    app.set('trust proxy', false);
+  }
   app.use(express.json({ limit: '32kb' }));
+
+  app.get('/api/public-config', (_req: Request, res: Response) => {
+    const googleMapsApiKey =
+      process.env.VITE_GOOGLE_MAPS_API_KEY?.trim() ||
+      process.env.GOOGLE_MAPS_API_KEY?.trim() ||
+      '';
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ googleMapsApiKey });
+  });
 
   app.get('/api/researcher-auth/status', (req: Request, res: Response) => {
     const mode = getAuthMode();
@@ -496,6 +512,7 @@ async function startServer() {
     const { createServer: createViteServer } = await import('vite');
     const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
+      configLoader: 'native',
       server: {
         middlewareMode: true,
         hmr: !hmrDisabled,

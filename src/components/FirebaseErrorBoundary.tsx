@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { formatUserFacingFirestoreError } from '../utils/firestoreErrorFormat';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -16,15 +17,7 @@ export class FirebaseErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    let message = error.message || 'Terjadi kesalahan aplikasi.';
-    try {
-      const parsed = JSON.parse(message);
-      if (parsed?.error) {
-        message = `Operasi ${parsed.operationType ?? 'database'} ditolak (${parsed.path ?? 'Firestore'}): ${parsed.error}`;
-      }
-    } catch {
-      // Not JSON, keep original message
-    }
+    const message = formatUserFacingFirestoreError(error, 'Terjadi kesalahan aplikasi.');
     return { hasError: true, message };
   }
 

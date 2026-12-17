@@ -8,6 +8,7 @@ import {
   type RabPricePreset,
 } from '../../utils/economicsEngine';
 import { formatIdr } from '../../utils/farmMetrics';
+import { parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
 
 interface RabEstimatorCardProps {
   block: BlockProfile;
@@ -23,8 +24,8 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
   const [laborStr, setLaborStr] = useState('3200000');
   const [pestMaintStr, setPestMaintStr] = useState('1200000');
   const [targetSellPriceStr, setTargetSellPriceStr] = useState('5500');
-  const [customFertPrices, setCustomFertPrices] = useState<
-    Partial<Record<FertilizerDoseItem['type'], number>>
+  const [customFertPricesStr, setCustomFertPricesStr] = useState<
+    Partial<Record<FertilizerDoseItem['type'], string>>
   >({});
 
   useEffect(() => {
@@ -33,8 +34,18 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
 
   const handlePresetChange = (preset: RabPricePreset) => {
     setPricePreset(preset);
-    setCustomFertPrices({});
+    setCustomFertPricesStr({});
   };
+
+  const parsedCustomFertPrices = useMemo(() => {
+    const out: Partial<Record<FertilizerDoseItem['type'], number>> = {};
+    for (const [k, v] of Object.entries(customFertPricesStr)) {
+      if (v !== undefined) {
+        out[k as FertilizerDoseItem['type']] = Math.max(0, parseNumericOr(v, 0));
+      }
+    }
+    return out;
+  }, [customFertPricesStr]);
 
   const rab = useMemo(
     () =>
@@ -42,12 +53,12 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
         block,
         plan,
         pricePreset,
-        seedPricePerKgIdr: Number(seedPriceStr) || 0,
-        landPrepCostPerHaIdr: Number(landPrepStr) || 0,
-        laborCostPerHaIdr: Number(laborStr) || 0,
-        pestMaintenanceCostPerHaIdr: Number(pestMaintStr) || 0,
-        targetSellingPricePerKgIdr: Number(targetSellPriceStr) || 5500,
-        customFertilizerPricesPerKg: customFertPrices,
+        seedPricePerKgIdr: parseNumericOr(seedPriceStr, 0),
+        landPrepCostPerHaIdr: parseNumericOr(landPrepStr, 0),
+        laborCostPerHaIdr: parseNumericOr(laborStr, 0),
+        pestMaintenanceCostPerHaIdr: parseNumericOr(pestMaintStr, 0),
+        targetSellingPricePerKgIdr: parseNumericOr(targetSellPriceStr, 5500),
+        customFertilizerPricesPerKg: parsedCustomFertPrices,
       }),
     [
       block,
@@ -58,7 +69,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
       laborStr,
       pestMaintStr,
       targetSellPriceStr,
-      customFertPrices,
+      parsedCustomFertPrices,
     ]
   );
 
@@ -174,11 +185,13 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </label>
             <input
               id="rab-seed-price"
-              type="number"
-              min={0}
-              step={5000}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               value={seedPriceStr}
-              onChange={(e) => setSeedPriceStr(e.target.value)}
+              onChange={(e) =>
+                setSeedPriceStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+              }
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-mono tabular-nums"
             />
           </div>
@@ -189,11 +202,13 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </label>
             <input
               id="rab-land-prep"
-              type="number"
-              min={0}
-              step={100000}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               value={landPrepStr}
-              onChange={(e) => setLandPrepStr(e.target.value)}
+              onChange={(e) =>
+                setLandPrepStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+              }
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-mono tabular-nums"
             />
           </div>
@@ -204,11 +219,13 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </label>
             <input
               id="rab-labor"
-              type="number"
-              min={0}
-              step={100000}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               value={laborStr}
-              onChange={(e) => setLaborStr(e.target.value)}
+              onChange={(e) =>
+                setLaborStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+              }
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-mono tabular-nums"
             />
           </div>
@@ -219,11 +236,13 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </label>
             <input
               id="rab-pest"
-              type="number"
-              min={0}
-              step={100000}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               value={pestMaintStr}
-              onChange={(e) => setPestMaintStr(e.target.value)}
+              onChange={(e) =>
+                setPestMaintStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+              }
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-mono tabular-nums"
             />
           </div>
@@ -234,11 +253,15 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </label>
             <input
               id="rab-target-price"
-              type="number"
-              min={1000}
-              step={100}
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               value={targetSellPriceStr}
-              onChange={(e) => setTargetSellPriceStr(e.target.value)}
+              onChange={(e) =>
+                setTargetSellPriceStr(
+                  sanitizeNumericInput(e.target.value, { allowDecimal: true })
+                )
+              }
               className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-mono tabular-nums"
             />
           </div>
@@ -265,7 +288,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
                     {rab.seedKgBlock} kg
                   </td>
                   <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#57534E] dark:text-[#A4B2A6]">
-                    {formatIdr(Number(seedPriceStr) || 0)}/kg
+                    {formatIdr(parseNumericOr(seedPriceStr, 0))}/kg
                   </td>
                   <td className="py-2.5 pl-2 pr-2 text-right font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]">
                     {formatIdr(rab.seedCostIdr)}
@@ -274,7 +297,10 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
 
                 {rab.fertilizerItems.map((item) => {
                   const defaultPresetPrice = RAB_FERTILIZER_PRICE_PRESETS[pricePreset][item.type];
-                  const activePrice = customFertPrices[item.type] ?? defaultPresetPrice;
+                  const activePriceVal =
+                    customFertPricesStr[item.type] !== undefined
+                      ? customFertPricesStr[item.type]!
+                      : String(defaultPresetPrice);
                   return (
                     <tr key={item.type}>
                       <td className="py-2 pr-3 pl-2 text-[#141815] dark:text-[#F1F5F1]">
@@ -288,15 +314,17 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
                       </td>
                       <td className="py-2 px-2 text-right">
                         <input
-                          type="number"
-                          min={0}
-                          step={100}
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
                           aria-label={`Harga per kg ${item.name}`}
-                          value={activePrice}
+                          value={activePriceVal}
                           onChange={(e) =>
-                            setCustomFertPrices((prev) => ({
+                            setCustomFertPricesStr((prev) => ({
                               ...prev,
-                              [item.type]: Math.max(0, Number(e.target.value) || 0),
+                              [item.type]: sanitizeNumericInput(e.target.value, {
+                                allowDecimal: true,
+                              }),
                             }))
                           }
                           className="w-24 min-h-[36px] px-2 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-right text-xs font-mono tabular-nums bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
@@ -317,7 +345,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
                     {block.area_ha} ha
                   </td>
                   <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#57534E] dark:text-[#A4B2A6]">
-                    {formatIdr(Number(landPrepStr) || 0)}/ha
+                    {formatIdr(parseNumericOr(landPrepStr, 0))}/ha
                   </td>
                   <td className="py-2.5 pl-2 pr-2 text-right font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]">
                     {formatIdr(rab.landPrepTotalIdr)}
@@ -332,7 +360,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
                     {block.area_ha} ha
                   </td>
                   <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#57534E] dark:text-[#A4B2A6]">
-                    {formatIdr(Number(laborStr) || 0)}/ha
+                    {formatIdr(parseNumericOr(laborStr, 0))}/ha
                   </td>
                   <td className="py-2.5 pl-2 pr-2 text-right font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]">
                     {formatIdr(rab.laborTotalIdr)}
@@ -347,7 +375,7 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
                     {block.area_ha} ha
                   </td>
                   <td className="py-2.5 px-2 text-right font-mono tabular-nums text-[#57534E] dark:text-[#A4B2A6]">
-                    {formatIdr(Number(pestMaintStr) || 0)}/ha
+                    {formatIdr(parseNumericOr(pestMaintStr, 0))}/ha
                   </td>
                   <td className="py-2.5 pl-2 pr-2 text-right font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]">
                     {formatIdr(rab.pestMaintenanceTotalIdr)}

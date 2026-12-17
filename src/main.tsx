@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary.tsx';
+import { GoogleMapsProvider } from './components/GoogleMapsProvider.tsx';
 import { FirebaseProvider } from './firebase/FirebaseContext.tsx';
 import './index.css';
 
@@ -36,7 +37,9 @@ window.gm_authFailure = () => {
 createRoot(document.getElementById('root')!).render(
   <FirebaseErrorBoundary>
     <FirebaseProvider>
-      <App />
+      <GoogleMapsProvider>
+        <App />
+      </GoogleMapsProvider>
     </FirebaseProvider>
   </FirebaseErrorBoundary>
 );

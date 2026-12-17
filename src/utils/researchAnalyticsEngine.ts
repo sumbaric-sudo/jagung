@@ -1,7 +1,8 @@
 import { getVarietyCatalogItem } from '../data/fertilizerKnowledge';
-import type { BlockMetrics, SeedVarietyType } from '../types/agronomy';
+import type { BlockMetrics, BlockProfile, SeedVarietyType } from '../types/agronomy';
 import {
   formatIdr,
+  getActiveSeasonNumber,
   type ResearchAggregationResult,
   type ResearchBlockRow,
 } from './farmMetrics';
@@ -276,3 +277,72 @@ export function buildResearchWhatsAppSummary(
 
   return lines.join('\n');
 }
+
+export interface PaginationResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  startIndex: number;
+  endIndex: number;
+}
+
+export function paginateItems<T>(
+  items: T[],
+  page: number,
+  pageSize: number
+): PaginationResult<T> {
+  const safePageSize = Math.max(1, Math.floor(pageSize) || 1);
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safePageSize));
+  const safePage = Math.min(totalPages, Math.max(1, Math.floor(page) || 1));
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * safePageSize;
+  const endIndex = Math.min(totalItems, startIndex + safePageSize);
+  return {
+    items: items.slice(startIndex, endIndex),
+    page: safePage,
+    pageSize: safePageSize,
+    totalItems,
+    totalPages,
+    startIndex,
+    endIndex,
+  };
+}
+
+export function extractBlockYear(
+  block: Pick<BlockProfile, 'planting_date' | 'created_at'>
+): string {
+  const plantingMatch = (block.planting_date || '').trim().match(/^(\d{4})/);
+  if (plantingMatch) return plantingMatch[1];
+  const createdMatch = (block.created_at || '').trim().match(/^(\d{4})/);
+  if (createdMatch) return createdMatch[1];
+  return 'Lainnya';
+}
+
+export function listBlockYears(blocks: BlockProfile[]): string[] {
+  const years = new Set<string>();
+  for (const b of blocks) {
+    const primary = extractBlockYear(b);
+    if (primary !== 'Lainnya') years.add(primary);
+    for (const arc of b.season_archives ?? []) {
+      const m = (arc.planting_date || '').trim().match(/^(\d{4})/);
+      if (m) years.add(m[1]);
+    }
+  }
+  return Array.from(years).sort((a, b) => b.localeCompare(a));
+}
+
+export function listBlockSeasonNumbers(blocks: BlockProfile[]): number[] {
+  const seasons = new Set<number>();
+  for (const b of blocks) {
+    seasons.add(getActiveSeasonNumber(b));
+    for (const arc of b.season_archives ?? []) {
+      if (typeof arc.season_number === 'number' && arc.season_number >= 1) {
+        seasons.add(Math.floor(arc.season_number));
+      }
+    }
+  }
+  return Array.from(seasons).sort((a, b) => a - b);
+}
+

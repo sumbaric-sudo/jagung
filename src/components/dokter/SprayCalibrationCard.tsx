@@ -10,6 +10,7 @@ import {
 } from '../../utils/sprayCalibrationEngine';
 import type { SprayPresetPayload } from './ChemicalOptionList';
 import type { ScreeningMode } from '../../utils/diagnosticEngine';
+import { parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
 
 interface SprayCalibrationCardProps {
   block: BlockProfile;
@@ -59,9 +60,9 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
       calculateSprayCalibration({
         areaHa: block.area_ha,
         tankVolumeL,
-        sprayVolumePerHaL: Number(sprayVolStr) || recVolume.volumeLHa,
+        sprayVolumePerHaL: parseNumericOr(sprayVolStr, recVolume.volumeLHa),
         doseMode,
-        doseValue: Number(doseValueStr) || 0,
+        doseValue: parseNumericOr(doseValueStr, 0),
         unit,
       }),
     [block.area_ha, tankVolumeL, sprayVolStr, recVolume.volumeLHa, doseMode, doseValueStr, unit]
@@ -150,12 +151,11 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
               </label>
               <input
                 id="spray-vol-ha"
-                type="number"
-                min={100}
-                max={800}
-                step={25}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
                 value={sprayVolStr}
-                onChange={(e) => setSprayVolStr(e.target.value)}
+                onChange={(e) => setSprayVolStr(sanitizeNumericInput(e.target.value))}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-mono tabular-nums"
               />
             </div>
@@ -186,12 +186,12 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
               </label>
               <input
                 id="spray-dose-val"
-                type="number"
-                min={0}
-                step={doseMode === 'per_liter' ? 0.25 : 25}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
                 value={doseValueStr}
                 onChange={(e) => {
-                  setDoseValueStr(e.target.value);
+                  setDoseValueStr(sanitizeNumericInput(e.target.value));
                   setActivePresetLabel('');
                 }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-mono tabular-nums"

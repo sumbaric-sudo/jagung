@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { X, Scale, Sprout, Camera, Check } from 'lucide-react';
 import type { BlockProfile, HarvestForm, HarvestLog } from '../types/agronomy';
 import {
@@ -6,6 +6,7 @@ import {
   formatIdr,
   HARVEST_FORM_LABELS,
 } from '../utils/farmMetrics';
+import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
 
 export type QuickModalMode = 'menu' | 'harvest';
 
@@ -48,9 +49,17 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const isEditing = Boolean(editingHarvest);
+  const prevOpenRef = useRef(false);
+  const prevEditIdRef = useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !prevOpenRef.current;
+    const editTargetId = editingHarvest?.id ?? null;
+    const editTargetChanged = isOpen && editTargetId !== prevEditIdRef.current;
+    prevOpenRef.current = isOpen;
+    prevEditIdRef.current = editTargetId;
+
+    if (!isOpen || (!justOpened && !editTargetChanged)) return;
     setErrorMsg('');
     if (editingHarvest) {
       setMode('harvest');
@@ -62,23 +71,23 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       setPricePerKgIdr(String(editingHarvest.price_per_kg_idr));
     } else {
       setMode(initialMode);
-      setBlockId(selectedBlockId);
+      setBlockId(selectedBlockId || blocks[0]?.id || '');
       setDate(new Date().toISOString().slice(0, 10));
       setHarvestForm('pipilan');
       setGrossWeightKg('3500');
       setMoisturePct('22');
       setPricePerKgIdr('4800');
     }
-  }, [isOpen, initialMode, selectedBlockId, editingHarvest]);
+  }, [isOpen, initialMode, selectedBlockId, editingHarvest, blocks]);
 
   const activeBlock = useMemo(
     () => blocks.find((b) => b.id === blockId) ?? blocks[0],
     [blocks, blockId]
   );
 
-  const weightNum = Number(grossWeightKg);
-  const moistureNum = Number(moisturePct);
-  const priceNum = Number(pricePerKgIdr);
+  const weightNum = parseNumericInput(grossWeightKg);
+  const moistureNum = parseNumericInput(moisturePct);
+  const priceNum = parseNumericInput(pricePerKgIdr);
 
   const preview = useMemo(
     () =>
@@ -97,7 +106,8 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
 
   const handleSubmitHarvest = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!blockId) {
+    const resolvedBlockId = blockId || activeBlock?.id || '';
+    if (!resolvedBlockId) {
       setErrorMsg('Pilih petak lahan jagung terlebih dahulu.');
       return;
     }
@@ -113,7 +123,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       setErrorMsg('Kadar air biji (%) wajib berada di antara 8% sampai 45%.');
       return;
     }
-    const roundedPrice = Math.round(priceNum);
+    const roundedPrice = Math.round(priceNum * 100) / 100;
     if (!Number.isFinite(priceNum) || roundedPrice < 1 || roundedPrice > 1000000) {
       setErrorMsg('Harga jual jagung (Rp/kg) wajib antara Rp 1 sampai Rp 1.000.000/kg.');
       return;
@@ -134,7 +144,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       onUpdateHarvest(editingHarvest.id, payload);
     } else {
       onSaveHarvest({
-        block_id: blockId,
+        block_id: resolvedBlockId,
         ...payload,
       });
     }
@@ -220,7 +230,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
               </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmitHarvest} className="space-y-4">
+            <form onSubmit={handleSubmitHarvest} noValidate className="space-y-4">
               <div>
                 <label htmlFor="harvest-block" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
                   Pilih Petak Lahan Jagung
@@ -280,12 +290,12 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   </label>
                   <input
                     id="harvest-weight"
-                    type="number"
-                    min={1}
-                    step="0.5"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
                     value={grossWeightKg}
-                    onChange={(e) => setGrossWeightKg(e.target.value)}
-                    required
+                    onChange={(e) => setGrossWeightKg(sanitizeNumericInput(e.target.value))}
+                    placeholder="Contoh: 3500"
                     className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
                   />
                 </div>
@@ -295,13 +305,12 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   </label>
                   <input
                     id="harvest-moisture"
-                    type="number"
-                    min={8}
-                    max={45}
-                    step="0.5"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
                     value={moisturePct}
-                    onChange={(e) => setMoisturePct(e.target.value)}
-                    required
+                    onChange={(e) => setMoisturePct(sanitizeNumericInput(e.target.value))}
+                    placeholder="Contoh: 22"
                     className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
                   />
                 </div>
@@ -311,12 +320,14 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   </label>
                   <input
                     id="harvest-price"
-                    type="number"
-                    min={1}
-                    step={50}
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
                     value={pricePerKgIdr}
-                    onChange={(e) => setPricePerKgIdr(e.target.value)}
-                    required
+                    onChange={(e) =>
+                      setPricePerKgIdr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                    }
+                    placeholder="Contoh: 4800,5"
                     className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
                   />
                 </div>

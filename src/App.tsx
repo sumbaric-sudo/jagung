@@ -15,26 +15,13 @@ import { QuickActionModal, type QuickModalMode } from './components/QuickActionM
 import { ProfileSettingsModal } from './components/ProfileSettingsModal';
 import { BrandEmblem } from './components/BrandLogo';
 import { useFirebase } from './firebase/FirebaseContext';
+import { formatUserFacingFirestoreError } from './firebase/firestoreErrors';
 import { useFarmStore } from './store/useFarmStore';
 import { useTheme } from './hooks/useTheme';
 import type { ActiveTab, HarvestLog, UserRole } from './types/agronomy';
 
 const GMP_QUOTA_DOCS_URL =
   'https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors';
-
-function formatReadableError(err: Error | null, fallbackText: string): string {
-  if (!err && !fallbackText) return '';
-  const raw = err?.message ?? fallbackText;
-  try {
-    const parsed = JSON.parse(raw);
-    if (parsed?.error) {
-      return `Operasi ${parsed.operationType ?? 'database'} ditolak (${parsed.path ?? 'Firestore'}): ${parsed.error}`;
-    }
-  } catch {
-    // plain message
-  }
-  return raw;
-}
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -67,6 +54,7 @@ export default function App() {
     setSelectedBlockId,
     setWeatherCondition,
     refreshWeatherNow,
+    syncBlockLocationAndWeather,
     toggleOfflineMode,
     syncOutboxNow,
     backupBlockToCloud,
@@ -309,7 +297,7 @@ export default function App() {
     );
   }
 
-  const readableSyncOrAuthError = formatReadableError(cloudSyncError, authError);
+  const readableSyncOrAuthError = formatUserFacingFirestoreError(cloudSyncError, authError);
 
   const navProps = {
     role: effectiveRole,
@@ -527,6 +515,7 @@ export default function App() {
             diagnostics={state.diagnostics}
             onChangeWeather={setWeatherCondition}
             onRefreshWeatherNow={refreshWeatherNow}
+            onSyncLocationAndWeather={syncBlockLocationAndWeather}
             onOpenQuickHarvest={() => openQuickModal('harvest')}
             onGoToTab={(tab) => handleTabChange(tab)}
           />
@@ -694,6 +683,7 @@ export default function App() {
           );
         }}
         onUpdateWeather={setWeatherCondition}
+        onSyncLocationAndWeather={syncBlockLocationAndWeather}
         onResetLocationOnboarding={resetLocationOnboarding}
       />
     </div>

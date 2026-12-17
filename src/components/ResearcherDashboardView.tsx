@@ -12,10 +12,11 @@ import {
   ChevronDown,
   ChevronUp,
   Search,
-  Printer,
+  FileDown,
   Copy,
   Check,
   X,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type {
   BlockProfile,
@@ -33,6 +34,7 @@ import {
   revokeCoAdminInFirestore,
   type AdminDirectoryUser,
 } from '../firebase/firestoreSync';
+import { formatUserFacingFirestoreError } from '../firebase/firestoreErrors';
 import {
   aggregateResearchMetrics,
   COHORT_LABELS,
@@ -45,10 +47,18 @@ import {
   aggregateVillagePerformance,
   buildResearchWhatsAppSummary,
   filterAndSortResearchRows,
+  listBlockSeasonNumbers,
+  listBlockYears,
+  paginateItems,
   type ResearchSortKey,
 } from '../utils/researchAnalyticsEngine';
 import { VarietyPerformanceCard } from './peneliti/VarietyPerformanceCard';
 import { PlotRadarMapCard } from './peneliti/PlotRadarMapCard';
+import { downloadResearchReportPdf } from '../utils/pdfReportGenerator';
+
+const PLOT_PAGE_SIZE = 20;
+const PRINT_MAX_ROWS = 150;
+type ResearcherSubTab = 'ringkasan' | 'analitik' | 'petani';
 
 interface ResearcherDashboardViewProps {
   blocks: BlockProfile[];
@@ -167,12 +177,20 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   const [villageFilter, setVillageFilter] = useState<string>('ALL');
   const [groupCodeFilter, setGroupCodeFilter] = useState<string>('ALL');
   const [cohortFilter, setCohortFilter] = useState<'ALL' | TreatmentCohort>('ALL');
+  const [yearFilter, setYearFilter] = useState<string>('ALL');
+  const [seasonFilter, setSeasonFilter] = useState<string>('ALL');
   const [includeArchived, setIncludeArchived] = useState<boolean>(false);
+  const [researchSubTab, setResearchSubTab] = useState<ResearcherSubTab>('ringkasan');
+  const [plotPage, setPlotPage] = useState<number>(1);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [healthFilter, setHealthFilter] = useState<'ALL' | 'HIJAU' | 'KUNING' | 'MERAH'>('ALL');
   const [sortBy, setSortBy] = useState<ResearchSortKey>('yield_desc');
   const [waCopied, setWaCopied] = useState(false);
+  const [pdfDownloaded, setPdfDownloaded] = useState(false);
   const [waFallbackText, setWaFallbackText] = useState<string | null>(null);
+  const [showFiltersMobile, setShowFiltersMobile] = useState(false);
+  const [showCohorts, setShowCohorts] = useState(true);
+  const [showAllOptAlerts, setShowAllOptAlerts] = useState(false);
 
   // Security & Co-Admin Management state
   const [showSecurityPanel, setShowSecurityPanel] = useState(false);
@@ -217,7 +235,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         })
         .catch((err) => {
           setDirectoryError(
-            err instanceof Error ? err.message : 'Gagal memuat daftar pengguna cloud.'
+            formatUserFacingFirestoreError(err, 'Gagal memuat daftar pengguna cloud.')
           );
         })
         .finally(() => setDirectoryLoading(false));
@@ -284,8 +302,9 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
       setDirectoryUsers(updated.users);
       setDirectoryTruncated(updated.truncated);
     } catch (err) {
+      const asError = err instanceof Error ? err : new Error(String(err));
       setDirectoryError(
-        err instanceof Error ? err.message : 'Gagal memperbarui izin Co-Admin di Firestore.'
+        formatUserFacingFirestoreError(asError, 'Gagal memperbarui izin Co-Admin di Firestore.')
       );
     } finally {
       setAdminMutatingUid(null);
@@ -323,10 +342,20 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
     [scopedBlocks]
   );
 
+  const yearOptions = useMemo(() => listBlockYears(scopedBlocks), [scopedBlocks]);
+  const seasonOptions = useMemo(() => listBlockSeasonNumbers(scopedBlocks), [scopedBlocks]);
+
+  const parsedSeasonFilter =
+    seasonFilter !== 'ALL' && Number.isFinite(Number(seasonFilter))
+      ? Number(seasonFilter)
+      : undefined;
+
   const filter: ResearchFilter = {
     village_name: villageFilter,
     farmer_group_code: groupCodeFilter,
     treatment_cohort: cohortFilter,
+    planting_year: yearFilter,
+    season_number: parsedSeasonFilter,
   };
 
   const agg = useMemo(
@@ -339,7 +368,18 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         diagnostics,
         filter
       ),
-    [scopedBlocks, harvests, fertilizations, cashbook, diagnostics, villageFilter, groupCodeFilter, cohortFilter]
+    [
+      scopedBlocks,
+      harvests,
+      fertilizations,
+      cashbook,
+      diagnostics,
+      villageFilter,
+      groupCodeFilter,
+      cohortFilter,
+      yearFilter,
+      seasonFilter,
+    ]
   );
 
   const varietyStats = useMemo(() => aggregateVarietyPerformance(agg.rows), [agg.rows]);
@@ -354,13 +394,34 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
     [agg.rows, searchQuery, healthFilter, sortBy]
   );
 
+  const pagedPlots = useMemo(
+    () => paginateItems(displayedRows, plotPage, PLOT_PAGE_SIZE),
+    [displayedRows, plotPage]
+  );
+
+  useEffect(() => {
+    setPlotPage(1);
+  }, [
+    displayedRows.length,
+    villageFilter,
+    groupCodeFilter,
+    cohortFilter,
+    yearFilter,
+    seasonFilter,
+    healthFilter,
+    searchQuery,
+    sortBy,
+  ]);
+
   const scopeLabel = useMemo(() => {
     const parts: string[] = [];
+    if (yearFilter !== 'ALL') parts.push(`Tahun ${yearFilter}`);
+    if (seasonFilter !== 'ALL') parts.push(`MT ${seasonFilter}`);
     if (villageFilter !== 'ALL') parts.push(villageFilter);
     if (groupCodeFilter !== 'ALL') parts.push(groupCodeFilter);
     if (cohortFilter !== 'ALL') parts.push(COHORT_LABELS[cohortFilter]);
-    return parts.length > 0 ? parts.join(' · ') : 'Semua Wilayah & Perlakuan';
-  }, [villageFilter, groupCodeFilter, cohortFilter]);
+    return parts.length > 0 ? parts.join(' · ') : 'Semua Tahun, Wilayah & Perlakuan';
+  }, [yearFilter, seasonFilter, villageFilter, groupCodeFilter, cohortFilter]);
 
   const handleDownloadCsv = () => {
     const csvContent = buildFilteredResearchCsv(displayedRows);
@@ -394,13 +455,25 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
     }
   };
 
-  const handlePrintResearch = () => {
-    if (typeof window !== 'undefined' && typeof window.print === 'function') {
-      window.print();
+  const handleDownloadResearchPdf = () => {
+    const res = downloadResearchReportPdf({
+      agg,
+      displayedRows,
+      varietyStats,
+      scopeLabel,
+    });
+    if (res.ok) {
+      setPdfDownloaded(true);
+      onNotify?.(`PDF laporan penelitian terunduh: ${res.filename}`);
+      setTimeout(() => setPdfDownloaded(false), 3500);
+    } else {
+      onNotify?.(res.error);
     }
   };
 
   const handleResetFilters = () => {
+    setYearFilter('ALL');
+    setSeasonFilter('ALL');
     setVillageFilter('ALL');
     setGroupCodeFilter('ALL');
     setCohortFilter('ALL');
@@ -409,8 +482,16 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
     setSortBy('yield_desc');
   };
 
+  const activeFilterCount =
+    (yearFilter !== 'ALL' ? 1 : 0) +
+    (seasonFilter !== 'ALL' ? 1 : 0) +
+    (villageFilter !== 'ALL' ? 1 : 0) +
+    (groupCodeFilter !== 'ALL' ? 1 : 0) +
+    (cohortFilter !== 'ALL' ? 1 : 0) +
+    (includeArchived ? 1 : 0);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Dedicated Print-Only Research Report */}
       <article className="hidden print:block bg-white text-[#141815] p-2 space-y-4">
         <div className="border-b-2 border-[#1C5D24] pb-2.5 flex items-start justify-between gap-4">
@@ -484,7 +565,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
 
         <div className="space-y-1">
           <h2 className="text-xs font-bold uppercase">
-            Daftar Evaluasi Petak ({displayedRows.length} petak)
+            Daftar Evaluasi Petak ({displayedRows.length} petak
+            {displayedRows.length > PRINT_MAX_ROWS ? `, dicetak ${PRINT_MAX_ROWS} teratas` : ''})
           </h2>
           <table className="w-full border-collapse text-[11px]">
             <thead>
@@ -498,10 +580,10 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E2D9]">
-              {displayedRows.map(({ block, metrics, healthLabel }) => (
+              {displayedRows.slice(0, PRINT_MAX_ROWS).map(({ block, metrics, healthLabel }) => (
                 <tr key={block.id}>
                   <td className="py-1 pr-2 font-semibold">
-                    {block.farmer_name} ({block.block_name})
+                    {block.farmer_name} ({block.block_name} · MT {metrics.activeSeasonNumber})
                   </td>
                   <td className="py-1 px-1.5">{block.village_name}</td>
                   <td className="py-1 px-1.5">{block.variety_name || block.variety_type}</td>
@@ -512,86 +594,102 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
               ))}
             </tbody>
           </table>
+          {displayedRows.length > PRINT_MAX_ROWS && (
+            <p className="text-[10px] text-[#57534E] pt-1">
+              Menampilkan {PRINT_MAX_ROWS} dari {displayedRows.length} petak teratas untuk menjaga kecepatan cetak. Unduh file .CSV untuk seluruh dataset.
+            </p>
+          )}
         </div>
       </article>
 
-      {/* Header & CSV/PDF/WA Export CTA */}
-      <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Header & Compact Action Toolbar */}
+      <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl md:text-3xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tracking-tight break-words">
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tracking-tight break-words leading-tight">
             Dasbor Monitoring Penelitian &amp; Pengabdian Jagung
           </h1>
-          <p className="text-sm text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-relaxed">
-            Evaluasi kepatuhan pemupukan Balitsereal, produktivitas Pipilan 14% KA, kadar air panen, dan peringatan dini OPT lintas kelompok binaan
+          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-snug">
+            Kepatuhan pupuk Balitsereal, produktivitas Pipilan 14% KA, kadar air panen, dan radar OPT lintas kelompok binaan
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          {onRefreshData && (
-            <button
-              type="button"
-              onClick={onRefreshData}
-              disabled={refreshing}
-              className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 transition-colors"
-            >
-              <RefreshCw
-                className={`w-4 h-4 shrink-0 ${refreshing ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>{refreshing ? 'Memuat...' : 'Muat Ulang'}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handlePrintResearch}
-            disabled={agg.rows.length === 0}
-            className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] disabled:opacity-50 text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
-          >
-            <Printer className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-            <span>Cetak / PDF</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleCopyResearchWa}
-            disabled={agg.rows.length === 0}
-            className="flex-1 sm:flex-none min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] disabled:opacity-50 text-[#141815] dark:text-[#F1F5F1] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
-          >
-            {waCopied ? (
-              <>
-                <Check className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-                <span className="text-[#1C5D24] dark:text-[#6EE07E]">Tersalin</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-                <span>Rekap WA</span>
-              </>
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
+            {onRefreshData && (
+              <button
+                type="button"
+                onClick={onRefreshData}
+                disabled={refreshing}
+                className="min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-[#141815] dark:text-[#F1F5F1] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 transition-colors"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{refreshing ? 'Memuat...' : 'Muat Ulang'}</span>
+              </button>
             )}
-          </button>
-          {onLockResearcher && (
             <button
               type="button"
-              onClick={onLockResearcher}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#9B2226]/35 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-[#FDECEC]/80 dark:hover:bg-[#3B1B1E] text-[#9B2226] dark:text-[#FCA5A5] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+              onClick={handleDownloadResearchPdf}
+              disabled={agg.rows.length === 0}
+              className="min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-xl border border-[#1C5D24]/35 dark:border-[#2C5B35] bg-[#EEF4EA] dark:bg-[#142618] hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] disabled:opacity-50 text-[#1C5D24] dark:text-[#6EE07E] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
             >
-              <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Kunci</span>
+              {pdfDownloaded ? (
+                <>
+                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>PDF Terunduh</span>
+                </>
+              ) : (
+                <>
+                  <FileDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Unduh PDF</span>
+                </>
+              )}
             </button>
-          )}
+            <button
+              type="button"
+              onClick={handleCopyResearchWa}
+              disabled={agg.rows.length === 0}
+              className="min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] disabled:opacity-50 text-[#141815] dark:text-[#F1F5F1] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              {waCopied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <span className="text-[#1C5D24] dark:text-[#6EE07E]">Tersalin</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <span>Rekap WA</span>
+                </>
+              )}
+            </button>
+            {onLockResearcher && (
+              <button
+                type="button"
+                onClick={onLockResearcher}
+                className="min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-xl border border-[#9B2226]/35 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-[#FDECEC]/80 dark:hover:bg-[#3B1B1E] text-[#9B2226] dark:text-[#FCA5A5] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Kunci</span>
+              </button>
+            )}
+          </div>
           <button
             type="button"
             onClick={handleDownloadCsv}
             disabled={displayedRows.length === 0}
-            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+            className="w-full sm:w-auto min-h-[40px] sm:min-h-[42px] px-3.5 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
           >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Unduh Dataset (.CSV)</span>
           </button>
         </div>
       </div>
 
       {waFallbackText && (
-        <div className="no-print rounded-2xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] p-4 space-y-2">
+        <div className="no-print rounded-2xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
               Salin rekap riset berikut untuk WhatsApp:
@@ -607,7 +705,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           </div>
           <textarea
             readOnly
-            rows={8}
+            rows={7}
             value={waFallbackText}
             onFocus={(e) => e.currentTarget.select()}
             className="w-full rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#131914] p-2.5 text-xs font-mono text-[#141815] dark:text-[#F1F5F1]"
@@ -615,275 +713,466 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </div>
       )}
 
-      {/* Filter Bar */}
+      {/* Filter Bar — Collapsible on Mobile/Tablet, Always Visible on Desktop */}
       <section
         aria-label="Filter Variabel Penelitian"
-        className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end [&>div]:min-w-0"
+        className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden"
       >
-        <div>
-          <label htmlFor="res-village" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
-            Filter Desa
-          </label>
-          <select
-            id="res-village"
-            value={villageFilter}
-            onChange={(e) => setVillageFilter(e.target.value)}
-            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+        <div className="lg:hidden px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[#FAFAF7] dark:bg-[#131914]">
+          <button
+            type="button"
+            onClick={() => setShowFiltersMobile((v) => !v)}
+            aria-expanded={showFiltersMobile}
+            className="flex-1 min-w-0 flex items-center gap-2 text-left min-h-[36px]"
           >
-            <option value="ALL">Semua Desa ({villageOptions.length})</option>
-            {villageOptions.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </select>
+            <SlidersHorizontal className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1] truncate">
+                Filter Riset{activeFilterCount > 0 ? ` (${activeFilterCount} aktif)` : ''}
+              </div>
+              <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] truncate">
+                {scopeLabel}
+              </div>
+            </div>
+            {showFiltersMobile ? (
+              <ChevronUp className="w-4 h-4 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
+            )}
+          </button>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] shrink-0"
+            >
+              Reset
+            </button>
+          )}
         </div>
 
-        <div>
-          <label htmlFor="res-group" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
-            Filter Kode Kelompok Tani
-          </label>
-          <select
-            id="res-group"
-            value={groupCodeFilter}
-            onChange={(e) => setGroupCodeFilter(e.target.value)}
-            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
-          >
-            <option value="ALL">Semua Kode Kelompok ({groupCodeOptions.length})</option>
-            {groupCodeOptions.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
-        </div>
+        <div
+          className={`${
+            showFiltersMobile ? 'grid' : 'hidden'
+          } lg:grid p-3.5 sm:p-4 border-t lg:border-t-0 border-[#E5E2D9] dark:border-[#27332A] grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end [&>div]:min-w-0`}
+        >
+          <div>
+            <label htmlFor="res-year" className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              Tahun Tanam
+            </label>
+            <select
+              id="res-year"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="w-full min-h-[42px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+            >
+              <option value="ALL">Semua Tahun ({yearOptions.length})</option>
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  Tahun {y}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div>
-          <label htmlFor="res-cohort" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
-            Filter Kelompok Perlakuan
-          </label>
-          <select
-            id="res-cohort"
-            value={cohortFilter}
-            onChange={(e) => setCohortFilter(e.target.value as 'ALL' | TreatmentCohort)}
-            className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+          <div>
+            <label htmlFor="res-season" className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              Musim Tanam
+            </label>
+            <select
+              id="res-season"
+              value={seasonFilter}
+              onChange={(e) => setSeasonFilter(e.target.value)}
+              className="w-full min-h-[42px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+            >
+              <option value="ALL">Semua MT ({seasonOptions.length})</option>
+              {seasonOptions.map((s) => (
+                <option key={s} value={String(s)}>
+                  Musim Tanam {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="res-village" className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              Filter Desa
+            </label>
+            <select
+              id="res-village"
+              value={villageFilter}
+              onChange={(e) => setVillageFilter(e.target.value)}
+              className="w-full min-h-[42px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+            >
+              <option value="ALL">Semua Desa ({villageOptions.length})</option>
+              {villageOptions.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="res-group" className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              Kelompok Tani
+            </label>
+            <select
+              id="res-group"
+              value={groupCodeFilter}
+              onChange={(e) => setGroupCodeFilter(e.target.value)}
+              className="w-full min-h-[42px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+            >
+              <option value="ALL">Semua Kelompok ({groupCodeOptions.length})</option>
+              {groupCodeOptions.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="res-cohort" className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              Perlakuan
+            </label>
+            <select
+              id="res-cohort"
+              value={cohortFilter}
+              onChange={(e) => setCohortFilter(e.target.value as 'ALL' | TreatmentCohort)}
+              className="w-full min-h-[42px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+            >
+              <option value="ALL">Semua Perlakuan</option>
+              <option value="PERLAKUAN_BUDIDAYA_TERPADU">
+                {COHORT_LABELS.PERLAKUAN_BUDIDAYA_TERPADU}
+              </option>
+              <option value="DEMPLOT_PENDAMPINGAN">
+                {COHORT_LABELS.DEMPLOT_PENDAMPINGAN}
+              </option>
+              <option value="BLOK_KONTROL_SWADAYA">
+                {COHORT_LABELS.BLOK_KONTROL_SWADAYA}
+              </option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#E5E2D9]/60 dark:hover:bg-[#243027] text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-1.5 transition-colors"
           >
-            <option value="ALL">Semua Kelompok Perlakuan</option>
-            <option value="PERLAKUAN_BUDIDAYA_TERPADU">
-              {COHORT_LABELS.PERLAKUAN_BUDIDAYA_TERPADU}
-            </option>
-            <option value="DEMPLOT_PENDAMPINGAN">
-              {COHORT_LABELS.DEMPLOT_PENDAMPINGAN}
-            </option>
-            <option value="BLOK_KONTROL_SWADAYA">
-              {COHORT_LABELS.BLOK_KONTROL_SWADAYA}
-            </option>
-          </select>
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Reset</span>
+          </button>
+
+          {archivedCount > 0 && (
+            <div className="sm:col-span-2 lg:col-span-6 pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] cursor-pointer select-none min-h-[32px]">
+                <input
+                  type="checkbox"
+                  checked={includeArchived}
+                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                  className="w-4 h-4 accent-[#1C5D24] dark:accent-[#6EE07E] rounded shrink-0"
+                />
+                <span>
+                  Sertakan Petak Diarsipkan ({archivedCount} petak) dalam agregasi &amp; ekspor CSV
+                </span>
+              </label>
+            </div>
+          )}
         </div>
+      </section>
+
+      {/* Researcher Workspace Sub-Tabs — Compact Multi-Year & 1,000+ Plot Navigation */}
+      <nav
+        aria-label="Navigasi Bagian Dasbor Peneliti"
+        className="no-print grid grid-cols-3 bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] rounded-2xl p-1 gap-1"
+      >
+        <button
+          type="button"
+          onClick={() => setResearchSubTab('ringkasan')}
+          className={`min-h-[40px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
+            researchSubTab === 'ringkasan'
+              ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
+              : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+          }`}
+        >
+          <span className="sm:hidden">Ringkasan</span>
+          <span className="hidden sm:inline truncate">Ringkasan &amp; Perlakuan</span>
+          {agg.criticalOptCasesCount > 0 && (
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-extrabold tabular-nums shrink-0 ${
+                researchSubTab === 'ringkasan'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#FDECEC] dark:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5]'
+              }`}
+            >
+              {agg.criticalOptCasesCount}
+            </span>
+          )}
+        </button>
 
         <button
           type="button"
-          onClick={handleResetFilters}
-          className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#E5E2D9]/60 dark:hover:bg-[#243027] text-sm font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-2 transition-colors"
+          onClick={() => setResearchSubTab('analitik')}
+          className={`min-h-[40px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
+            researchSubTab === 'analitik'
+              ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
+              : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+          }`}
         >
-          <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Reset Filter</span>
+          <span className="sm:hidden">Peta &amp; Varietas</span>
+          <span className="hidden sm:inline truncate">Varietas &amp; Peta Radar</span>
         </button>
 
-        {archivedCount > 0 && (
-          <div className="sm:col-span-2 lg:col-span-4 pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2.5 text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] cursor-pointer select-none min-h-[36px]">
-              <input
-                type="checkbox"
-                checked={includeArchived}
-                onChange={(e) => setIncludeArchived(e.target.checked)}
-                className="w-4 h-4 accent-[#1C5D24] dark:accent-[#6EE07E] rounded shrink-0"
-              />
-              <span>
-                Sertakan Petak Diarsipkan ({archivedCount} petak) dalam agregasi &amp; ekspor CSV
-              </span>
-            </label>
-          </div>
-        )}
-      </section>
+        <button
+          type="button"
+          onClick={() => setResearchSubTab('petani')}
+          className={`min-h-[40px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
+            researchSubTab === 'petani'
+              ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
+              : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+          }`}
+        >
+          <span className="sm:hidden">Petani</span>
+          <span className="hidden sm:inline truncate">Petani &amp; Petak</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-extrabold tabular-nums shrink-0 ${
+              researchSubTab === 'petani'
+                ? 'bg-white/20 text-white'
+                : 'bg-[#EEF4EA] dark:bg-[#142618] text-[#1C5D24] dark:text-[#6EE07E]'
+            }`}
+          >
+            {agg.totalFarmers}
+          </span>
+        </button>
+      </nav>
 
-      {/* Program Aggregation KPI Cards */}
-      <section
-        aria-label="Kartu Agregasi Program Pengabdian"
-        className="no-print grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 [&>div]:min-w-0"
-      >
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
-            Petani Binaan &amp; Luas Lahan
+      {researchSubTab === 'ringkasan' && (
+        <>
+          {/* Program Aggregation KPI Cards — Compact 2-Column Mobile Grid */}
+          <section
+            aria-label="Kartu Agregasi Program Pengabdian"
+            className="no-print grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 [&>div]:min-w-0"
+          >
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3 sm:p-4">
+          <div className="text-[10px] sm:text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
+            Petani &amp; Luas
           </div>
-          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums break-words">
+          <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+            <span className="font-mono text-xl sm:text-2xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
               {agg.totalFarmers}
             </span>
-            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">petani/petak</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]">petak</span>
           </div>
-          <div className="mt-2 text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-            Total luas terpantau: <strong className="text-[#141815] dark:text-[#F1F5F1]">{agg.totalAreaHa} ha</strong>
+          <div className="mt-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+            Luas: <strong className="text-[#141815] dark:text-[#F1F5F1]">{agg.totalAreaHa} ha</strong>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
-            Rata-rata Pipilan 14% KA
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3 sm:p-4">
+          <div className="text-[10px] sm:text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
+            Pipilan 14% KA
           </div>
-          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums break-words">
+          <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+            <span className="font-mono text-xl sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
               {agg.avgYieldTonHa.toFixed(1)}
             </span>
-            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">ton/ha</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]">t/ha</span>
           </div>
-          <div className="mt-2 text-xs text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-            Kadar air panen rata-rata:{' '}
+          <div className="mt-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+            KA rata-rata:{' '}
             <strong className="text-[#141815] dark:text-[#F1F5F1]">
               {agg.avgMoisturePct > 0 ? `${agg.avgMoisturePct.toFixed(1)}%` : '—'}
             </strong>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-          <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
-            Kepatuhan Pemupukan
+        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3 sm:p-4">
+          <div className="text-[10px] sm:text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase tracking-wide">
+            Kepatuhan Pupuk
           </div>
-          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-2xl xl:text-3xl font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums break-words">
+          <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+            <span className="font-mono text-xl sm:text-2xl font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums">
               {agg.avgCompliancePct}%
             </span>
-            <span className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">realisasi dosis</span>
+            <span className="text-[11px] sm:text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]">dosis</span>
           </div>
-          <div className="mt-3 w-full h-2.5 bg-[#E5E2D9] dark:bg-[#27332A] rounded-md overflow-hidden">
+          <div className="mt-2 w-full h-2 bg-[#E5E2D9] dark:bg-[#27332A] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#2E7D32] dark:bg-[#4ADE80] rounded-md"
+              className="h-full bg-[#2E7D32] dark:bg-[#4ADE80] rounded-full"
               style={{ width: `${agg.avgCompliancePct}%` }}
             />
           </div>
         </div>
 
         <div
-          className={`rounded-2xl border p-4 sm:p-5 ${
+          className={`rounded-2xl border p-3 sm:p-4 ${
             agg.criticalOptCasesCount > 0
               ? 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
               : 'bg-white dark:bg-[#161D17] border-[#E5E2D9] dark:border-[#27332A] text-[#1C5D24] dark:text-[#6EE07E]'
           }`}
         >
-          <div className="text-xs font-bold uppercase tracking-wide">Peringatan Dini OPT Kritis</div>
-          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
-            <span className="font-mono text-2xl xl:text-3xl font-extrabold tabular-nums break-words">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide">OPT Kritis</div>
+          <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+            <span className="font-mono text-xl sm:text-2xl font-extrabold tabular-nums">
               {agg.criticalOptCasesCount}
             </span>
-            <span className="text-sm font-semibold">kasus terdeteksi</span>
+            <span className="text-[11px] sm:text-xs font-semibold">kasus</span>
           </div>
-          <div className="mt-2 text-xs font-medium">
+          <div className="mt-1 text-[11px] font-medium leading-tight">
             {agg.criticalOptCasesCount > 0
-              ? 'FAW / Bulai / Penggerek / Tikus lintas desa memerlukan tindakan PHT'
-              : 'Tidak ada kasus OPT kritis pada filter aktif'}
+              ? 'Perlu tindakan PHT lintas desa'
+              : 'Nihil kasus kritis pada filter'}
           </div>
         </div>
       </section>
 
-      {/* Cohort Comparison Strip */}
-      <section className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-3">
-        <h2 className="font-display text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
-          Perbandingan Kinerja per Kelompok Perlakuan Riset
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 [&>div]:min-w-0">
-          {agg.cohortSummaries.map((cs) => (
-            <div
-              key={cs.cohort}
-              className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] space-y-2"
-            >
-              <div className="text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] break-words">{cs.label}</div>
-              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums [&>div]:min-w-0">
-                <div>
-                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Petak / Luas</span>
-                  <strong className="text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
-                    {cs.blockCount} petak ({cs.totalAreaHa} ha)
-                  </strong>
+      {/* Cohort Comparison Strip — Collapsible on Mobile */}
+      <section className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowCohorts((v) => !v)}
+          aria-expanded={showCohorts}
+          className="w-full px-3.5 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors"
+        >
+          <div className="min-w-0">
+            <h2 className="font-display text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+              Perbandingan Kelompok Perlakuan Riset
+            </h2>
+            <p className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums truncate">
+              {agg.cohortSummaries
+                .map((cs) => `${cs.label.split(' ')[0]}: ${cs.blockCount} pt (${cs.avgYieldTonHa.toFixed(1)} t/ha)`)
+                .join(' · ')}
+            </p>
+          </div>
+          {showCohorts ? (
+            <ChevronUp className="w-5 h-5 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-5 h-5 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
+          )}
+        </button>
+
+        {showCohorts && (
+          <div className="p-3.5 sm:p-4 border-t border-[#E5E2D9] dark:border-[#27332A] grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3 [&>div]:min-w-0">
+            {agg.cohortSummaries.map((cs) => (
+              <div
+                key={cs.cohort}
+                className="p-3 sm:p-3.5 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] space-y-2"
+              >
+                <div className="text-xs sm:text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] break-words">
+                  {cs.label}
                 </div>
-                <div>
-                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Hasil Pipilan 14%</span>
-                  <strong className="text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
-                    {cs.avgYieldTonHa.toFixed(1)} t/ha
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Kadar Air / Margin</span>
-                  <strong className="text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
-                    {cs.avgMoisturePct > 0 ? `${cs.avgMoisturePct.toFixed(1)}%` : '—'} ·{' '}
-                    {formatIdr(cs.avgNetMarginPerHaIdr)}/ha
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[#57534E] dark:text-[#A4B2A6] block">Kepatuhan Pupuk</span>
-                  <strong className="text-sm text-[#2E7D32] dark:text-[#6EE07E]">{cs.avgCompliancePct}%</strong>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] tabular-nums [&>div]:min-w-0">
+                  <div>
+                    <span className="text-[#57534E] dark:text-[#A4B2A6] block">Petak / Luas</span>
+                    <strong className="text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
+                      {cs.blockCount} pt ({cs.totalAreaHa} ha)
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[#57534E] dark:text-[#A4B2A6] block">Pipilan 14%</span>
+                    <strong className="text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1] break-words">
+                      {cs.avgYieldTonHa.toFixed(1)} t/ha
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[#57534E] dark:text-[#A4B2A6] block">KA / Margin</span>
+                    <strong className="text-xs text-[#141815] dark:text-[#F1F5F1] break-words">
+                      {cs.avgMoisturePct > 0 ? `${cs.avgMoisturePct.toFixed(1)}%` : '—'} ·{' '}
+                      {formatIdr(cs.avgNetMarginPerHaIdr)}/ha
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[#57534E] dark:text-[#A4B2A6] block">Kepatuhan</span>
+                    <strong className="text-xs sm:text-sm text-[#2E7D32] dark:text-[#6EE07E]">
+                      {cs.avgCompliancePct}%
+                    </strong>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
-      <div className="no-print space-y-6">
-        <VarietyPerformanceCard varieties={varietyStats} villages={villageStats} />
-        <PlotRadarMapCard rows={agg.rows} onInspectBlock={onInspectBlock} />
-      </div>
+      {researchSubTab === 'analitik' && (
+        <div className="no-print space-y-4 sm:space-y-5">
+          <VarietyPerformanceCard varieties={varietyStats} villages={villageStats} />
+          <PlotRadarMapCard rows={agg.rows} onInspectBlock={onInspectBlock} />
+        </div>
+      )}
 
-      {/* Critical OPT Early Warning List */}
-      {agg.criticalOptReports.length > 0 && (
-        <section className="no-print rounded-2xl border border-[#9B2226] dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] p-4 sm:p-5 space-y-3">
-          <div className="flex items-center gap-2 text-[#9B2226] dark:text-[#FCA5A5]">
-            <AlertOctagon className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <h2 className="font-display text-base font-extrabold">
-              Daftar Kasus OPT Kritis Terlaporkan (Lintas Desa)
-            </h2>
+      {researchSubTab === 'ringkasan' && agg.criticalOptReports.length > 0 && (
+        <section className="no-print rounded-2xl border border-[#9B2226] dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 text-[#9B2226] dark:text-[#FCA5A5]">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertOctagon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true" />
+              <h2 className="font-display text-sm sm:text-base font-extrabold truncate">
+                Kasus OPT Kritis ({agg.criticalOptReports.length})
+              </h2>
+            </div>
+            {agg.criticalOptReports.length > 2 && (
+              <button
+                type="button"
+                onClick={() => setShowAllOptAlerts((v) => !v)}
+                className="text-xs font-bold underline shrink-0"
+              >
+                {showAllOptAlerts ? 'Ringkas' : `Lihat Semua (${agg.criticalOptReports.length})`}
+              </button>
+            )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 [&>div]:min-w-0">
-            {agg.criticalOptReports.map(({ report, block, symptomTitle }) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 [&>div]:min-w-0">
+            {(showAllOptAlerts
+              ? agg.criticalOptReports
+              : agg.criticalOptReports.slice(0, 2)
+            ).map(({ report, block, symptomTitle }) => (
               <div
                 key={report.id}
-                className="p-4 rounded-xl bg-white dark:bg-[#161D17] border border-[#9B2226]/40 dark:border-[#7F292E] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3 rounded-xl bg-white dark:bg-[#161D17] border border-[#9B2226]/40 dark:border-[#7F292E] flex items-center justify-between gap-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-extrabold text-[#9B2226] dark:text-[#FCA5A5] break-words">{symptomTitle}</div>
-                  <div className="text-xs font-semibold text-[#141815] dark:text-[#F1F5F1] mt-0.5 break-words">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#9B2226] dark:text-[#FCA5A5] break-words">
+                    {symptomTitle}
+                  </div>
+                  <div className="text-xs font-semibold text-[#141815] dark:text-[#F1F5F1] mt-0.5 truncate">
                     {block.farmer_name} · {block.village_name} ({block.farmer_group_code})
                   </div>
-                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums">
-                    Skor Bukti {report.evidence_score}% · Cek ulang: {report.recheck_date}
+                  <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums">
+                    Bukti {report.evidence_score}% · Cek ulang: {report.recheck_date}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => onInspectBlock(block.id)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#9B2226] hover:bg-[#7F1D1D] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626] text-white text-xs font-bold whitespace-nowrap shrink-0 w-full sm:w-auto transition-colors"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#9B2226] hover:bg-[#7F1D1D] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626] text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
                 >
-                  Tinjau Petak
+                  Tinjau
                 </button>
               </div>
             ))}
           </div>
         </section>
       )}
+        </>
+      )}
 
-      {/* Farmer Comparison Table */}
-      <section className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
-        <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] dark:border-[#27332A] space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
-              Tabel Evaluasi &amp; Perbandingan Antar-Petani Binaan
+      {researchSubTab === 'petani' && (
+        <>
+          {/* Farmer Comparison Table (Desktop Table + Mobile/Tablet Card List, Paginated 20/page) */}
+          <section className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+        <div className="px-3.5 sm:px-5 py-3.5 border-b border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <h2 className="font-display text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
+              Evaluasi &amp; Perbandingan Antar-Petani Binaan
             </h2>
-            <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
-              Menampilkan {displayedRows.length} dari {scopedBlocks.length} petak
-              {!includeArchived && archivedCount > 0 ? ` (${archivedCount} diarsipkan)` : ''}
+            <span className="text-[11px] sm:text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+              {displayedRows.length}/{scopedBlocks.length} petak
+              {!includeArchived && archivedCount > 0 ? ` (${archivedCount} arsip)` : ''}
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="relative">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="relative col-span-2 sm:col-span-1">
               <Search
                 className="w-4 h-4 text-[#57534E] dark:text-[#A4B2A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
@@ -896,8 +1185,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari petani, petak, atau varietas..."
-                className="w-full min-h-[42px] pl-9 pr-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1]"
+                placeholder="Cari petani, petak, varietas..."
+                className="w-full min-h-[40px] pl-9 pr-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1]"
               />
             </div>
 
@@ -911,12 +1200,12 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 onChange={(e) =>
                   setHealthFilter(e.target.value as 'ALL' | 'HIJAU' | 'KUNING' | 'MERAH')
                 }
-                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
-                <option value="ALL">Semua Status Kesehatan</option>
+                <option value="ALL">Semua Status</option>
                 <option value="HIJAU">HIJAU · Optimal</option>
-                <option value="KUNING">KUNING · Perlu Perhatian</option>
-                <option value="MERAH">MERAH · Kritis / OPT</option>
+                <option value="KUNING">KUNING · Perhatian</option>
+                <option value="MERAH">MERAH · Kritis</option>
               </select>
             </div>
 
@@ -928,21 +1217,21 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 id="res-table-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as ResearchSortKey)}
-                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
-                <option value="yield_desc">Urutkan: Hasil 14% Tertinggi</option>
-                <option value="compliance_asc">Urutkan: Kepatuhan Terendah (Prioritas)</option>
-                <option value="hst_desc">Urutkan: Umur Tanaman (HST) Tertua</option>
-                <option value="hpp_asc">Urutkan: HPP/kg Paling Efisien</option>
-                <option value="name_asc">Urutkan: Nama Petani (A–Z)</option>
+                <option value="yield_desc">Urut: Hasil Tertinggi</option>
+                <option value="compliance_asc">Urut: Kepatuhan Terendah</option>
+                <option value="hst_desc">Urut: HST Tertua</option>
+                <option value="hpp_asc">Urut: HPP Paling Efisien</option>
+                <option value="name_asc">Urut: Nama (A–Z)</option>
               </select>
             </div>
           </div>
         </div>
 
         {displayedRows.length === 0 ? (
-          <div className="p-8 text-center space-y-3">
-            <div className="text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+          <div className="p-6 text-center space-y-2.5">
+            <div className="text-xs sm:text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
               {scopedBlocks.length === 0
                 ? 'Belum ada data petak jagung petani aktif yang terdaftar di cloud saat ini.'
                 : 'Tidak ada petani binaan yang sesuai dengan kombinasi filter & pencarian saat ini.'}
@@ -951,7 +1240,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs sm:text-sm font-bold transition-colors"
               >
                 Tampilkan Semua Data
               </button>
@@ -959,34 +1248,132 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           </div>
         ) : (
           <>
-            <div className="px-4 py-2 text-[11px] font-medium text-[#57534E] dark:text-[#A4B2A6] bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] lg:hidden">
-              Geser tabel ke samping untuk melihat seluruh kolom &rarr;
+            {/* Mobile & Tablet Compact Card View — Zero Horizontal Scroll, Paginated */}
+            <div className="lg:hidden divide-y divide-[#E5E2D9] dark:divide-[#27332A]">
+              {pagedPlots.items.map(({ block, hstDays, landClass, metrics, healthLabel }) => {
+                const cultivar = getVarietyCatalogItem(block.variety_code, block.variety_type);
+                const cultivarDisplay = block.variety_name || cultivar.name;
+                const statusColor =
+                  metrics.healthStatus === 'HIJAU'
+                    ? 'text-[#1C5D24] dark:text-[#6EE07E]'
+                    : metrics.healthStatus === 'KUNING'
+                      ? 'text-[#B45309] dark:text-[#FCD34D]'
+                      : 'text-[#9B2226] dark:text-[#FCA5A5]';
+
+                return (
+                  <div key={block.id} className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span className="text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1] break-words">
+                            {block.farmer_name}
+                          </span>
+                          {block.archived && (
+                            <span className="text-[10px] font-bold uppercase text-[#B45309] dark:text-[#FCD34D]">
+                              (Arsip)
+                            </span>
+                          )}
+                          <span className={`text-[11px] font-extrabold ${statusColor}`}>
+                            · {metrics.healthStatus} ({healthLabel})
+                          </span>
+                        </div>
+                        <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 break-words">
+                          {block.block_name} ·{' '}
+                          <span className="font-bold text-[#1C5D24] dark:text-[#6EE07E]">
+                            MT {metrics.activeSeasonNumber}
+                          </span>{' '}
+                          · {block.area_ha} ha · Lahan {landClass}
+                        </div>
+                        <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5 break-words">
+                          {block.village_name} · <span className="font-mono font-semibold">{block.farmer_group_code}</span> ·{' '}
+                          {COHORT_LABELS[block.treatment_cohort]} · {cultivarDisplay} ({hstDays} HST)
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onInspectBlock(block.id)}
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#EEF4EA] dark:hover:bg-[#243027] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] shrink-0 transition-colors"
+                      >
+                        Buka
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5 p-2 rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] text-center tabular-nums">
+                      <div>
+                        <div className="text-[10px] text-[#57534E] dark:text-[#A4B2A6]">Target</div>
+                        <div className="font-mono text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+                          {metrics.targetYieldTonHa.toFixed(1)}t
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-[#57534E] dark:text-[#A4B2A6]">Hasil 14%</div>
+                        <div className="font-mono text-xs font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+                          {metrics.yieldTonHa.toFixed(1)}t
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-[#57534E] dark:text-[#A4B2A6]">Kadar Air</div>
+                        <div className="font-mono text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+                          {metrics.avgMoisturePct > 0 ? `${metrics.avgMoisturePct.toFixed(1)}%` : '—'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-[#57534E] dark:text-[#A4B2A6]">Kepatuhan</div>
+                        <div className="font-mono text-xs font-extrabold text-[#2E7D32] dark:text-[#6EE07E]">
+                          {metrics.compliancePct}%
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] font-mono tabular-nums text-[#57534E] dark:text-[#A4B2A6]">
+                      <span>
+                        N {metrics.complianceBreakdown.nPct}% · P {metrics.complianceBreakdown.pPct}% · K{' '}
+                        {metrics.complianceBreakdown.kPct}%
+                      </span>
+                      <span>
+                        HPP {metrics.hppPerKgDryIdr > 0 ? `${formatIdr(metrics.hppPerKgDryIdr)}/kg` : '—'} · Margin{' '}
+                        <strong
+                          className={
+                            metrics.netMarginIdr >= 0
+                              ? 'text-[#1C5D24] dark:text-[#6EE07E]'
+                              : 'text-[#9B2226] dark:text-[#FCA5A5]'
+                          }
+                        >
+                          {formatIdr(metrics.netMarginIdr)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <div className="overflow-x-auto">
+
+            {/* Desktop Full 12-Column Table */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full min-w-[1040px] text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
-                    <th className="px-4 py-3">Nama Petani / Petak</th>
-                    <th className="px-4 py-3">Desa</th>
-                    <th className="px-4 py-3">Kode Kelompok</th>
-                    <th className="px-4 py-3">Perlakuan</th>
-                    <th className="px-3 py-3 text-center">Lahan</th>
-                    <th className="px-4 py-3">Varietas &amp; HST</th>
-                    <th className="px-4 py-3 text-right">Target Pipilan</th>
-                    <th className="px-4 py-3 text-right">Realisasi</th>
-                    <th className="px-4 py-3 text-right">Kadar Air</th>
-                    <th className="px-4 py-3 text-right">Kepatuhan</th>
-                    <th className="px-4 py-3">Status Kesehatan</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
+                  <tr className="bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
+                    <th className="px-3.5 py-2.5">Nama Petani / Petak</th>
+                    <th className="px-3 py-2.5">Desa</th>
+                    <th className="px-3 py-2.5">Kelompok</th>
+                    <th className="px-3 py-2.5">Perlakuan</th>
+                    <th className="px-2.5 py-2.5 text-center">Lahan</th>
+                    <th className="px-3 py-2.5">Varietas &amp; HST</th>
+                    <th className="px-3 py-2.5 text-right">Target</th>
+                    <th className="px-3 py-2.5 text-right">Realisasi</th>
+                    <th className="px-3 py-2.5 text-right">Kadar Air</th>
+                    <th className="px-3 py-2.5 text-right">Kepatuhan</th>
+                    <th className="px-3 py-2.5">Status Kesehatan</th>
+                    <th className="px-3.5 py-2.5 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] text-sm">
-                  {displayedRows.map(({ block, hstDays, landClass, metrics, healthLabel }) => {
+                <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] text-xs sm:text-sm">
+                  {pagedPlots.items.map(({ block, hstDays, landClass, metrics, healthLabel }) => {
                     const cultivar = getVarietyCatalogItem(block.variety_code, block.variety_type);
                     const cultivarDisplay = block.variety_name || cultivar.name;
                     return (
                       <tr key={block.id} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E]/60">
-                        <td className="px-4 py-3.5 font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap">
+                        <td className="px-3.5 py-2.5 font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap">
                           {block.farmer_name}
                           {block.archived && (
                             <span className="ml-1.5 text-[10px] font-bold uppercase text-[#B45309] dark:text-[#FCD34D]">
@@ -1000,38 +1387,41 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-[#57534E] dark:text-[#A4B2A6] whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-[#57534E] dark:text-[#A4B2A6] whitespace-nowrap">
                           {block.village_name}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap">
+                        <td className="px-3 py-2.5 font-mono text-xs font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap">
                           {block.farmer_group_code}
                         </td>
-                        <td className="px-4 py-3.5 text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] whitespace-nowrap">
                           {COHORT_LABELS[block.treatment_cohort]}
                         </td>
-                        <td className="px-3 py-3.5 text-center font-bold text-[#1C5D24] dark:text-[#6EE07E] whitespace-nowrap">
+                        <td className="px-2.5 py-2.5 text-center font-bold text-[#1C5D24] dark:text-[#6EE07E] whitespace-nowrap">
                           {landClass}
                         </td>
-                        <td className="px-4 py-3.5 text-xs font-semibold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap tabular-nums">
+                        <td className="px-3 py-2.5 text-xs font-semibold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap tabular-nums">
                           {cultivarDisplay}
-                          <div className="text-[11px] font-bold text-[#2E7D32] dark:text-[#6EE07E]">{hstDays} HST</div>
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
-                          {metrics.targetYieldTonHa.toFixed(1)} t/ha
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-bold tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
-                          {metrics.yieldTonHa.toFixed(1)} t/ha
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-semibold tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
-                          {metrics.avgMoisturePct > 0 ? `${metrics.avgMoisturePct.toFixed(1)}%` : '—'}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums whitespace-nowrap">
-                          <div>{metrics.compliancePct}%</div>
-                          <div className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
-                            N {metrics.complianceBreakdown.nPct}% · P {metrics.complianceBreakdown.pPct}% · K {metrics.complianceBreakdown.kPct}%
+                          <div className="text-[11px] font-bold text-[#2E7D32] dark:text-[#6EE07E]">
+                            {hstDays} HST
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap">
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
+                          {metrics.targetYieldTonHa.toFixed(1)} t/ha
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
+                          {metrics.yieldTonHa.toFixed(1)} t/ha
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums whitespace-nowrap text-[#141815] dark:text-[#F1F5F1]">
+                          {metrics.avgMoisturePct > 0 ? `${metrics.avgMoisturePct.toFixed(1)}%` : '—'}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums whitespace-nowrap">
+                          <div>{metrics.compliancePct}%</div>
+                          <div className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                            N {metrics.complianceBreakdown.nPct}% · P {metrics.complianceBreakdown.pPct}% · K{' '}
+                            {metrics.complianceBreakdown.kPct}%
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
                           <span
                             className={`text-xs font-extrabold ${
                               metrics.healthStatus === 'HIJAU'
@@ -1044,11 +1434,11 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                             {metrics.healthStatus} · {healthLabel}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => onInspectBlock(block.id)}
-                            className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] transition-colors"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] transition-colors"
                           >
                             Buka Petak
                           </button>
@@ -1059,6 +1449,34 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Controls for 1,000+ Plots */}
+            {pagedPlots.totalPages > 1 && (
+              <div className="px-3.5 sm:px-5 py-3 border-t border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#131914] flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#A4B2A6]">
+                <span className="tabular-nums font-semibold">
+                  Menampilkan {pagedPlots.startIndex + 1}–{pagedPlots.endIndex} dari {pagedPlots.totalItems} petak · Hal{' '}
+                  {pagedPlots.page} / {pagedPlots.totalPages}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={pagedPlots.page <= 1}
+                    onClick={() => setPlotPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[36px] px-3 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] disabled:opacity-40 font-bold text-[#141815] dark:text-[#F1F5F1] transition-colors"
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pagedPlots.page >= pagedPlots.totalPages}
+                    onClick={() => setPlotPage((p) => Math.min(pagedPlots.totalPages, p + 1))}
+                    className="min-h-[36px] px-3 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] disabled:opacity-40 font-bold text-[#141815] dark:text-[#F1F5F1] transition-colors"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </section>
@@ -1069,16 +1487,16 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           type="button"
           onClick={() => setShowSecurityPanel((v) => !v)}
           aria-expanded={showSecurityPanel}
-          className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors min-w-0"
+          className="w-full px-3.5 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors min-w-0"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <ShieldCheck className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+            <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+              <div className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug">
                 Keamanan &amp; Manajemen Akses Co-Peneliti
               </div>
-              <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] break-words">
-                Ubah password peneliti permanen di server dan kelola izin Co-Admin cloud (/admins)
+              <div className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6] truncate">
+                Password peneliti &amp; izin Co-Admin cloud (/admins)
               </div>
             </div>
           </div>
@@ -1090,7 +1508,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </button>
 
         {showSecurityPanel && (
-          <div className="p-4 sm:p-5 border-t border-[#E5E2D9] dark:border-[#27332A] grid grid-cols-1 lg:grid-cols-2 gap-6 [&>div]:min-w-0">
+          <div className="p-3.5 sm:p-5 border-t border-[#E5E2D9] dark:border-[#27332A] grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 [&>div]:min-w-0">
             {/* Password Change Card */}
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
@@ -1192,7 +1610,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                         })
                         .catch((err) =>
                           setDirectoryError(
-                            err instanceof Error ? err.message : 'Gagal memuat daftar pengguna.'
+                            formatUserFacingFirestoreError(err, 'Gagal memuat daftar pengguna.')
                           )
                         )
                         .finally(() => setDirectoryLoading(false));
@@ -1311,6 +1729,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 };

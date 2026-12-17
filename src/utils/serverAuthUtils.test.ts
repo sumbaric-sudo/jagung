@@ -5,6 +5,7 @@ import {
   isAuthorizedOwnerEmail,
   parseMaxAgeSeconds,
   resolveTrustedClientIp,
+  resolveTrustProxySetting,
   verifyFirebaseIdTokenWithCerts,
 } from './serverAuthUtils';
 
@@ -140,4 +141,24 @@ test('resolveTrustedClientIp sanitizes req.ip without blindly trusting X-Forward
   assert.equal(resolveTrustedClientIp(undefined, '10.0.0.2'), '10.0.0.2');
   assert.equal(resolveTrustedClientIp('1.2.3.4; rm -rf /', undefined), '1.2.3.4f');
   assert.equal(parseMaxAgeSeconds('public, max-age=1800, must-revalidate'), 1800);
+});
+
+test('resolveTrustProxySetting accepts valid proxy configs and safely rejects invalid strings', () => {
+  assert.deepEqual(resolveTrustProxySetting(undefined), { value: false, invalid: false });
+  assert.deepEqual(resolveTrustProxySetting(''), { value: false, invalid: false });
+  assert.deepEqual(resolveTrustProxySetting('false'), { value: false, invalid: false });
+  assert.deepEqual(resolveTrustProxySetting('true'), { value: 1, invalid: false });
+  assert.deepEqual(resolveTrustProxySetting('2'), { value: 2, invalid: false });
+  assert.deepEqual(resolveTrustProxySetting('loopback, 10.0.0.0/8'), {
+    value: 'loopback,10.0.0.0/8',
+    invalid: false,
+  });
+  assert.deepEqual(resolveTrustProxySetting('not-an-ip-string'), {
+    value: false,
+    invalid: true,
+  });
+  assert.deepEqual(resolveTrustProxySetting('10.0.0.1/99'), {
+    value: false,
+    invalid: true,
+  });
 });

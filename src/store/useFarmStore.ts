@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFirebase } from '../firebase/FirebaseContext';
+import { ensureFirestoreNetworkEnabled } from '../firebase/firebaseApp';
+import { isFirestoreOfflineError } from '../firebase/firestoreErrors';
 import {
   deleteBlockInFirestore,
   deleteCashbookInFirestore,
@@ -41,6 +43,7 @@ import type {
 } from '../types/agronomy';
 import { reconcileCloudSnapshot } from '../utils/cloudReconcile';
 import { computeBlockMetrics, getActiveSeasonNumber } from '../utils/farmMetrics';
+import { coordsSignificantlyChanged } from '../utils/locationCoordHelper';
 import { deleteFieldPhoto } from '../utils/fieldPhotoStorage';
 import {
   buildSimulatedForecast,
@@ -179,7 +182,10 @@ function getInitialState(uid?: string | null): AppPersistedState {
           activeTab: parsed.activeTab === 'peneliti' ? 'beranda' : (parsed.activeTab ?? 'beranda'),
           selectedBlockId: safeSelectedId,
           ownedBlockIds,
-          isOffline: parsed.isOffline ?? false,
+          isOffline:
+            typeof navigator !== 'undefined' && navigator.onLine === true
+              ? false
+              : (parsed.isOffline ?? false),
           lastSyncedAt: parsed.lastSyncedAt ?? new Date().toISOString(),
           weather: parsed.weather ?? DEFAULT_WEATHER,
           userCoords: parsed.userCoords ?? null,
@@ -221,6 +227,7 @@ export function useFarmStore() {
   const loadedSessionKeyRef = useRef<string | null>(null);
   const activeUidRef = useRef<string | null>(activeUid);
   const syncingOutboxRef = useRef<boolean>(false);
+  const inFlightBlockSavesRef = useRef<Map<string, Promise<void>>>(new Map());
 
   useEffect(() => {
     if (!authReady) return;
@@ -253,10 +260,12 @@ export function useFarmStore() {
   const applyCloudSnapshot = useCallback(async (uid: string, admin: boolean) => {
     setCloudSyncing(true);
     try {
+      await ensureFirestoreNetworkEnabled();
       const snapshot = await fetchUserCloudFarmData(uid, admin);
       const fetchedIds = snapshot.blocks.map((b) => b.id);
       setCloudBlockIds(fetchedIds);
       setCloudDataTruncated(snapshot.isTruncated);
+      setCloudSyncError(null);
 
       setState((prev) => {
         const reconciled = reconcileCloudSnapshot(prev, snapshot, uid);
@@ -290,7 +299,12 @@ export function useFarmStore() {
         };
       });
     } catch (err) {
-      setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+      if (isFirestoreOfflineError(err) && stateRef.current.blocks.length > 0) {
+        // Offline-first resilience: keep cached plot data usable without alarming the user
+        setCloudSyncError(null);
+      } else {
+        setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+      }
     } finally {
       setCloudSyncing(false);
       setInitialCloudLoaded(true);
@@ -335,17 +349,42 @@ export function useFarmStore() {
       snapshotState: AppPersistedState,
       knownCloud: Set<string>
     ): Promise<boolean> => {
-      if (knownCloud.has(blockId)) return true;
+      const inFlight = inFlightBlockSavesRef.current.get(blockId);
+      if (inFlight) {
+        try {
+          await inFlight;
+        } catch {
+          // If the in-flight create failed, fall through to retry once below
+        }
+        if (cloudBlockIdsRef.current.has(blockId)) {
+          knownCloud.add(blockId);
+          return true;
+        }
+      }
+      if (knownCloud.has(blockId) || cloudBlockIdsRef.current.has(blockId)) {
+        knownCloud.add(blockId);
+        return true;
+      }
       if (!user || !user.emailVerified) return false;
       const parent = snapshotState.blocks.find((b) => b.id === blockId);
       if (!parent) return false;
-      if (parent.ownerUid && parent.ownerUid !== user.uid) return false;
-      await saveBlockToFirestore(parent, user.uid);
-      knownCloud.add(blockId);
-      setCloudBlockIds((prev) => Array.from(new Set([blockId, ...prev])));
-      return true;
+      if (!isFirebaseAdmin && parent.ownerUid && parent.ownerUid !== user.uid) return false;
+      const createOwner = parent.ownerUid || user.uid;
+      const savePromise = saveBlockToFirestore(parent, createOwner);
+      inFlightBlockSavesRef.current.set(blockId, savePromise);
+      try {
+        await savePromise;
+        knownCloud.add(blockId);
+        cloudBlockIdsRef.current.add(blockId);
+        setCloudBlockIds((prev) => Array.from(new Set([blockId, ...prev])));
+        return true;
+      } finally {
+        if (inFlightBlockSavesRef.current.get(blockId) === savePromise) {
+          inFlightBlockSavesRef.current.delete(blockId);
+        }
+      }
     },
-    [user]
+    [user, isFirebaseAdmin]
   );
 
   const flushPendingOutboxToCloud = useCallback(
@@ -375,23 +414,35 @@ export function useFarmStore() {
         try {
           if (item.entity_type === 'block' && item.action === 'create') {
             const blk = snapshotState.blocks.find((b) => b.id === item.payload_id);
-            if (blk) {
-              await saveBlockToFirestore(blk, user.uid);
-              knownCloud.add(blk.id);
-              setCloudBlockIds((prev) => Array.from(new Set([blk.id, ...prev])));
+            if (!blk) {
+              syncedIds.add(item.id);
+              continue;
+            }
+            const ready = await ensureParentBlockInCloud(blk.id, snapshotState, knownCloud);
+            if (ready) {
               syncedIds.add(item.id);
             }
           } else if (item.entity_type === 'block' && item.action === 'update') {
             const blk = snapshotState.blocks.find((b) => b.id === item.payload_id);
-            if (blk) {
-              const ready = await ensureParentBlockInCloud(blk.id, snapshotState, knownCloud);
-              if (ready) {
+            if (!blk) {
+              syncedIds.add(item.id);
+              continue;
+            }
+            const alreadyInCloud = knownCloud.has(blk.id);
+            const ready = await ensureParentBlockInCloud(blk.id, snapshotState, knownCloud);
+            if (ready) {
+              if (alreadyInCloud) {
                 await updateBlockProfileInFirestore(blk, blk.ownerUid ?? user.uid);
                 if (blk.lab_correction) {
-                  await updateBlockLabInFirestore(blk.id, blk.lab_correction);
+                  await updateBlockLabInFirestore(
+                    blk.id,
+                    blk.lab_correction,
+                    blk,
+                    blk.ownerUid ?? user.uid
+                  );
                 }
-                syncedIds.add(item.id);
               }
+              syncedIds.add(item.id);
             }
           } else if (item.entity_type === 'block' && item.action === 'delete') {
             if (knownCloud.has(item.payload_id)) {
@@ -409,29 +460,31 @@ export function useFarmStore() {
               continue;
             }
             const hrv = snapshotState.harvests.find((h) => h.id === item.payload_id);
-            if (hrv) {
-              const ready = await ensureParentBlockInCloud(hrv.block_id, snapshotState, knownCloud);
-              if (ready) {
-                const parent = snapshotState.blocks.find((b) => b.id === hrv.block_id);
-                const cashEntry =
-                  snapshotState.cashbook.find((c) => c.linked_ref_id === hrv.id) ?? {
-                    id: `csh-${hrv.id}`,
-                    block_id: hrv.block_id,
-                    season_number: hrv.season_number ?? 1,
-                    date: hrv.date,
-                    type: 'income' as const,
-                    category: 'harvest' as const,
-                    description: `Panen Jagung (${hrv.gross_weight_kg} kg @ Rp ${hrv.price_per_kg_idr})`,
-                    amount_idr: hrv.gross_revenue_idr,
-                    linked_ref_id: hrv.id,
-                  };
-                if (item.action === 'update') {
-                  await updateHarvestInFirestore(hrv, cashEntry, parent?.ownerUid ?? user.uid);
-                } else {
-                  await saveHarvestToFirestore(hrv, cashEntry, parent?.ownerUid ?? user.uid);
-                }
-                syncedIds.add(item.id);
+            if (!hrv) {
+              syncedIds.add(item.id);
+              continue;
+            }
+            const ready = await ensureParentBlockInCloud(hrv.block_id, snapshotState, knownCloud);
+            if (ready) {
+              const parent = snapshotState.blocks.find((b) => b.id === hrv.block_id);
+              const cashEntry =
+                snapshotState.cashbook.find((c) => c.linked_ref_id === hrv.id) ?? {
+                  id: `csh-${hrv.id}`,
+                  block_id: hrv.block_id,
+                  season_number: hrv.season_number ?? 1,
+                  date: hrv.date,
+                  type: 'income' as const,
+                  category: 'harvest' as const,
+                  description: `Panen Jagung (${hrv.gross_weight_kg} kg @ Rp ${hrv.price_per_kg_idr})`,
+                  amount_idr: hrv.gross_revenue_idr,
+                  linked_ref_id: hrv.id,
+                };
+              if (item.action === 'update') {
+                await updateHarvestInFirestore(hrv, cashEntry, parent?.ownerUid ?? user.uid);
+              } else {
+                await saveHarvestToFirestore(hrv, cashEntry, parent?.ownerUid ?? user.uid);
               }
+              syncedIds.add(item.id);
             }
           } else if (item.entity_type === 'fertilization') {
             if (item.action === 'delete') {
@@ -442,22 +495,24 @@ export function useFarmStore() {
               continue;
             }
             const frt = snapshotState.fertilizations.find((f) => f.id === item.payload_id);
-            if (frt) {
-              const ready = await ensureParentBlockInCloud(frt.block_id, snapshotState, knownCloud);
-              if (ready) {
-                const parent = snapshotState.blocks.find((b) => b.id === frt.block_id);
-                const cashEntries = snapshotState.cashbook.filter((c) => c.linked_ref_id === frt.id);
-                if (item.action === 'update') {
-                  await updateFertilizationInFirestore(
-                    frt,
-                    cashEntries,
-                    parent?.ownerUid ?? user.uid
-                  );
-                } else {
-                  await saveFertilizationToFirestore(frt, cashEntries, parent?.ownerUid ?? user.uid);
-                }
-                syncedIds.add(item.id);
+            if (!frt) {
+              syncedIds.add(item.id);
+              continue;
+            }
+            const ready = await ensureParentBlockInCloud(frt.block_id, snapshotState, knownCloud);
+            if (ready) {
+              const parent = snapshotState.blocks.find((b) => b.id === frt.block_id);
+              const cashEntries = snapshotState.cashbook.filter((c) => c.linked_ref_id === frt.id);
+              if (item.action === 'update') {
+                await updateFertilizationInFirestore(
+                  frt,
+                  cashEntries,
+                  parent?.ownerUid ?? user.uid
+                );
+              } else {
+                await saveFertilizationToFirestore(frt, cashEntries, parent?.ownerUid ?? user.uid);
               }
+              syncedIds.add(item.id);
             }
           } else if (item.entity_type === 'cashbook') {
             if (item.action === 'delete') {
@@ -468,17 +523,19 @@ export function useFarmStore() {
               continue;
             }
             const entry = snapshotState.cashbook.find((c) => c.id === item.payload_id);
-            if (entry) {
-              const ready = await ensureParentBlockInCloud(entry.block_id, snapshotState, knownCloud);
-              if (ready) {
-                const parent = snapshotState.blocks.find((b) => b.id === entry.block_id);
-                if (item.action === 'update') {
-                  await updateCashbookInFirestore(entry, parent?.ownerUid ?? user.uid);
-                } else {
-                  await saveCashbookToFirestore(entry, parent?.ownerUid ?? user.uid);
-                }
-                syncedIds.add(item.id);
+            if (!entry) {
+              syncedIds.add(item.id);
+              continue;
+            }
+            const ready = await ensureParentBlockInCloud(entry.block_id, snapshotState, knownCloud);
+            if (ready) {
+              const parent = snapshotState.blocks.find((b) => b.id === entry.block_id);
+              if (item.action === 'update') {
+                await updateCashbookInFirestore(entry, parent?.ownerUid ?? user.uid);
+              } else {
+                await saveCashbookToFirestore(entry, parent?.ownerUid ?? user.uid);
               }
+              syncedIds.add(item.id);
             }
           } else if (item.entity_type === 'diagnostic') {
             if (item.action === 'delete') {
@@ -489,17 +546,19 @@ export function useFarmStore() {
               continue;
             }
             const diag = snapshotState.diagnostics.find((d) => d.id === item.payload_id);
-            if (diag) {
-              const ready = await ensureParentBlockInCloud(diag.block_id, snapshotState, knownCloud);
-              if (ready) {
-                const parent = snapshotState.blocks.find((b) => b.id === diag.block_id);
-                if (item.action === 'update') {
-                  await updateDiagnosticInFirestore(diag, parent?.ownerUid ?? user.uid);
-                } else {
-                  await saveDiagnosticToFirestore(diag, parent?.ownerUid ?? user.uid);
-                }
-                syncedIds.add(item.id);
+            if (!diag) {
+              syncedIds.add(item.id);
+              continue;
+            }
+            const ready = await ensureParentBlockInCloud(diag.block_id, snapshotState, knownCloud);
+            if (ready) {
+              const parent = snapshotState.blocks.find((b) => b.id === diag.block_id);
+              if (item.action === 'update') {
+                await updateDiagnosticInFirestore(diag, parent?.ownerUid ?? user.uid);
+              } else {
+                await saveDiagnosticToFirestore(diag, parent?.ownerUid ?? user.uid);
               }
+              syncedIds.add(item.id);
             }
           }
         } catch (err) {
@@ -597,7 +656,8 @@ export function useFarmStore() {
       rainfall7d: number,
       dryDays: number,
       coords?: UserCoordinates | null,
-      extras?: WeatherForecastExtras
+      extras?: WeatherForecastExtras,
+      overrideBlockId?: string
     ) => {
       const resolvedExtras = extras?.forecast_days?.length
         ? extras
@@ -613,30 +673,41 @@ export function useFarmStore() {
         updated_at: new Date().toISOString(),
       };
       const snapshotBefore = stateRef.current;
-      const targetId = snapshotBefore.selectedBlockId;
+      const targetId = overrideBlockId || snapshotBefore.selectedBlockId;
 
-      setState((prev) => ({
-        ...prev,
-        weather: {
-          status,
-          rainfall_7d_mm: rainfall7d,
-          dry_days_consecutive: dryDays,
-          ...resolvedExtras,
-        },
-        userCoords: coords !== undefined ? coords : prev.userCoords,
-        blocks: prev.blocks.map((b) =>
-          b.id === prev.selectedBlockId ? { ...b, last_weather: weatherSnap } : b
-        ),
-      }));
+      setState((prev) => {
+        const resolvedBlockId = overrideBlockId || prev.selectedBlockId;
+        return {
+          ...prev,
+          weather: {
+            status,
+            rainfall_7d_mm: rainfall7d,
+            dry_days_consecutive: dryDays,
+            ...resolvedExtras,
+          },
+          userCoords: coords !== undefined ? coords : prev.userCoords,
+          blocks: prev.blocks.map((b) =>
+            b.id === resolvedBlockId ? { ...b, last_weather: weatherSnap } : b
+          ),
+        };
+      });
 
+      const targetBlock = snapshotBefore.blocks.find((b) => b.id === targetId);
+      const browserOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
       if (
         !snapshotBefore.isOffline &&
+        browserOnline &&
         user &&
         user.emailVerified &&
         targetId &&
         cloudBlockIdsRef.current.has(targetId)
       ) {
-        void updateBlockWeatherInFirestore(targetId, weatherSnap).catch(() => {
+        void updateBlockWeatherInFirestore(
+          targetId,
+          weatherSnap,
+          targetBlock,
+          targetBlock?.ownerUid ?? user.uid
+        ).catch(() => {
           // Non-blocking weather snapshot sync
         });
       }
@@ -646,39 +717,64 @@ export function useFarmStore() {
 
   const lastWeatherAttemptRef = useRef<Record<string, number>>({});
 
-  const refreshWeatherNow = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
-    const current = stateRef.current;
-    if (current.isOffline) {
-      return { ok: false, error: 'Mode offline aktif.' };
-    }
-    const activeBlock =
-      current.blocks.find((b) => b.id === current.selectedBlockId) ?? current.blocks[0];
-    const lat = activeBlock?.center_lat ?? current.userCoords?.lat ?? null;
-    const lng = activeBlock?.center_lng ?? current.userCoords?.lng ?? null;
-    if (lat === null || lng === null) {
-      return { ok: false, error: 'Koordinat GPS kebun belum disetel.' };
-    }
-    try {
-      const snap = await fetchOpenMeteoWeather(lat, lng);
-      setWeatherCondition(
-        snap.status,
-        snap.rainfall_7d_mm,
-        snap.dry_days_consecutive,
-        { lat, lng },
-        {
-          forecast_days: snap.forecast_days,
-          forecast_48h_mm: snap.forecast_48h_mm,
-          drying_window_label: snap.drying_window_label,
+  const refreshWeatherNow = useCallback(
+    async (
+      overrideCoords?: UserCoordinates,
+      overrideBlockId?: string
+    ): Promise<{
+      ok: boolean;
+      status?: WeatherWindowStatus;
+      rainfall7d?: number;
+      dryDays?: number;
+      error?: string;
+    }> => {
+      const current = stateRef.current;
+      if (current.isOffline) {
+        return { ok: false, error: 'Mode offline aktif.' };
+      }
+      const targetBlock =
+        (overrideBlockId ? current.blocks.find((b) => b.id === overrideBlockId) : undefined) ??
+        current.blocks.find((b) => b.id === current.selectedBlockId) ??
+        current.blocks[0];
+      const lat = overrideCoords?.lat ?? targetBlock?.center_lat ?? current.userCoords?.lat ?? null;
+      const lng = overrideCoords?.lng ?? targetBlock?.center_lng ?? current.userCoords?.lng ?? null;
+      if (lat === null || lng === null) {
+        return { ok: false, error: 'Koordinat lokasi lahan belum disetel.' };
+      }
+      try {
+        const snap = await fetchOpenMeteoWeather(lat, lng);
+        const resolvedBlockId = overrideBlockId ?? targetBlock?.id;
+        if (resolvedBlockId) {
+          lastWeatherAttemptRef.current[`${resolvedBlockId}:${lat.toFixed(4)},${lng.toFixed(4)}`] =
+            Date.now();
         }
-      );
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : 'Gagal memperbarui cuaca otomatis.',
-      };
-    }
-  }, [setWeatherCondition]);
+        setWeatherCondition(
+          snap.status,
+          snap.rainfall_7d_mm,
+          snap.dry_days_consecutive,
+          { lat, lng },
+          {
+            forecast_days: snap.forecast_days,
+            forecast_48h_mm: snap.forecast_48h_mm,
+            drying_window_label: snap.drying_window_label,
+          },
+          resolvedBlockId
+        );
+        return {
+          ok: true,
+          status: snap.status,
+          rainfall7d: snap.rainfall_7d_mm,
+          dryDays: snap.dry_days_consecutive,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal memperbarui cuaca otomatis.',
+        };
+      }
+    },
+    [setWeatherCondition]
+  );
 
   useEffect(() => {
     const activeBlock =
@@ -689,11 +785,12 @@ export function useFarmStore() {
     if (lat === null || lng === null) return;
     if (!isWeatherSnapshotStale(activeBlock.last_weather?.updated_at)) return;
 
-    const lastTry = lastWeatherAttemptRef.current[activeBlock.id] ?? 0;
+    const attemptKey = `${activeBlock.id}:${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const lastTry = lastWeatherAttemptRef.current[attemptKey] ?? 0;
     if (Date.now() - lastTry < 5 * 60 * 1000) return;
-    lastWeatherAttemptRef.current[activeBlock.id] = Date.now();
+    lastWeatherAttemptRef.current[attemptKey] = Date.now();
 
-    void refreshWeatherNow();
+    void refreshWeatherNow({ lat, lng }, activeBlock.id);
   }, [
     state.selectedBlockId,
     state.isOffline,
@@ -717,11 +814,14 @@ export function useFarmStore() {
       setCloudSyncing(true);
       void (async () => {
         try {
+          await ensureFirestoreNetworkEnabled();
           if (pendingItems.length > 0) {
             const { syncedIds, lastError } = await flushPendingOutboxToCloud(pendingItems, current);
             markOutboxItemsSynced(syncedIds);
             if (lastError) {
               setCloudSyncError(lastError);
+            } else {
+              setCloudSyncError(null);
             }
           }
           await applyCloudSnapshot(user.uid, isFirebaseAdmin);
@@ -847,19 +947,40 @@ export function useFarmStore() {
       });
 
       if (!wasOffline && user && user.emailVerified) {
-        void saveBlockToFirestore(newBlock, user.uid)
+        const savePromise = saveBlockToFirestore(newBlock, user.uid);
+        inFlightBlockSavesRef.current.set(newId, savePromise);
+        void savePromise
           .then(() => {
+            cloudBlockIdsRef.current.add(newId);
             setCloudBlockIds((prev) => Array.from(new Set([newId, ...prev])));
             markOutboxItemsSynced(new Set([outboxId]));
           })
           .catch((err) => {
             setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          })
+          .finally(() => {
+            if (inFlightBlockSavesRef.current.get(newId) === savePromise) {
+              inFlightBlockSavesRef.current.delete(newId);
+            }
           });
+      }
+
+      if (
+        !wasOffline &&
+        typeof newBlock.center_lat === 'number' &&
+        typeof newBlock.center_lng === 'number' &&
+        Number.isFinite(newBlock.center_lat) &&
+        Number.isFinite(newBlock.center_lng)
+      ) {
+        void refreshWeatherNow(
+          { lat: newBlock.center_lat, lng: newBlock.center_lng },
+          newId
+        );
       }
 
       return newId;
     },
-    [user, markOutboxItemsSynced]
+    [user, markOutboxItemsSynced, refreshWeatherNow]
   );
 
   const updateBlockProfile = useCallback(
@@ -871,6 +992,11 @@ export function useFarmStore() {
       const updatedBlock: BlockProfile = {
         ...existingBlock,
         ...updates,
+        ownerUid: existingBlock.ownerUid ?? (user?.emailVerified ? user.uid : undefined),
+      };
+      const snapshotWithUpdated: AppPersistedState = {
+        ...snapshotBefore,
+        blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
       };
       const outboxId = makeUniqueId('ob');
       const wasOffline = snapshotBefore.isOffline;
@@ -899,20 +1025,126 @@ export function useFarmStore() {
 
       if (!wasOffline && user && user.emailVerified) {
         void (async () => {
+          await ensureFirestoreNetworkEnabled();
           const knownCloud = new Set(cloudBlockIdsRef.current);
-          const ready = await ensureParentBlockInCloud(blockId, snapshotBefore, knownCloud);
+          const alreadyInCloud = knownCloud.has(blockId);
+          const ready = await ensureParentBlockInCloud(blockId, snapshotWithUpdated, knownCloud);
           if (!ready) return;
-          await updateBlockProfileInFirestore(
-            updatedBlock,
-            updatedBlock.ownerUid ?? user.uid
-          );
+          if (alreadyInCloud) {
+            await updateBlockProfileInFirestore(
+              updatedBlock,
+              updatedBlock.ownerUid ?? user.uid
+            );
+          }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
           setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
         });
       }
+
+      if (
+        !wasOffline &&
+        coordsSignificantlyChanged(
+          existingBlock.center_lat,
+          existingBlock.center_lng,
+          updates.center_lat,
+          updates.center_lng
+        ) &&
+        updates.center_lat !== null &&
+        updates.center_lng !== null
+      ) {
+        void refreshWeatherNow(
+          { lat: updates.center_lat, lng: updates.center_lng },
+          blockId
+        );
+      }
     },
-    [user, ensureParentBlockInCloud, markOutboxItemsSynced]
+    [user, ensureParentBlockInCloud, markOutboxItemsSynced, refreshWeatherNow]
+  );
+
+  const syncBlockLocationAndWeather = useCallback(
+    async (
+      coords: UserCoordinates,
+      overrideBlockId?: string
+    ): Promise<{
+      ok: boolean;
+      status?: WeatherWindowStatus;
+      rainfall7d?: number;
+      dryDays?: number;
+      error?: string;
+    }> => {
+      const snapshotBefore = stateRef.current;
+      const targetBlock =
+        (overrideBlockId
+          ? snapshotBefore.blocks.find((b) => b.id === overrideBlockId)
+          : undefined) ??
+        snapshotBefore.blocks.find((b) => b.id === snapshotBefore.selectedBlockId) ??
+        snapshotBefore.blocks[0];
+
+      if (targetBlock) {
+        const updatedBlock: BlockProfile = {
+          ...targetBlock,
+          center_lat: coords.lat,
+          center_lng: coords.lng,
+          ownerUid: targetBlock.ownerUid ?? (user?.emailVerified ? user.uid : undefined),
+        };
+        const snapshotWithUpdated: AppPersistedState = {
+          ...snapshotBefore,
+          blocks: snapshotBefore.blocks.map((b) => (b.id === targetBlock.id ? updatedBlock : b)),
+        };
+        const outboxId = makeUniqueId('ob');
+        const wasOffline = snapshotBefore.isOffline;
+
+        setState((prev) => {
+          const outboxEntry: OutboxItem = {
+            id: outboxId,
+            entity_type: 'block',
+            action: 'update',
+            payload_id: targetBlock.id,
+            summary: `Pembaruan koordinat peta lahan: ${targetBlock.block_name} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
+            created_at: new Date().toISOString(),
+            status: 'pending',
+          };
+          return {
+            ...prev,
+            userCoords: coords,
+            blocks: prev.blocks.map((b) => (b.id === targetBlock.id ? updatedBlock : b)),
+            outbox: [outboxEntry, ...prev.outbox],
+          };
+        });
+
+        if (!wasOffline && user && user.emailVerified) {
+          void (async () => {
+            await ensureFirestoreNetworkEnabled();
+            const knownCloud = new Set(cloudBlockIdsRef.current);
+            const alreadyInCloud = knownCloud.has(targetBlock.id);
+            const ready = await ensureParentBlockInCloud(
+              targetBlock.id,
+              snapshotWithUpdated,
+              knownCloud
+            );
+            if (!ready) return;
+            if (alreadyInCloud) {
+              await updateBlockProfileInFirestore(
+                updatedBlock,
+                updatedBlock.ownerUid ?? user.uid
+              );
+            }
+            markOutboxItemsSynced(new Set([outboxId]));
+          })().catch((err) => {
+            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          });
+        }
+      } else {
+        setState((prev) => ({
+          ...prev,
+          userCoords: coords,
+        }));
+      }
+
+      return refreshWeatherNow(coords, targetBlock?.id);
+    },
+    [user, ensureParentBlockInCloud, markOutboxItemsSynced, refreshWeatherNow]
   );
 
   const updateBlockLabCorrection = useCallback(
@@ -920,6 +1152,20 @@ export function useFarmStore() {
       const outboxId = makeUniqueId('ob');
       const wasOffline = stateRef.current.isOffline;
       const snapshotBefore = stateRef.current;
+      const existingBlock = snapshotBefore.blocks.find((b) => b.id === blockId);
+      const updatedBlock = existingBlock
+        ? {
+            ...existingBlock,
+            lab_correction: lab,
+            ownerUid: existingBlock.ownerUid ?? (user?.emailVerified ? user.uid : undefined),
+          }
+        : undefined;
+      const snapshotWithUpdated: AppPersistedState = updatedBlock
+        ? {
+            ...snapshotBefore,
+            blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
+          }
+        : snapshotBefore;
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -940,10 +1186,19 @@ export function useFarmStore() {
 
       if (!wasOffline && user && user.emailVerified) {
         void (async () => {
+          await ensureFirestoreNetworkEnabled();
           const knownCloud = new Set(cloudBlockIdsRef.current);
-          const ready = await ensureParentBlockInCloud(blockId, snapshotBefore, knownCloud);
+          const alreadyInCloud = knownCloud.has(blockId);
+          const ready = await ensureParentBlockInCloud(blockId, snapshotWithUpdated, knownCloud);
           if (!ready) return;
-          await updateBlockLabInFirestore(blockId, lab);
+          if (alreadyInCloud) {
+            await updateBlockLabInFirestore(
+              blockId,
+              lab,
+              updatedBlock,
+              updatedBlock?.ownerUid ?? user.uid
+            );
+          }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
           setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
@@ -989,6 +1244,11 @@ export function useFarmStore() {
         variety_name: params.varietyName,
         active_season: nextSeason,
         season_archives: [archiveEntry, ...(existingBlock.season_archives ?? [])].slice(0, 25),
+        ownerUid: existingBlock.ownerUid ?? (user?.emailVerified ? user.uid : undefined),
+      };
+      const snapshotWithUpdated: AppPersistedState = {
+        ...snapshotBefore,
+        blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
       };
 
       const outboxId = makeUniqueId('ob');
@@ -1013,10 +1273,14 @@ export function useFarmStore() {
 
       if (!wasOffline && user && user.emailVerified) {
         void (async () => {
+          await ensureFirestoreNetworkEnabled();
           const knownCloud = new Set(cloudBlockIdsRef.current);
-          const ready = await ensureParentBlockInCloud(blockId, snapshotBefore, knownCloud);
+          const alreadyInCloud = knownCloud.has(blockId);
+          const ready = await ensureParentBlockInCloud(blockId, snapshotWithUpdated, knownCloud);
           if (!ready) return;
-          await updateBlockProfileInFirestore(updatedBlock, updatedBlock.ownerUid ?? user.uid);
+          if (alreadyInCloud) {
+            await updateBlockProfileInFirestore(updatedBlock, updatedBlock.ownerUid ?? user.uid);
+          }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
           setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
@@ -1033,6 +1297,16 @@ export function useFarmStore() {
       if (!existingBlock || existingBlock.archived) return;
 
       const archivedAt = new Date().toISOString().slice(0, 10);
+      const updatedBlock: BlockProfile = {
+        ...existingBlock,
+        archived: true,
+        archived_at: archivedAt,
+        ownerUid: existingBlock.ownerUid ?? (user?.emailVerified ? user.uid : undefined),
+      };
+      const snapshotWithUpdated: AppPersistedState = {
+        ...snapshotBefore,
+        blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
+      };
       const outboxId = makeUniqueId('ob');
       const wasOffline = snapshotBefore.isOffline;
 
@@ -1063,15 +1337,29 @@ export function useFarmStore() {
         };
       });
 
-      if (!wasOffline && user && user.emailVerified && cloudBlockIdsRef.current.has(blockId)) {
-        void updateBlockArchiveInFirestore(blockId, true, archivedAt)
-          .then(() => markOutboxItemsSynced(new Set([outboxId])))
-          .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
-          });
+      if (!wasOffline && user && user.emailVerified) {
+        void (async () => {
+          await ensureFirestoreNetworkEnabled();
+          const knownCloud = new Set(cloudBlockIdsRef.current);
+          const alreadyInCloud = knownCloud.has(blockId);
+          const ready = await ensureParentBlockInCloud(blockId, snapshotWithUpdated, knownCloud);
+          if (!ready) return;
+          if (alreadyInCloud) {
+            await updateBlockArchiveInFirestore(
+              blockId,
+              true,
+              archivedAt,
+              updatedBlock,
+              updatedBlock.ownerUid ?? user.uid
+            );
+          }
+          markOutboxItemsSynced(new Set([outboxId]));
+        })().catch((err) => {
+          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+        });
       }
     },
-    [user, markOutboxItemsSynced]
+    [user, ensureParentBlockInCloud, markOutboxItemsSynced]
   );
 
   const restoreBlock = useCallback(
@@ -1080,6 +1368,16 @@ export function useFarmStore() {
       const existingBlock = snapshotBefore.blocks.find((b) => b.id === blockId);
       if (!existingBlock || !existingBlock.archived) return;
 
+      const updatedBlock: BlockProfile = {
+        ...existingBlock,
+        archived: false,
+        archived_at: undefined,
+        ownerUid: existingBlock.ownerUid ?? (user?.emailVerified ? user.uid : undefined),
+      };
+      const snapshotWithUpdated: AppPersistedState = {
+        ...snapshotBefore,
+        blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
+      };
       const outboxId = makeUniqueId('ob');
       const wasOffline = snapshotBefore.isOffline;
 
@@ -1109,15 +1407,29 @@ export function useFarmStore() {
         };
       });
 
-      if (!wasOffline && user && user.emailVerified && cloudBlockIdsRef.current.has(blockId)) {
-        void updateBlockArchiveInFirestore(blockId, false, null)
-          .then(() => markOutboxItemsSynced(new Set([outboxId])))
-          .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
-          });
+      if (!wasOffline && user && user.emailVerified) {
+        void (async () => {
+          await ensureFirestoreNetworkEnabled();
+          const knownCloud = new Set(cloudBlockIdsRef.current);
+          const alreadyInCloud = knownCloud.has(blockId);
+          const ready = await ensureParentBlockInCloud(blockId, snapshotWithUpdated, knownCloud);
+          if (!ready) return;
+          if (alreadyInCloud) {
+            await updateBlockArchiveInFirestore(
+              blockId,
+              false,
+              null,
+              updatedBlock,
+              updatedBlock.ownerUid ?? user.uid
+            );
+          }
+          markOutboxItemsSynced(new Set([outboxId]));
+        })().catch((err) => {
+          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+        });
       }
     },
-    [user, markOutboxItemsSynced]
+    [user, ensureParentBlockInCloud, markOutboxItemsSynced]
   );
 
   const deleteBlock = useCallback(
@@ -1889,6 +2201,7 @@ export function useFarmStore() {
     setSelectedBlockId,
     setWeatherCondition,
     refreshWeatherNow,
+    syncBlockLocationAndWeather,
     toggleOfflineMode,
     syncOutboxNow,
     backupBlockToCloud,

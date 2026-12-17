@@ -126,17 +126,11 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
       </div>
 
       {/* Researched Variety Agronomic Profile (Strengths & Weaknesses) */}
-      <div className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#F4F3EE] dark:bg-[#131914] p-3.5 space-y-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="space-y-0.5 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E]">
-              <Sprout className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="break-words">{activeVariety.name}</span>
-            </div>
-            <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums break-words">
-              {activeVariety.producer} · Panen {activeVariety.harvestDaysRange} ·{' '}
-              {activeVariety.potentialLabel} · Split {activeVariety.splitsRecommended}×
-            </div>
+      <div className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#F4F3EE] dark:bg-[#131914] p-3 sm:p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] min-w-0">
+            <Sprout className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{activeVariety.name}</span>
           </div>
 
           <button
@@ -145,14 +139,52 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
             aria-expanded={detailsOpen}
             className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
           >
-            <span>{detailsOpen ? 'Tutup Karakteristik' : 'Keunggulan & Kelemahan'}</span>
+            <span className="sm:hidden">{detailsOpen ? 'Tutup' : 'Detail'}</span>
+            <span className="hidden sm:inline">
+              {detailsOpen ? 'Tutup Karakteristik' : 'Keunggulan & Kelemahan'}
+            </span>
             {detailsOpen ? (
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             )}
           </button>
         </div>
+
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] text-[11px] tabular-nums">
+          <div className="min-w-0">
+            <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E] dark:text-[#A4B2A6]">
+              Produsen
+            </dt>
+            <dd className="font-bold text-[#141815] dark:text-[#F1F5F1] truncate mt-0.5">
+              {activeVariety.producer}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E] dark:text-[#A4B2A6]">
+              Umur Panen
+            </dt>
+            <dd className="font-bold text-[#141815] dark:text-[#F1F5F1] truncate mt-0.5">
+              {activeVariety.harvestDaysRange}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E] dark:text-[#A4B2A6]">
+              Potensi (14% KA)
+            </dt>
+            <dd className="font-bold text-[#1C5D24] dark:text-[#6EE07E] truncate mt-0.5">
+              {activeVariety.potentialTonHa.toFixed(1).replace('.', ',')} ton/ha
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E] dark:text-[#A4B2A6]">
+              Jadwal Split
+            </dt>
+            <dd className="font-bold text-[#141815] dark:text-[#F1F5F1] truncate mt-0.5">
+              {activeVariety.splitsRecommended}× aplikasi
+            </dd>
+          </div>
+        </dl>
 
         {(detailsOpen || !compact) && detailsOpen && (
           <div className="pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-2.5 text-xs">

@@ -493,6 +493,8 @@ export interface ResearchFilter {
   village_name: string;
   farmer_group_code: string;
   treatment_cohort: 'ALL' | TreatmentCohort;
+  planting_year?: string;
+  season_number?: number;
 }
 
 export interface ResearchBlockRow {
@@ -531,6 +533,12 @@ export interface ResearchAggregationResult {
   rows: ResearchBlockRow[];
 }
 
+function getDateYearPrefix(value?: string): string | null {
+  if (!value) return null;
+  const match = value.trim().match(/^(\d{4})/);
+  return match ? match[1] : null;
+}
+
 export function aggregateResearchMetrics(
   blocks: BlockProfile[],
   harvests: HarvestLog[],
@@ -540,16 +548,79 @@ export function aggregateResearchMetrics(
   filter: ResearchFilter,
   referenceDate: string = new Date().toISOString().slice(0, 10)
 ): ResearchAggregationResult {
-  const filteredBlocks = blocks.filter((b) => {
-    if (filter.village_name !== 'ALL' && b.village_name !== filter.village_name) return false;
-    if (filter.farmer_group_code !== 'ALL' && b.farmer_group_code !== filter.farmer_group_code)
-      return false;
-    if (filter.treatment_cohort !== 'ALL' && b.treatment_cohort !== filter.treatment_cohort)
-      return false;
-    return true;
-  });
+  const targetYear =
+    filter.planting_year && filter.planting_year !== 'ALL' ? filter.planting_year : undefined;
+  const targetSeason =
+    typeof filter.season_number === 'number' && filter.season_number >= 1
+      ? Math.floor(filter.season_number)
+      : undefined;
 
-  const rows: ResearchBlockRow[] = filteredBlocks.map((block) => {
+  const resolvedEntries: Array<{ block: BlockProfile; seasonNumber: number }> = [];
+
+  for (const b of blocks) {
+    if (filter.village_name !== 'ALL' && b.village_name !== filter.village_name) continue;
+    if (filter.farmer_group_code !== 'ALL' && b.farmer_group_code !== filter.farmer_group_code)
+      continue;
+    if (filter.treatment_cohort !== 'ALL' && b.treatment_cohort !== filter.treatment_cohort)
+      continue;
+
+    const activeSeason = getActiveSeasonNumber(b);
+    const activeYear = getDateYearPrefix(b.planting_date) ?? getDateYearPrefix(b.created_at);
+    const archives = b.season_archives ?? [];
+
+    if (targetSeason !== undefined) {
+      if (activeSeason === targetSeason) {
+        if (!targetYear || activeYear === targetYear) {
+          resolvedEntries.push({ block: b, seasonNumber: activeSeason });
+        }
+        continue;
+      }
+      const matchedArchive = archives.find((a) => a.season_number === targetSeason);
+      if (matchedArchive) {
+        const archiveYear = getDateYearPrefix(matchedArchive.planting_date) ?? activeYear;
+        if (!targetYear || archiveYear === targetYear) {
+          resolvedEntries.push({
+            block: {
+              ...b,
+              planting_date: matchedArchive.planting_date || b.planting_date,
+              variety_type: matchedArchive.variety_type || b.variety_type,
+              variety_code: matchedArchive.variety_code ?? b.variety_code,
+              variety_name: matchedArchive.variety_name ?? b.variety_name,
+            },
+            seasonNumber: matchedArchive.season_number,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (targetYear) {
+      if (activeYear === targetYear) {
+        resolvedEntries.push({ block: b, seasonNumber: activeSeason });
+        continue;
+      }
+      const matchedArchive = [...archives]
+        .sort((x, y) => y.season_number - x.season_number)
+        .find((a) => (getDateYearPrefix(a.planting_date) ?? activeYear) === targetYear);
+      if (matchedArchive) {
+        resolvedEntries.push({
+          block: {
+            ...b,
+            planting_date: matchedArchive.planting_date || b.planting_date,
+            variety_type: matchedArchive.variety_type || b.variety_type,
+            variety_code: matchedArchive.variety_code ?? b.variety_code,
+            variety_name: matchedArchive.variety_name ?? b.variety_name,
+          },
+          seasonNumber: matchedArchive.season_number,
+        });
+      }
+      continue;
+    }
+
+    resolvedEntries.push({ block: b, seasonNumber: activeSeason });
+  }
+
+  const rows: ResearchBlockRow[] = resolvedEntries.map(({ block, seasonNumber }) => {
     const plan = calculateCornFertilizationPlan(block, { referenceDate });
     const metrics = computeBlockMetrics(
       block,
@@ -557,7 +628,7 @@ export function aggregateResearchMetrics(
       fertilizations,
       cashbook,
       diagnostics,
-      referenceDate
+      { referenceDate, seasonNumber }
     );
     const healthLabel =
       metrics.healthStatus === 'HIJAU'
@@ -576,7 +647,7 @@ export function aggregateResearchMetrics(
   });
 
   const totalAreaHa =
-    Math.round(filteredBlocks.reduce((s, b) => s + b.area_ha, 0) * 100) / 100;
+    Math.round(resolvedEntries.reduce((s, e) => s + e.block.area_ha, 0) * 100) / 100;
   const avgYieldTonHa =
     rows.length > 0
       ? Math.round((rows.reduce((s, r) => s + r.metrics.yieldTonHa, 0) / rows.length) * 100) / 100
@@ -595,12 +666,12 @@ export function aggregateResearchMetrics(
       ? Math.round(rows.reduce((s, r) => s + r.metrics.compliancePct, 0) / rows.length)
       : 0;
 
-  const blockMap = new Map(filteredBlocks.map((b) => [b.id, b]));
+  const blockSeasonMap = new Map(resolvedEntries.map((e) => [e.block.id, e]));
   const criticalOptReports: ResearchAggregationResult['criticalOptReports'] = [];
   diagnostics.forEach((rep) => {
-    const blk = blockMap.get(rep.block_id);
-    if (!blk) return;
-    if (getRecordSeason(rep) !== getActiveSeasonNumber(blk)) return;
+    const entry = blockSeasonMap.get(rep.block_id);
+    if (!entry) return;
+    if (getRecordSeason(rep) !== entry.seasonNumber) return;
     if (rep.resolution_status === 'resolved') return;
     const isCritical =
       rep.severity_level === 'critical' ||
@@ -610,7 +681,7 @@ export function aggregateResearchMetrics(
     if (isCritical) {
       criticalOptReports.push({
         report: rep,
-        block: blk,
+        block: entry.block,
         symptomTitle: rep.condition_title || 'OPT Kritis Jagung',
       });
     }
@@ -655,7 +726,7 @@ export function aggregateResearchMetrics(
   });
 
   return {
-    totalFarmers: filteredBlocks.length,
+    totalFarmers: resolvedEntries.length,
     totalAreaHa,
     avgYieldTonHa,
     avgMoisturePct,

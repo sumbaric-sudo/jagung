@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Download, Printer, X } from 'lucide-react';
+import { Check, Copy, Download, FileDown, X } from 'lucide-react';
 import type {
   BlockMetrics,
   BlockProfile,
@@ -12,6 +12,7 @@ import {
   buildFarmerSeasonCsv,
   buildWhatsAppSeasonSummary,
 } from '../../utils/reportExport';
+import { downloadFarmerSeasonPdf } from '../../utils/pdfReportGenerator';
 import { BrandEmblem } from '../BrandLogo';
 
 interface SeasonReportActionsProps {
@@ -36,6 +37,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
   seasonCashbook,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<{ ok: boolean; message: string } | null>(null);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
 
   const summaryText = useMemo(
@@ -83,9 +85,22 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handlePrint = () => {
-    if (typeof window !== 'undefined' && typeof window.print === 'function') {
-      window.print();
+  const handleDownloadPdf = () => {
+    const res = downloadFarmerSeasonPdf({
+      block,
+      seasonNumber,
+      hstDays,
+      phaseLabel,
+      metrics,
+      economics,
+      seasonHarvests,
+      seasonCashbook,
+    });
+    if (res.ok) {
+      setPdfNotice({ ok: true, message: `PDF terunduh: ${res.filename}` });
+      setTimeout(() => setPdfNotice(null), 4000);
+    } else {
+      setPdfNotice({ ok: false, message: res.error });
     }
   };
 
@@ -93,41 +108,51 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
 
   return (
     <>
-      <div className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] px-4 sm:px-5 py-3.5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
-              Laporan &amp; Ekspor Musim Tanam {seasonNumber}
+      <div className="no-print bg-white dark:bg-[#161D17] rounded-xl sm:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] px-3 sm:px-4 py-2 sm:py-3 space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="min-w-0 flex items-baseline justify-between gap-2 sm:block">
+            <div className="text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
+              Laporan &amp; Ekspor MT {seasonNumber}
             </div>
-            <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
-              Cetak PDF untuk arsip kelompok tani, salin ringkasan WhatsApp, atau unduh buku kas CSV.
+            <div className="hidden sm:block text-xs text-[#57534E] dark:text-[#A4B2A6]">
+              Unduh PDF siap cetak, salin ringkasan WA, atau ekspor CSV.
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
-              onClick={handlePrint}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center gap-1.5 whitespace-nowrap"
+              onClick={handleDownloadPdf}
+              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl border border-[#1C5D24]/35 dark:border-[#2C5B35] bg-[#EEF4EA] dark:bg-[#142618] hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
-              <Printer className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-              <span>Cetak / PDF</span>
+              {pdfNotice?.ok ? (
+                <>
+                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>PDF OK</span>
+                </>
+              ) : (
+                <>
+                  <FileDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Unduh PDF</span>
+                </>
+              )}
             </button>
 
             <button
               type="button"
               onClick={handleCopySummary}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-                  <span className="text-[#1C5D24] dark:text-[#6EE07E]">Ringkasan Tersalin</span>
+                  <Check className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <span className="text-[#1C5D24] dark:text-[#6EE07E]">Tersalin</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-                  <span>Salin Ringkasan WA</span>
+                  <Copy className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">Salin WA</span>
+                  <span className="hidden sm:inline">Salin Ringkasan WA</span>
                 </>
               )}
             </button>
@@ -135,13 +160,34 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             <button
               type="button"
               onClick={handleDownloadCsv}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
-              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Unduh CSV</span>
+              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>CSV</span>
             </button>
           </div>
         </div>
+
+        {pdfNotice && (
+          <div
+            role="status"
+            className={`rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 ${
+              pdfNotice.ok
+                ? 'bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
+                : 'bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/30 dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
+            }`}
+          >
+            <span className="truncate">{pdfNotice.message}</span>
+            <button
+              type="button"
+              onClick={() => setPdfNotice(null)}
+              aria-label="Tutup pemberitahuan PDF"
+              className="p-0.5 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {fallbackText && (
           <div className="rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#131914] p-3 space-y-2">
@@ -160,7 +206,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             </div>
             <textarea
               readOnly
-              rows={8}
+              rows={6}
               value={fallbackText}
               onFocus={(e) => e.currentTarget.select()}
               className="w-full rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] p-2.5 text-xs font-mono text-[#141815] dark:text-[#F1F5F1]"

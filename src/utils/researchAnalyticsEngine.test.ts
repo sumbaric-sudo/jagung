@@ -4,7 +4,11 @@ import {
   aggregateVarietyPerformance,
   aggregateVillagePerformance,
   buildResearchWhatsAppSummary,
+  extractBlockYear,
   filterAndSortResearchRows,
+  listBlockSeasonNumbers,
+  listBlockYears,
+  paginateItems,
 } from './researchAnalyticsEngine';
 import { aggregateResearchMetrics } from './farmMetrics';
 import type { BlockProfile, CashbookEntry, DiagnosticReport, FertilizationLog, HarvestLog } from '../types/agronomy';
@@ -241,3 +245,78 @@ test('buildResearchWhatsAppSummary produces structured summary with top variety'
   assert.ok(text.includes('BISI-18 (Hibrida)'));
   assert.ok(text.includes('Kasus OPT Kritis Aktif: 1 kasus'));
 });
+
+test('paginateItems handles 1,200+ rows cleanly and clamps out-of-range pages', () => {
+  const items = Array.from({ length: 1205 }, (_, i) => `petak-${i + 1}`);
+  const first = paginateItems(items, 1, 20);
+  assert.equal(first.page, 1);
+  assert.equal(first.totalPages, 61);
+  assert.equal(first.items.length, 20);
+  assert.equal(first.items[0], 'petak-1');
+  assert.equal(first.startIndex, 0);
+  assert.equal(first.endIndex, 20);
+
+  const last = paginateItems(items, 999, 20);
+  assert.equal(last.page, 61);
+  assert.equal(last.items.length, 5);
+  assert.equal(last.items[0], 'petak-1201');
+  assert.equal(last.items[4], 'petak-1205');
+
+  const empty = paginateItems([], 3, 20);
+  assert.equal(empty.page, 1);
+  assert.equal(empty.totalPages, 1);
+  assert.equal(empty.items.length, 0);
+});
+
+test('extractBlockYear, listBlockYears, listBlockSeasonNumbers, and multi-year aggregation work accurately', () => {
+  const multiSeasonBlock: BlockProfile = {
+    ...BLOCK_A,
+    id: 'blk-multi',
+    planting_date: '2027-02-10',
+    active_season: 2,
+    season_archives: [
+      {
+        season_number: 1,
+        planting_date: '2025-10-01',
+        closed_at: '2026-01-20',
+        variety_type: 'komposit',
+        variety_name: 'Lamuru',
+        final_yield_ton_ha: 6.4,
+        final_compliance_pct: 80,
+        final_net_margin_idr: 14_000_000,
+      },
+    ],
+  };
+
+  assert.equal(extractBlockYear(BLOCK_A), '2026');
+  assert.deepEqual(listBlockYears([BLOCK_A, multiSeasonBlock]), ['2027', '2026', '2025']);
+  assert.deepEqual(listBlockSeasonNumbers([BLOCK_A, multiSeasonBlock]), [1, 2]);
+
+  const harvestMt1: HarvestLog = {
+    ...HARVESTS[0],
+    id: 'h-multi-1',
+    block_id: 'blk-multi',
+    season_number: 1,
+    dry_shelled_14_kg: 6400,
+  };
+
+  const agg2025 = aggregateResearchMetrics(
+    [BLOCK_A, multiSeasonBlock],
+    [...HARVESTS, harvestMt1],
+    FERTS,
+    CASH,
+    DIAGS,
+    {
+      village_name: 'ALL',
+      farmer_group_code: 'ALL',
+      treatment_cohort: 'ALL',
+      planting_year: '2025',
+    },
+    '2027-05-01'
+  );
+  assert.equal(agg2025.totalFarmers, 1);
+  assert.equal(agg2025.rows[0].metrics.activeSeasonNumber, 1);
+  assert.equal(agg2025.rows[0].block.variety_name, 'Lamuru');
+  assert.equal(agg2025.rows[0].metrics.yieldTonHa, 6.4);
+});
+

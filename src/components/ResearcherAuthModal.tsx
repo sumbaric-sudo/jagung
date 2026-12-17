@@ -145,21 +145,21 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
       className="fixed inset-0 z-50 bg-[#141815]/60 dark:bg-black/75 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
     >
       <div className="bg-[#FAFAF7] dark:bg-[#131914] w-full md:max-w-md rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden max-h-[92dvh] flex flex-col shadow-xl">
-        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] dark:bg-[#344438] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
-        <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] flex items-center justify-between gap-3 shrink-0">
+        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] dark:bg-[#344438] rounded-md mx-auto mt-2 shrink-0" aria-hidden="true" />
+        <div className="px-4 py-3 md:px-5 md:py-3.5 border-b border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] flex items-center justify-center text-[#1C5D24] dark:text-[#6EE07E] shrink-0">
-              {isSetupMode ? <KeyRound className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] flex items-center justify-center text-[#1C5D24] dark:text-[#6EE07E] shrink-0">
+              {isSetupMode ? <KeyRound className="w-4 h-4 sm:w-5 sm:h-5" /> : <Lock className="w-4 h-4 sm:w-5 sm:h-5" />}
             </div>
             <div className="min-w-0">
-              <h2 id="researcher-auth-title" className="font-display text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] break-words">
+              <h2 id="researcher-auth-title" className="font-display text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1] break-words leading-snug">
                 {isSetupMode
                   ? 'Buat Password Owner / Peneliti'
                   : isStaticAdminMode
                     ? 'Verifikasi Admin Peneliti (Cloud)'
                     : 'Akses Terkunci — Peneliti / Owner'}
               </h2>
-              <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
+              <p className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6]">
                 Melindungi kerahasiaan data panen &amp; kas antar-petani
               </p>
             </div>
@@ -169,20 +169,20 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog password peneliti"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] shrink-0 transition-colors"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] shrink-0 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto space-y-3">
           {statusLoading ? (
-            <div className="py-6 text-center text-sm text-[#57534E] dark:text-[#A4B2A6]">
+            <div className="py-5 text-center text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6]">
               Memeriksa status keamanan server...
             </div>
           ) : (
             <>
-              <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] p-3.5 text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+              <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] p-3 text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
                 {isStaticAdminMode ? (
                   isFirebaseAdmin ? (
                     <>
