@@ -37,7 +37,9 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email.lower() in ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com'] ||
+        (('email' in request.auth.token) &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() in ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com']) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -131,9 +133,12 @@ service cloud.firestore {
             && isValidDateStr(archives[0].planting_date)
             && isValidDateStr(archives[0].closed_at)
             && archives[0].variety_type in ['hibrida', 'komposit', 'jagung_manis', 'jagung_pulut']
+            && (!('variety_code' in archives[0]) || archives[0].variety_code == null || (isValidId(archives[0].variety_code) && archives[0].variety_code.size() <= 64))
+            && (!('variety_name' in archives[0]) || archives[0].variety_name == null || (archives[0].variety_name is string && archives[0].variety_name.size() <= 120))
             && archives[0].final_yield_ton_ha is number && archives[0].final_yield_ton_ha >= 0 && archives[0].final_yield_ton_ha <= 100
             && archives[0].final_compliance_pct is number && archives[0].final_compliance_pct >= 0 && archives[0].final_compliance_pct <= 100
             && archives[0].final_net_margin_idr is number
+            && (!('notes' in archives[0]) || archives[0].notes == null || (archives[0].notes is string && archives[0].notes.size() <= 500))
           )
         );
     }
@@ -183,6 +188,29 @@ service cloud.firestore {
         && isValidDateStr(data.created_at)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidExistingBlockSchema(data, blockId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'farmer_name', 'village_name', 'farmer_group_code',
+          'treatment_cohort', 'block_name', 'area_ha', 'planting_date',
+          'planting_spacing', 'variety_type', 'total_plants',
+          'soil_type', 'topography', 'seed_status', 'created_at', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'farmer_name', 'village_name', 'farmer_group_code',
+          'treatment_cohort', 'block_name', 'area_ha', 'planting_date',
+          'planting_spacing', 'variety_type', 'variety_code', 'variety_name', 'total_plants',
+          'soil_type', 'topography', 'seed_status', 'center_lat', 'center_lng',
+          'lab_correction', 'active_season', 'season_archives', 'last_weather',
+          'archived', 'archived_at',
+          'created_at', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == blockId
+        && isValidId(data.ownerUid)
+        && isValidDateStr(data.created_at)
+        && data.createdAt is timestamp;
     }
 
     function isValidHarvest(data) {
@@ -392,13 +420,18 @@ service cloud.firestore {
       allow update: if isVerifiedUser()
         && isValidId(blockId)
         && isValidBlock(incoming())
-        && (existing().ownerUid == request.auth.uid || isAdmin())
-        && incoming().id == existing().id
-        && incoming().ownerUid == existing().ownerUid
-        && incoming().created_at == existing().created_at
-        && incoming().createdAt == existing().createdAt
+        && (isAdmin() || (('ownerUid' in existing()) && existing().ownerUid == request.auth.uid))
+        && incoming().id == blockId
+        && (!('id' in existing()) || !isValidId(existing().id) || existing().id != blockId || incoming().id == existing().id)
+        && (!('ownerUid' in existing()) || !isValidId(existing().ownerUid) || incoming().ownerUid == existing().ownerUid)
+        && (!('created_at' in existing()) || !isValidDateStr(existing().created_at) || incoming().created_at == existing().created_at)
+        && (
+          (('createdAt' in existing()) && (existing().createdAt is timestamp) && incoming().createdAt == existing().createdAt) ||
+          ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && incoming().createdAt == request.time)
+        )
         && incoming().updatedAt == request.time
         && (
+          !isValidExistingBlockSchema(existing(), blockId) ||
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
             'farmer_name', 'village_name', 'farmer_group_code', 'treatment_cohort',
             'block_name', 'area_ha', 'planting_date', 'planting_spacing', 'variety_type',
@@ -407,7 +440,7 @@ service cloud.firestore {
             'lab_correction', 'active_season', 'season_archives', 'last_weather',
             'archived', 'archived_at', 'updatedAt'
           ])) ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+          (('ownerUid' in existing()) && existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
             'farmer_name', 'village_name', 'farmer_group_code', 'treatment_cohort',
             'block_name', 'area_ha', 'planting_date', 'planting_spacing', 'variety_type',
             'variety_code', 'variety_name',

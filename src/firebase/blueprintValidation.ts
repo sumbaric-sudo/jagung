@@ -54,10 +54,33 @@ function clampString(val: string | undefined, maxLen: number, fallback = '-'): s
   return trimmed.slice(0, maxLen);
 }
 
-function normalizeDate(raw: string): string {
-  if (DATE_REGEX.test(raw)) return raw;
+function normalizeDate(raw: string | undefined): string {
+  const s = (raw ?? '').trim();
+  if (DATE_REGEX.test(s)) return s;
+  if (s.length >= 10 && DATE_REGEX.test(s.slice(0, 10))) return s.slice(0, 10);
   return new Date().toISOString().slice(0, 10);
 }
+
+function normalizeEnum<T extends string>(
+  raw: unknown,
+  allowed: readonly T[],
+  fallback: T
+): T {
+  return typeof raw === 'string' && (allowed as readonly string[]).includes(raw)
+    ? (raw as T)
+    : fallback;
+}
+
+const VALID_TREATMENT_COHORTS = [
+  'PERLAKUAN_BUDIDAYA_TERPADU',
+  'DEMPLOT_PENDAMPINGAN',
+  'BLOK_KONTROL_SWADAYA',
+] as const;
+const VALID_SPACING = ['70x20', '75x20', '75x25', 'jajar_legowo'] as const;
+const VALID_VARIETY_TYPES = ['hibrida', 'komposit', 'jagung_manis', 'jagung_pulut'] as const;
+const VALID_SOIL_TYPES = ['mineral_fertile', 'pmk', 'sandy', 'tidal_swamp'] as const;
+const VALID_TOPOGRAPHIES = ['flat', 'undulating', 'hilly'] as const;
+const VALID_SEED_STATUS = ['certified', 'non_certified'] as const;
 
 function sanitizeLabCorrection(lab?: LabCorrection): LabCorrection | null {
   if (!lab) return null;
@@ -116,13 +139,19 @@ function sanitizeSeasonArchives(archives?: SeasonArchiveEntry[] | null): SeasonA
     season_number: Math.min(100, Math.max(1, Math.round(Number(arc.season_number) || 1))),
     planting_date: normalizeDate(arc.planting_date),
     closed_at: normalizeDate(arc.closed_at),
-    variety_type: arc.variety_type,
-    ...(arc.variety_code ? { variety_code: sanitizeDocId(arc.variety_code).slice(0, 64) } : {}),
-    ...(arc.variety_name ? { variety_name: clampString(arc.variety_name, 120, '') } : {}),
+    variety_type: normalizeEnum(arc.variety_type, VALID_VARIETY_TYPES, 'hibrida'),
+    ...(arc.variety_code && arc.variety_code.trim()
+      ? { variety_code: sanitizeDocId(arc.variety_code).slice(0, 64) }
+      : {}),
+    ...(arc.variety_name && arc.variety_name.trim()
+      ? { variety_name: clampString(arc.variety_name, 120, '') }
+      : {}),
     final_yield_ton_ha: Math.min(100, Math.max(0, Number(arc.final_yield_ton_ha) || 0)),
     final_compliance_pct: Math.min(100, Math.max(0, Math.round(Number(arc.final_compliance_pct) || 0))),
-    final_net_margin_idr: Math.round(Number(arc.final_net_margin_idr) || 0),
-    ...(arc.notes ? { notes: clampString(arc.notes, 240, '') } : {}),
+    final_net_margin_idr: Number.isFinite(Number(arc.final_net_margin_idr))
+      ? Math.round(Number(arc.final_net_margin_idr))
+      : 0,
+    ...(arc.notes && arc.notes.trim() ? { notes: clampString(arc.notes, 240, '') } : {}),
   }));
 }
 
@@ -143,20 +172,28 @@ export function buildFirestoreBlockPayload(
       block.farmer_group_code,
       getMaxLen('BlockProfile', 'farmer_group_code', 64)
     ),
-    treatment_cohort: block.treatment_cohort,
+    treatment_cohort: normalizeEnum(
+      block.treatment_cohort,
+      VALID_TREATMENT_COHORTS,
+      'PERLAKUAN_BUDIDAYA_TERPADU'
+    ),
     block_name: clampString(block.block_name, getMaxLen('BlockProfile', 'block_name', 120)),
     area_ha: Math.min(10000, Math.max(0.01, Number(block.area_ha) || 1)),
     planting_date: normalizeDate(block.planting_date),
-    planting_spacing: block.planting_spacing,
-    variety_type: block.variety_type,
-    variety_code: block.variety_code ? sanitizeDocId(block.variety_code).slice(0, 64) : null,
-    variety_name: block.variety_name
-      ? clampString(block.variety_name, getMaxLen('BlockProfile', 'variety_name', 120), '')
-      : null,
+    planting_spacing: normalizeEnum(block.planting_spacing, VALID_SPACING, '75x20'),
+    variety_type: normalizeEnum(block.variety_type, VALID_VARIETY_TYPES, 'hibrida'),
+    variety_code:
+      block.variety_code && block.variety_code.trim()
+        ? sanitizeDocId(block.variety_code).slice(0, 64)
+        : null,
+    variety_name:
+      block.variety_name && block.variety_name.trim()
+        ? clampString(block.variety_name, getMaxLen('BlockProfile', 'variety_name', 120), '')
+        : null,
     total_plants: Math.min(10000000, Math.max(1, Math.round(Number(block.total_plants) || 66667))),
-    soil_type: block.soil_type,
-    topography: block.topography,
-    seed_status: block.seed_status,
+    soil_type: normalizeEnum(block.soil_type, VALID_SOIL_TYPES, 'mineral_fertile'),
+    topography: normalizeEnum(block.topography, VALID_TOPOGRAPHIES, 'flat'),
+    seed_status: normalizeEnum(block.seed_status, VALID_SEED_STATUS, 'certified'),
     center_lat:
       typeof block.center_lat === 'number' && Number.isFinite(block.center_lat)
         ? Math.min(90, Math.max(-90, block.center_lat))

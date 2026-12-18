@@ -17,6 +17,7 @@ import {
   Check,
   X,
   SlidersHorizontal,
+  LogOut,
 } from 'lucide-react';
 import type {
   BlockProfile,
@@ -73,6 +74,7 @@ interface ResearcherDashboardViewProps {
   onRefreshData?: () => void;
   onInspectBlock: (blockId: string) => void;
   onLockResearcher?: () => void;
+  onSignOut?: () => void;
   onNotify?: (message: string) => void;
 }
 
@@ -172,6 +174,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   onRefreshData,
   onInspectBlock,
   onLockResearcher,
+  onSignOut,
   onNotify,
 }) => {
   const [villageFilter, setVillageFilter] = useState<string>('ALL');
@@ -665,15 +668,29 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 </>
               )}
             </button>
-            {onLockResearcher && (
-              <button
-                type="button"
-                onClick={onLockResearcher}
-                className="min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-xl border border-[#9B2226]/35 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-[#FDECEC]/80 dark:hover:bg-[#3B1B1E] text-[#9B2226] dark:text-[#FCA5A5] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
-              >
-                <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Kunci</span>
-              </button>
+            {(onLockResearcher || onSignOut) && (
+              <div className="col-span-2 sm:col-span-1 grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2">
+                {onLockResearcher && (
+                  <button
+                    type="button"
+                    onClick={onLockResearcher}
+                    className="min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-xl border border-[#9B2226]/35 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-[#FDECEC]/80 dark:hover:bg-[#3B1B1E] text-[#9B2226] dark:text-[#FCA5A5] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  >
+                    <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Kunci</span>
+                  </button>
+                )}
+                {onSignOut && (
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-[#141815] dark:text-[#F1F5F1] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Keluar</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
           <button
@@ -1095,13 +1112,6 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         )}
       </section>
 
-      {researchSubTab === 'analitik' && (
-        <div className="no-print space-y-4 sm:space-y-5">
-          <VarietyPerformanceCard varieties={varietyStats} villages={villageStats} />
-          <PlotRadarMapCard rows={agg.rows} onInspectBlock={onInspectBlock} />
-        </div>
-      )}
-
       {researchSubTab === 'ringkasan' && agg.criticalOptReports.length > 0 && (
         <section className="no-print rounded-2xl border border-[#9B2226] dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] p-3.5 sm:p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2 text-[#9B2226] dark:text-[#FCA5A5]">
@@ -1154,6 +1164,13 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         </section>
       )}
         </>
+      )}
+
+      {researchSubTab === 'analitik' && (
+        <div className="no-print space-y-4 sm:space-y-5">
+          <VarietyPerformanceCard varieties={varietyStats} villages={villageStats} />
+          <PlotRadarMapCard rows={agg.rows} onInspectBlock={onInspectBlock} />
+        </div>
       )}
 
       {researchSubTab === 'petani' && (

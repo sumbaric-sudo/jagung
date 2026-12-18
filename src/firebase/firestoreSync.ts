@@ -1,9 +1,11 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   documentId,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   orderBy,
@@ -120,23 +122,64 @@ export async function fetchUserCloudFarmData(
         if (typeof data.planting_date !== 'string' || typeof data.total_plants !== 'number') {
           return null;
         }
+        const rawCreatedAt = typeof data.created_at === 'string' ? data.created_at.trim() : '';
+        const normalizedCreatedAt = /^\d{4}-\d{2}-\d{2}/.test(rawCreatedAt)
+          ? rawCreatedAt.slice(0, 10)
+          : new Date().toISOString().slice(0, 10);
         return {
           id: String(data.id ?? d.id),
           farmer_name: String(data.farmer_name ?? ''),
           village_name: String(data.village_name ?? ''),
           farmer_group_code: String(data.farmer_group_code ?? ''),
-          treatment_cohort: data.treatment_cohort,
+          treatment_cohort:
+            data.treatment_cohort === 'PERLAKUAN_BUDIDAYA_TERPADU' ||
+            data.treatment_cohort === 'DEMPLOT_PENDAMPINGAN' ||
+            data.treatment_cohort === 'BLOK_KONTROL_SWADAYA'
+              ? data.treatment_cohort
+              : 'PERLAKUAN_BUDIDAYA_TERPADU',
           block_name: String(data.block_name ?? ''),
           area_ha: Number(data.area_ha ?? 1),
           planting_date: String(data.planting_date),
-          planting_spacing: data.planting_spacing ?? '75x20',
-          variety_type: data.variety_type ?? 'hibrida',
-          variety_code: typeof data.variety_code === 'string' ? data.variety_code : undefined,
-          variety_name: typeof data.variety_name === 'string' ? data.variety_name : undefined,
+          planting_spacing:
+            data.planting_spacing === '70x20' ||
+            data.planting_spacing === '75x20' ||
+            data.planting_spacing === '75x25' ||
+            data.planting_spacing === 'jajar_legowo'
+              ? data.planting_spacing
+              : '75x20',
+          variety_type:
+            data.variety_type === 'hibrida' ||
+            data.variety_type === 'komposit' ||
+            data.variety_type === 'jagung_manis' ||
+            data.variety_type === 'jagung_pulut'
+              ? data.variety_type
+              : 'hibrida',
+          variety_code:
+            typeof data.variety_code === 'string' && data.variety_code.trim()
+              ? data.variety_code
+              : undefined,
+          variety_name:
+            typeof data.variety_name === 'string' && data.variety_name.trim()
+              ? data.variety_name
+              : undefined,
           total_plants: Number(data.total_plants ?? 66667),
-          soil_type: data.soil_type,
-          topography: data.topography,
-          seed_status: data.seed_status,
+          soil_type:
+            data.soil_type === 'mineral_fertile' ||
+            data.soil_type === 'pmk' ||
+            data.soil_type === 'sandy' ||
+            data.soil_type === 'tidal_swamp'
+              ? data.soil_type
+              : 'mineral_fertile',
+          topography:
+            data.topography === 'flat' ||
+            data.topography === 'undulating' ||
+            data.topography === 'hilly'
+              ? data.topography
+              : 'flat',
+          seed_status:
+            data.seed_status === 'certified' || data.seed_status === 'non_certified'
+              ? data.seed_status
+              : 'certified',
           center_lat: typeof data.center_lat === 'number' ? data.center_lat : null,
           center_lng: typeof data.center_lng === 'number' ? data.center_lng : null,
           lab_correction: data.lab_correction ?? undefined,
@@ -152,7 +195,7 @@ export async function fetchUserCloudFarmData(
           archived: Boolean(data.archived),
           archived_at: typeof data.archived_at === 'string' ? data.archived_at : undefined,
           ownerUid: typeof data.ownerUid === 'string' ? data.ownerUid : undefined,
-          created_at: String(data.created_at ?? ''),
+          created_at: normalizedCreatedAt,
         } as BlockProfile;
       })
       .filter((b): b is BlockProfile => b !== null);
@@ -311,16 +354,157 @@ function isMissingDocOrRuleRejectError(err: unknown): boolean {
   );
 }
 
+const ALLOWED_BLOCK_KEYS = new Set([
+  'id',
+  'ownerUid',
+  'farmer_name',
+  'village_name',
+  'farmer_group_code',
+  'treatment_cohort',
+  'block_name',
+  'area_ha',
+  'planting_date',
+  'planting_spacing',
+  'variety_type',
+  'variety_code',
+  'variety_name',
+  'total_plants',
+  'soil_type',
+  'topography',
+  'seed_status',
+  'center_lat',
+  'center_lng',
+  'lab_correction',
+  'active_season',
+  'season_archives',
+  'last_weather',
+  'archived',
+  'archived_at',
+  'created_at',
+  'createdAt',
+  'updatedAt',
+]);
+
+async function upsertOrRepairBlockDoc(
+  blockRef: ReturnType<typeof doc>,
+  block: BlockProfile,
+  fallbackOwnerUid: string
+): Promise<void> {
+  let snap;
+  try {
+    snap = await getDocFromServer(blockRef);
+  } catch {
+    snap = await getDoc(blockRef);
+  }
+  if (!snap.exists()) {
+    const createOwner = auth.currentUser?.uid || fallbackOwnerUid;
+    await setDoc(blockRef, {
+      ...buildFirestoreBlockPayload(block, createOwner),
+      id: sanitizeDocId(blockRef.id),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return;
+  }
+
+  const ex = snap.data() as Record<string, unknown>;
+  const existingOwner =
+    typeof ex.ownerUid === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(ex.ownerUid)
+      ? ex.ownerUid
+      : null;
+  const resolvedOwner = existingOwner || auth.currentUser?.uid || fallbackOwnerUid;
+  const basePayload = buildFirestoreBlockPayload(block, resolvedOwner);
+  const preservedId = sanitizeDocId(blockRef.id);
+  const hasValidExistingCreatedAtStr =
+    typeof ex.created_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ex.created_at);
+  const preservedCreatedAtStr = hasValidExistingCreatedAtStr
+    ? (ex.created_at as string)
+    : (basePayload.created_at as string);
+  const hasTimestampCreatedAt = Boolean(
+    ex.createdAt && typeof (ex.createdAt as { toMillis?: unknown }).toMillis === 'function'
+  );
+
+  if (hasTimestampCreatedAt) {
+    const updatePayload: Record<string, unknown> = {
+      farmer_name: basePayload.farmer_name,
+      village_name: basePayload.village_name,
+      farmer_group_code: basePayload.farmer_group_code,
+      treatment_cohort: basePayload.treatment_cohort,
+      block_name: basePayload.block_name,
+      area_ha: basePayload.area_ha,
+      planting_date: basePayload.planting_date,
+      planting_spacing: basePayload.planting_spacing,
+      variety_type: basePayload.variety_type,
+      variety_code: basePayload.variety_code,
+      variety_name: basePayload.variety_name,
+      total_plants: basePayload.total_plants,
+      soil_type: basePayload.soil_type,
+      topography: basePayload.topography,
+      seed_status: basePayload.seed_status,
+      center_lat: basePayload.center_lat,
+      center_lng: basePayload.center_lng,
+      lab_correction: basePayload.lab_correction,
+      active_season: basePayload.active_season,
+      season_archives: basePayload.season_archives,
+      last_weather: basePayload.last_weather,
+      archived: basePayload.archived,
+      archived_at: basePayload.archived_at,
+      updatedAt: serverTimestamp(),
+    };
+    if (ex.id !== preservedId) {
+      updatePayload.id = preservedId;
+    }
+    if (!existingOwner) {
+      updatePayload.ownerUid = basePayload.ownerUid;
+    }
+    if (!hasValidExistingCreatedAtStr) {
+      updatePayload.created_at = preservedCreatedAtStr;
+    }
+    for (const key of Object.keys(ex)) {
+      if (!ALLOWED_BLOCK_KEYS.has(key)) {
+        updatePayload[key] = deleteField();
+      }
+    }
+    await updateDoc(blockRef, updatePayload);
+    return;
+  }
+
+  await setDoc(blockRef, {
+    ...basePayload,
+    id: preservedId,
+    ownerUid: existingOwner ?? basePayload.ownerUid,
+    created_at: preservedCreatedAtStr,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export async function saveBlockToFirestore(block: BlockProfile, ownerUid: string): Promise<void> {
   const bid = sanitizeDocId(block.id);
   const path = `blocks/${bid}`;
+  const blockRef = doc(db, 'blocks', bid);
   try {
-    await setDoc(doc(db, 'blocks', bid), {
+    await setDoc(blockRef, {
       ...buildFirestoreBlockPayload(block, ownerUid),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    if (isMissingDocOrRuleRejectError(err)) {
+      try {
+        const snap = await getDocFromServer(blockRef).catch(() => getDoc(blockRef));
+        if (snap.exists()) {
+          await upsertOrRepairBlockDoc(
+            blockRef,
+            block,
+            block.ownerUid || ownerUid || auth.currentUser?.uid || ''
+          );
+          return;
+        }
+      } catch (repairErr) {
+        handleFirestoreError(repairErr, OperationType.CREATE, path);
+      }
+    }
     handleFirestoreError(err, OperationType.CREATE, path);
   }
 }
@@ -340,14 +524,14 @@ export async function updateBlockLabInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    const resolvedOwner = auth.currentUser?.uid || ownerUid || fallbackBlock?.ownerUid;
+    const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
     if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
       try {
-        await setDoc(blockRef, {
-          ...buildFirestoreBlockPayload({ ...fallbackBlock, lab_correction: lab }, resolvedOwner),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        await upsertOrRepairBlockDoc(
+          blockRef,
+          { ...fallbackBlock, lab_correction: lab },
+          resolvedOwner
+        );
         return;
       } catch (upsertErr) {
         handleFirestoreError(upsertErr, OperationType.UPDATE, path);
@@ -393,13 +577,9 @@ export async function updateBlockProfileInFirestore(
     });
   } catch (err) {
     if (isMissingDocOrRuleRejectError(err)) {
-      const createOwner = auth.currentUser?.uid || ownerUid;
+      const resolvedOwner = block.ownerUid || ownerUid || auth.currentUser?.uid || '';
       try {
-        await setDoc(blockRef, {
-          ...buildFirestoreBlockPayload(block, createOwner),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        await upsertOrRepairBlockDoc(blockRef, block, resolvedOwner);
         return;
       } catch (upsertErr) {
         handleFirestoreError(upsertErr, OperationType.UPDATE, path);
@@ -426,21 +606,18 @@ export async function updateBlockArchiveInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    const resolvedOwner = auth.currentUser?.uid || ownerUid || fallbackBlock?.ownerUid;
+    const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
     if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
       try {
-        await setDoc(blockRef, {
-          ...buildFirestoreBlockPayload(
-            {
-              ...fallbackBlock,
-              archived,
-              archived_at: archived && archivedAt ? archivedAt : undefined,
-            },
-            resolvedOwner
-          ),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        await upsertOrRepairBlockDoc(
+          blockRef,
+          {
+            ...fallbackBlock,
+            archived,
+            archived_at: archived && archivedAt ? archivedAt : undefined,
+          },
+          resolvedOwner
+        );
         return;
       } catch (upsertErr) {
         handleFirestoreError(upsertErr, OperationType.UPDATE, path);
@@ -512,14 +689,14 @@ export async function updateBlockWeatherInFirestore(
     if (isFirestoreOfflineError(err)) {
       return;
     }
-    const resolvedOwner = auth.currentUser?.uid || ownerUid || fallbackBlock?.ownerUid;
+    const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
     if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
       try {
-        await setDoc(blockRef, {
-          ...buildFirestoreBlockPayload({ ...fallbackBlock, last_weather: weather }, resolvedOwner),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        await upsertOrRepairBlockDoc(
+          blockRef,
+          { ...fallbackBlock, last_weather: weather },
+          resolvedOwner
+        );
         return;
       } catch (upsertErr) {
         if (isFirestoreOfflineError(upsertErr)) return;

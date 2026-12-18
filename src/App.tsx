@@ -13,11 +13,18 @@ import { ResearcherDashboardView } from './components/ResearcherDashboardView';
 import { ResearcherAuthModal } from './components/ResearcherAuthModal';
 import { QuickActionModal, type QuickModalMode } from './components/QuickActionModal';
 import { ProfileSettingsModal } from './components/ProfileSettingsModal';
+import { AppLockScreen } from './components/security/AppLockScreen';
 import { BrandEmblem } from './components/BrandLogo';
 import { useFirebase } from './firebase/FirebaseContext';
 import { formatUserFacingFirestoreError } from './firebase/firestoreErrors';
 import { useFarmStore } from './store/useFarmStore';
 import { useTheme } from './hooks/useTheme';
+import {
+  clearAppLockConfig,
+  readAppLockConfig,
+  shouldAutoLock,
+  type StoredAppLockConfig,
+} from './utils/appLock';
 import type { ActiveTab, HarvestLog, UserRole } from './types/agronomy';
 
 const GMP_QUOTA_DOCS_URL =
@@ -90,15 +97,68 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
+  // Per-account App Lock (4-digit PIN / Fingerprint / Face ID)
+  const [appLockConfig, setAppLockConfig] = useState<StoredAppLockConfig | null>(null);
+  const [isSessionUnlocked, setIsSessionUnlocked] = useState(true);
+  const [lastActiveAtMs, setLastActiveAtMs] = useState(() => Date.now());
+
   useEffect(() => {
     const handler = () => setMapsQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', handler);
     return () => window.removeEventListener('gmp-quota-exceeded', handler);
   }, []);
 
-  const isResearcherAuthenticated = Boolean(researcherToken);
+  useEffect(() => {
+    if (!user?.uid) {
+      setAppLockConfig(null);
+      setIsSessionUnlocked(true);
+      return;
+    }
+    const stored = readAppLockConfig(user.uid);
+    setAppLockConfig(stored);
+    setIsSessionUnlocked(!(stored && stored.enabled));
+    setLastActiveAtMs(Date.now());
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid || !appLockConfig?.enabled || !isSessionUnlocked) return;
+    const autoMinutes = appLockConfig.autoLockMinutes;
+    const touchActivity = () => setLastActiveAtMs(Date.now());
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, touchActivity, { passive: true }));
+
+    let hiddenSinceMs: number | null = null;
+    const handleVisibility = () => {
+      if (document.hidden) {
+        hiddenSinceMs = Date.now();
+      } else if (hiddenSinceMs !== null && autoMinutes > 0) {
+        if (shouldAutoLock(hiddenSinceMs, autoMinutes, Date.now())) {
+          setIsSessionUnlocked(false);
+        }
+        hiddenSinceMs = null;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    const intervalId =
+      autoMinutes > 0
+        ? window.setInterval(() => {
+            if (shouldAutoLock(lastActiveAtMs, autoMinutes, Date.now())) {
+              setIsSessionUnlocked(false);
+            }
+          }, 15_000)
+        : null;
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, touchActivity));
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
+  }, [user?.uid, appLockConfig?.enabled, appLockConfig?.autoLockMinutes, isSessionUnlocked, lastActiveAtMs]);
+
+  const isResearcherAuthenticated = isFirebaseAdmin && Boolean(researcherToken);
   const effectiveRole: UserRole =
-    state.role === 'researcher_admin' && isResearcherAuthenticated
+    isFirebaseAdmin && state.role === 'researcher_admin' && isResearcherAuthenticated
       ? 'researcher_admin'
       : 'farmer_binaan';
 
@@ -174,8 +234,24 @@ export default function App() {
     setRole('farmer_binaan');
   }, [researcherToken, setRole]);
 
+  useEffect(() => {
+    if (!authReady || isFirebaseAdmin) return;
+    if (researcherToken) {
+      setResearcherToken(null);
+    }
+    if (state.role === 'researcher_admin') {
+      setRole('farmer_binaan');
+    }
+    if (state.activeTab === 'peneliti') {
+      setActiveTab('beranda');
+    }
+  }, [authReady, isFirebaseAdmin, researcherToken, state.role, state.activeTab, setRole, setActiveTab]);
+
   const handleRequestRoleChange = (targetRole: UserRole) => {
     if (targetRole === 'researcher_admin') {
+      if (!isFirebaseAdmin) {
+        return;
+      }
       if (isResearcherAuthenticated) {
         setRole('researcher_admin');
       } else {
@@ -188,14 +264,21 @@ export default function App() {
   };
 
   const handleTabChange = (tab: ActiveTab) => {
-    if (tab === 'peneliti' && !isResearcherAuthenticated) {
-      setAuthModalOpen(true);
-      return;
+    if (tab === 'peneliti') {
+      if (!isFirebaseAdmin) {
+        setActiveTab('beranda');
+        return;
+      }
+      if (!isResearcherAuthenticated) {
+        setAuthModalOpen(true);
+        return;
+      }
     }
     setActiveTab(tab);
   };
 
   const handleAuthenticated = (token: string) => {
+    if (!isFirebaseAdmin) return;
     setResearcherToken(token);
     setRole('researcher_admin');
     void refreshFromCloud();
@@ -205,6 +288,13 @@ export default function App() {
     lockResearcherSession();
     void signOutFirebase();
   };
+
+  const handleLockAppNow = useCallback(() => {
+    if (!appLockConfig?.enabled) return;
+    setProfileModalOpen(false);
+    setQuickModalOpen(false);
+    setIsSessionUnlocked(false);
+  }, [appLockConfig?.enabled]);
 
   // Step 0: Enforce mandatory Google Account registration / sign-in before using the app
   if (!authReady || !user || !user.emailVerified) {
@@ -222,6 +312,31 @@ export default function App() {
           void signInWithGoogle();
         }}
         onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  // Step 0.5: Enforce per-account App Lock (PIN 4 Digit / Fingerprint / Face ID) when enabled
+  if (appLockConfig?.enabled && !isSessionUnlocked) {
+    return (
+      <AppLockScreen
+        uid={user.uid}
+        userDisplayName={user.displayName || ''}
+        userEmail={user.email || ''}
+        config={appLockConfig}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onUnlocked={(updatedConfig) => {
+          if (updatedConfig) setAppLockConfig(updatedConfig);
+          setLastActiveAtMs(Date.now());
+          setIsSessionUnlocked(true);
+        }}
+        onSignOutAndResetLock={() => {
+          clearAppLockConfig(user.uid);
+          setAppLockConfig(null);
+          setIsSessionUnlocked(true);
+          handleSignOut();
+        }}
       />
     );
   }
@@ -308,7 +423,9 @@ export default function App() {
     selectedBlockId: activeBlock?.id ?? '',
     isOffline: state.isOffline,
     pendingOutboxCount,
+    canAccessResearcher: isFirebaseAdmin,
     isResearcherAuthenticated,
+    isAppLockEnabled: Boolean(appLockConfig?.enabled),
     firebaseUserName,
     firebaseAuthReady: authReady,
     isActiveBlockInCloud,
@@ -317,6 +434,7 @@ export default function App() {
     onToggleTheme: toggleTheme,
     onChangeRole: handleRequestRoleChange,
     onLockResearcher: lockResearcherSession,
+    onLockAppNow: handleLockAppNow,
     onChangeFarmerMode: setFarmerMode,
     onChangeTab: handleTabChange,
     onSelectBlock: setSelectedBlockId,
@@ -416,7 +534,7 @@ export default function App() {
       )}
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
-        {state.activeTab === 'peneliti' && (
+        {state.activeTab === 'peneliti' && isFirebaseAdmin && (
           effectiveRole === 'researcher_admin' ? (
             <ResearcherDashboardView
               blocks={state.blocks}
@@ -436,6 +554,7 @@ export default function App() {
                 setActiveTab('beranda');
               }}
               onLockResearcher={lockResearcherSession}
+              onSignOut={handleSignOut}
               onNotify={(msg) => setProfileSavedNotice(msg)}
             />
           ) : (
@@ -477,7 +596,9 @@ export default function App() {
             <p className="text-sm text-[#57534E] dark:text-[#A4B2A6]">
               {archivedBlocks.length > 0
                 ? `Anda memiliki ${archivedBlocks.length} petak di arsip. Pulihkan salah satu petak melalui Profil & Data Lahan agar dapat melanjutkan pencatatan.`
-                : 'Belum ada petak jagung petani binaan yang dapat ditampilkan pada tab ini. Anda dapat memantau seluruh petani melalui dasbor Monitoring Riset.'}
+                : isFirebaseAdmin
+                  ? 'Belum ada petak jagung petani binaan yang dapat ditampilkan pada tab ini. Anda dapat memantau seluruh petani melalui dasbor Monitoring Riset.'
+                  : 'Belum ada petak lahan jagung aktif yang terdaftar pada akun ini. Silakan daftarkan petak lahan pertama Anda.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               {archivedBlocks.length > 0 ? (
@@ -491,13 +612,21 @@ export default function App() {
                 >
                   Kelola &amp; Pulihkan Petak ({archivedBlocks.length})
                 </button>
-              ) : (
+              ) : isFirebaseAdmin ? (
                 <button
                   type="button"
                   onClick={() => setActiveTab('peneliti')}
                   className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
                 >
                   Kembali ke Monitoring Riset
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={resetLocationOnboarding}
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
+                >
+                  Tambah Petak Lahan
                 </button>
               )}
             </div>
@@ -567,7 +696,9 @@ export default function App() {
             onAddCashEntry={addCashbookEntry}
             onUpdateCashEntry={updateCashbookEntry}
             onDeleteCashEntry={deleteCashbookEntry}
-            onRequestResearcherAccess={() => handleRequestRoleChange('researcher_admin')}
+            onRequestResearcherAccess={
+              isFirebaseAdmin ? () => handleRequestRoleChange('researcher_admin') : undefined
+            }
           />
         )}
       </main>
@@ -644,9 +775,17 @@ export default function App() {
         activeBlockId={activeBlock?.id ?? ''}
         userDisplayName={user.displayName || ''}
         userEmail={user.email || ''}
+        userUid={user.uid}
         role={effectiveRole}
         weather={state.weather}
         userCoords={state.userCoords}
+        appLockConfig={appLockConfig}
+        onAppLockChanged={(next) => {
+          setAppLockConfig(next);
+          setLastActiveAtMs(Date.now());
+          setIsSessionUnlocked(true);
+        }}
+        onLockAppNow={handleLockAppNow}
         onSaveBlockProfile={(blockId, updates) => {
           updateBlockProfile(blockId, updates);
           setProfileSavedNotice(

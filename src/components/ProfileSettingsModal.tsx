@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CloudRain,
   Compass,
+  KeyRound,
   MapPin,
   RotateCcw,
   ShieldCheck,
@@ -41,6 +42,8 @@ import { formatIdr, getActiveSeasonNumber } from '../utils/farmMetrics';
 import { GardenLocationPicker, type LocationPickSource } from './GardenLocationPicker';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
+import { AccountSecurityCard } from './security/AccountSecurityCard';
+import type { StoredAppLockConfig } from '../utils/appLock';
 import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
 
 export interface BlockRecordCountSummary {
@@ -59,9 +62,13 @@ interface ProfileSettingsModalProps {
   activeBlockId: string;
   userDisplayName: string;
   userEmail: string;
+  userUid?: string;
   role: UserRole;
   weather: WeatherState;
   userCoords: UserCoordinates | null;
+  appLockConfig?: StoredAppLockConfig | null;
+  onAppLockChanged?: (next: StoredAppLockConfig | null) => void;
+  onLockAppNow?: () => void;
   onSaveBlockProfile: (blockId: string, updates: BlockProfileUpdates) => void;
   onStartNewSeason?: (blockId: string, params: StartNewSeasonInput) => void;
   onArchiveBlock?: (blockId: string) => void;
@@ -87,7 +94,7 @@ interface ProfileSettingsModalProps {
   onResetLocationOnboarding: () => void;
 }
 
-type ModalTab = 'garden' | 'account_weather';
+type ModalTab = 'garden' | 'account_weather' | 'security';
 
 export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   isOpen,
@@ -98,9 +105,13 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   activeBlockId,
   userDisplayName,
   userEmail,
+  userUid = '',
   role,
   weather,
   userCoords,
+  appLockConfig = null,
+  onAppLockChanged,
+  onLockAppNow,
   onSaveBlockProfile,
   onStartNewSeason,
   onArchiveBlock,
@@ -371,6 +382,18 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           >
             <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Akun &amp; Lokasi Cuaca</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('security')}
+            className={`min-h-[42px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors ${
+              tab === 'security'
+                ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
+                : 'bg-white dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#FAFAF7] dark:hover:bg-[#243027]'
+            }`}
+          >
+            <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Keamanan Akun</span>
           </button>
         </div>
 
@@ -1182,6 +1205,26 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {tab === 'security' && (
+            <AccountSecurityCard
+              uid={userUid || userEmail || 'local-user'}
+              userDisplayName={userDisplayName}
+              userEmail={userEmail}
+              currentConfig={appLockConfig}
+              onConfigUpdated={(next) => {
+                onAppLockChanged?.(next);
+              }}
+              onLockNow={
+                onLockAppNow
+                  ? () => {
+                      onClose();
+                      onLockAppNow();
+                    }
+                  : undefined
+              }
+            />
           )}
         </div>
       </div>

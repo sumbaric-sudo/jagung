@@ -37,7 +37,9 @@ export interface WorkspaceNavProps {
   selectedBlockId: string;
   isOffline: boolean;
   pendingOutboxCount: number;
+  canAccessResearcher: boolean;
   isResearcherAuthenticated: boolean;
+  isAppLockEnabled?: boolean;
   firebaseUserName: string | null;
   firebaseAuthReady: boolean;
   isActiveBlockInCloud: boolean;
@@ -46,6 +48,7 @@ export interface WorkspaceNavProps {
   onToggleTheme: () => void;
   onChangeRole: (role: UserRole) => void;
   onLockResearcher: () => void;
+  onLockAppNow?: () => void;
   onChangeFarmerMode: (mode: FarmerViewMode) => void;
   onChangeTab: (tab: ActiveTab) => void;
   onSelectBlock: (blockId: string) => void;
@@ -87,13 +90,16 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
   blocks,
   archivedBlockCount = 0,
   selectedBlockId,
+  canAccessResearcher,
   isResearcherAuthenticated,
+  isAppLockEnabled = false,
   firebaseUserName,
   firebaseAuthReady,
   theme,
   onToggleTheme,
   onChangeRole,
   onLockResearcher,
+  onLockAppNow,
   onChangeFarmerMode,
   onChangeTab,
   onSelectBlock,
@@ -101,7 +107,7 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
   onSignOutGoogle,
   onOpenProfile,
 }) => {
-  const navItems = getNavItems(role);
+  const navItems = getNavItems(canAccessResearcher ? role : 'farmer_binaan');
   const isDark = theme === 'dark';
 
   return (
@@ -113,7 +119,9 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
       <div className="px-4 py-4 border-b border-[#E5E2D9] dark:border-[#27332A]">
         <button
           type="button"
-          onClick={() => onChangeTab(role === 'researcher_admin' ? 'peneliti' : 'beranda')}
+          onClick={() =>
+            onChangeTab(canAccessResearcher && role === 'researcher_admin' ? 'peneliti' : 'beranda')
+          }
           className="w-full text-left flex items-center gap-3 group"
         >
           <BrandEmblem size="md" className="group-hover:border-[#1C5D24]/40 transition-colors" />
@@ -199,54 +207,58 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
 
         {/* Role & Adaptive View Mode */}
         <div className="space-y-3 pt-3 border-t border-[#E5E2D9] dark:border-[#27332A]">
-          <div className="space-y-1.5">
-            <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#57534E] dark:text-[#A4B2A6]">
-              Peran Akses
-            </div>
-            <div
-              role="group"
-              aria-label="Pilih Peran Pengguna"
-              className="grid grid-cols-2 gap-1 bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] rounded-xl p-1"
-            >
-              <button
-                type="button"
-                onClick={() => onChangeRole('farmer_binaan')}
-                className={`min-h-[38px] px-2 py-1 text-xs font-bold rounded-lg whitespace-nowrap transition-colors ${
-                  role === 'farmer_binaan'
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
-                }`}
-              >
-                Petani
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeRole('researcher_admin')}
-                className={`min-h-[38px] px-2 py-1 text-xs font-bold rounded-lg whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
-                  role === 'researcher_admin'
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
-                }`}
-              >
-                {isResearcherAuthenticated ? (
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>Peneliti</span>
-              </button>
-            </div>
-          </div>
+          {canAccessResearcher && (
+            <>
+              <div className="space-y-1.5">
+                <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#57534E] dark:text-[#A4B2A6]">
+                  Peran Akses
+                </div>
+                <div
+                  role="group"
+                  aria-label="Pilih Peran Pengguna"
+                  className="grid grid-cols-2 gap-1 bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] rounded-xl p-1"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onChangeRole('farmer_binaan')}
+                    className={`min-h-[38px] px-2 py-1 text-xs font-bold rounded-lg whitespace-nowrap transition-colors ${
+                      role === 'farmer_binaan'
+                        ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
+                        : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                    }`}
+                  >
+                    Petani
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeRole('researcher_admin')}
+                    className={`min-h-[38px] px-2 py-1 text-xs font-bold rounded-lg whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
+                      role === 'researcher_admin'
+                        ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
+                        : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                    }`}
+                  >
+                    {isResearcherAuthenticated ? (
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>Peneliti</span>
+                  </button>
+                </div>
+              </div>
 
-          {role === 'researcher_admin' && isResearcherAuthenticated && (
-            <button
-              type="button"
-              onClick={onLockResearcher}
-              className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#9B2226]/40 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-red-100 dark:hover:bg-[#3F1C1F] text-xs font-bold text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Kunci Sesi Peneliti</span>
-            </button>
+              {role === 'researcher_admin' && isResearcherAuthenticated && (
+                <button
+                  type="button"
+                  onClick={onLockResearcher}
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-[#9B2226]/40 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-red-100 dark:hover:bg-[#3F1C1F] text-xs font-bold text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Kunci Sesi Peneliti</span>
+                </button>
+              )}
+            </>
           )}
 
           {role === 'farmer_binaan' && (
@@ -344,6 +356,17 @@ export const SidebarRail: React.FC<WorkspaceNavProps> = ({
           </button>
         )}
 
+        {isAppLockEnabled && onLockAppNow && (
+          <button
+            type="button"
+            onClick={onLockAppNow}
+            className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#161D17] hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] border border-[#D6D2C5] dark:border-[#344438] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-2 transition-colors"
+          >
+            <Lock className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+            <span>Kunci Layar Aplikasi</span>
+          </button>
+        )}
+
         {firebaseAuthReady && (
           firebaseUserName ? (
             <button
@@ -380,7 +403,9 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
   selectedBlockId,
   isOffline,
   pendingOutboxCount,
+  canAccessResearcher,
   isResearcherAuthenticated,
+  isAppLockEnabled = false,
   firebaseUserName,
   firebaseAuthReady,
   isActiveBlockInCloud,
@@ -389,6 +414,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
   onToggleTheme,
   onChangeRole,
   onLockResearcher,
+  onLockAppNow,
   onChangeFarmerMode,
   onChangeTab,
   onSelectBlock,
@@ -399,7 +425,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
   onSignOutGoogle,
   onOpenProfile,
 }) => {
-  const navItems = getNavItems(role);
+  const navItems = getNavItems(canAccessResearcher ? role : 'farmer_binaan');
   const currentTabMeta = navItems.find((item) => item.id === activeTab) ?? navItems[0];
   const activeBlock = blocks.find((b) => b.id === selectedBlockId) ?? blocks[0];
   const isDark = theme === 'dark';
@@ -412,7 +438,9 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => onChangeTab(role === 'researcher_admin' ? 'peneliti' : 'beranda')}
+              onClick={() =>
+                onChangeTab(canAccessResearcher && role === 'researcher_admin' ? 'peneliti' : 'beranda')
+              }
               className="lg:hidden font-display text-sm sm:text-base font-extrabold tracking-tight text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-2 min-w-0"
             >
               <BrandEmblem size="sm" />
@@ -544,39 +572,45 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
       <div className="lg:hidden bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] px-3 sm:px-4 py-2.5 transition-colors">
         <div className="max-w-6xl mx-auto space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              role="group"
-              aria-label="Pilih Peran Pengguna Mobile"
-              className="inline-flex bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] rounded-xl p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => onChangeRole('farmer_binaan')}
-                className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
-                  role === 'farmer_binaan'
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6]'
-                }`}
+            {canAccessResearcher ? (
+              <div
+                role="group"
+                aria-label="Pilih Peran Pengguna Mobile"
+                className="inline-flex bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] rounded-xl p-0.5"
               >
-                Petani
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeRole('researcher_admin')}
-                className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded-lg whitespace-nowrap flex items-center gap-1 transition-colors ${
-                  role === 'researcher_admin'
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6]'
-                }`}
-              >
-                {isResearcherAuthenticated ? (
-                  <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                )}
-                <span>Peneliti</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => onChangeRole('farmer_binaan')}
+                  className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors ${
+                    role === 'farmer_binaan'
+                      ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
+                      : 'text-[#57534E] dark:text-[#A4B2A6]'
+                  }`}
+                >
+                  Petani
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeRole('researcher_admin')}
+                  className={`min-h-[36px] px-2.5 py-1 text-xs font-semibold rounded-lg whitespace-nowrap flex items-center gap-1 transition-colors ${
+                    role === 'researcher_admin'
+                      ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
+                      : 'text-[#57534E] dark:text-[#A4B2A6]'
+                  }`}
+                >
+                  {isResearcherAuthenticated ? (
+                    <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Peneliti</span>
+                </button>
+              </div>
+            ) : (
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#57534E] dark:text-[#A4B2A6]">
+                Mode Panduan
+              </span>
+            )}
 
             {role === 'farmer_binaan' ? (
               <div
@@ -608,15 +642,29 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                 </button>
               </div>
             ) : (
+              canAccessResearcher &&
               isResearcherAuthenticated && (
-                <button
-                  type="button"
-                  onClick={onLockResearcher}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#9B2226]/40 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] text-xs font-bold text-[#9B2226] dark:text-[#FCA5A5] flex items-center gap-1"
-                >
-                  <Lock className="w-3 h-3" aria-hidden="true" />
-                  <span>Kunci</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onLockResearcher}
+                    className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#9B2226]/40 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] text-xs font-bold text-[#9B2226] dark:text-[#FCA5A5] flex items-center gap-1"
+                  >
+                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Kunci</span>
+                  </button>
+                  {firebaseAuthReady && firebaseUserName && (
+                    <button
+                      type="button"
+                      onClick={onSignOutGoogle}
+                      aria-label={`Keluar akun ${firebaseUserName}`}
+                      className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#EAE7DE] dark:hover:bg-[#1C251E] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1"
+                    >
+                      <LogOut className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Keluar</span>
+                    </button>
+                  )}
+                </div>
               )
             )}
           </div>
@@ -639,16 +687,30 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
 
             <PWAInstallButton variant="compact" />
 
-            {firebaseAuthReady && (
-              firebaseUserName ? (
-                <button
-                  type="button"
-                  onClick={onSignOutGoogle}
-                  aria-label={`Keluar akun ${firebaseUserName}`}
-                  className="min-h-[42px] px-2.5 py-1 rounded-xl bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] flex items-center gap-1 shrink-0 transition-colors"
-                >
-                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+            {isAppLockEnabled && onLockAppNow && (
+              <button
+                type="button"
+                onClick={onLockAppNow}
+                aria-label="Kunci layar aplikasi"
+                title="Kunci layar aplikasi"
+                className="min-h-[42px] min-w-[42px] px-2.5 py-1 rounded-xl bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#1C5D24] dark:text-[#6EE07E] flex items-center justify-center shrink-0 transition-colors"
+              >
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+
+            {firebaseAuthReady &&
+              (firebaseUserName ? (
+                role !== 'researcher_admin' && (
+                  <button
+                    type="button"
+                    onClick={onSignOutGoogle}
+                    aria-label={`Keluar akun ${firebaseUserName}`}
+                    className="min-h-[42px] px-2.5 py-1 rounded-xl bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] flex items-center gap-1 shrink-0 transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )
               ) : (
                 <button
                   type="button"
@@ -658,8 +720,7 @@ export const HeaderBar: React.FC<WorkspaceNavProps> = ({
                   <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Masuk</span>
                 </button>
-              )
-            )}
+              ))}
           </div>
         </div>
       </div>

@@ -6,8 +6,21 @@ import { GoogleMapsProvider } from './components/GoogleMapsProvider.tsx';
 import { FirebaseProvider } from './firebase/FirebaseContext.tsx';
 import './index.css';
 
-if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  registerSW({ immediate: true });
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  if (import.meta.env.PROD) {
+    registerSW({ immediate: true });
+  } else {
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+    if ('caches' in window) {
+      void caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+        .catch(() => {});
+    }
+  }
 }
 
 // Tier 1 Google Maps Platform quota/auth failure listener

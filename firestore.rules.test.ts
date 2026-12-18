@@ -62,6 +62,10 @@ assert.ok(rulesText.includes("'resolution_status'"), 'Must allow resolution_stat
 assert.ok(rulesText.includes("'gps_source'"), 'Must allow gps_source in diagnostics');
 assert.ok(rulesText.includes("'gross_weight_kg'"), 'Must allow editing harvest records in update rule');
 assert.ok(rulesText.includes("'fertilizer_cost_idr'"), 'Must allow editing fertilization records in update rule');
+assert.ok(
+  rulesText.includes('isValidExistingBlockSchema(existing(), blockId)'),
+  'Must validate existing block id and ownerUid before blocking schema repair'
+);
 assert.ok(Object.keys(blueprint.entities).length >= 7, 'Blueprint entities present');
 
 console.log('firestore.rules.test.ts: All static security invariants verified.');
