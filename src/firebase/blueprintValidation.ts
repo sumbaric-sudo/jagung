@@ -328,4 +328,450 @@ export function buildFirestoreDiagnosticPayload(
   };
 }
 
-export { sanitizeLabCorrection, sanitizeWeatherSnapshot, sanitizeSeasonArchives };
+const BLOCK_ALLOWED_KEYS: string[] = Object.keys(entities.BlockProfile.properties);
+const BLOCK_REQUIRED_KEYS: string[] = [...entities.BlockProfile.required];
+
+export interface BlockSchemaDiagnostic {
+  exists: boolean;
+  idMatchesDoc: boolean;
+  hasValidOwnerUid: boolean;
+  ownerMatchesAuth: boolean;
+  hasValidCreatedAtStr: boolean;
+  hasTimestampCreatedAt: boolean;
+  hasTimestampUpdatedAt: boolean;
+  missingRequiredKeys: string[];
+  unknownKeys: string[];
+}
+
+function isFirestoreTimestampLike(value: unknown): boolean {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      typeof (value as { toMillis?: unknown }).toMillis === 'function'
+  );
+}
+
+/**
+ * Returns strictly non-PII structural schema checks (booleans & key names only,
+ * never document values) to pinpoint why a block update/repair failed rules.
+ */
+export function summarizeBlockSchemaForDiag(
+  docId: string,
+  authUid: string | null | undefined,
+  existingData: Record<string, unknown> | null | undefined
+): BlockSchemaDiagnostic {
+  if (!existingData) {
+    return {
+      exists: false,
+      idMatchesDoc: false,
+      hasValidOwnerUid: false,
+      ownerMatchesAuth: false,
+      hasValidCreatedAtStr: false,
+      hasTimestampCreatedAt: false,
+      hasTimestampUpdatedAt: false,
+      missingRequiredKeys: [],
+      unknownKeys: [],
+    };
+  }
+  const allowedSet = new Set(BLOCK_ALLOWED_KEYS);
+  const keys = Object.keys(existingData);
+  const ownerUid = typeof existingData.ownerUid === 'string' ? existingData.ownerUid : '';
+  return {
+    exists: true,
+    idMatchesDoc: existingData.id === docId,
+    hasValidOwnerUid: ID_REGEX.test(ownerUid) && ownerUid.length <= 128,
+    ownerMatchesAuth: Boolean(authUid && ownerUid === authUid),
+    hasValidCreatedAtStr:
+      typeof existingData.created_at === 'string' && DATE_REGEX.test(existingData.created_at),
+    hasTimestampCreatedAt: isFirestoreTimestampLike(existingData.createdAt),
+    hasTimestampUpdatedAt: isFirestoreTimestampLike(existingData.updatedAt),
+    missingRequiredKeys: BLOCK_REQUIRED_KEYS.filter((k) => !(k in existingData)).slice(0, 12),
+    unknownKeys: keys.filter((k) => !allowedSet.has(k)).slice(0, 12),
+  };
+}
+
+function isValidDateStrStrict(v: unknown): boolean {
+  return typeof v === 'string' && v.length === 10 && DATE_REGEX.test(v);
+}
+
+function isValidIdStrict(v: unknown, maxLen = 128): boolean {
+  return typeof v === 'string' && v.length >= 1 && v.length <= maxLen && ID_REGEX.test(v);
+}
+
+function isFiniteInRange(v: unknown, min: number, max: number, strictMin = false): boolean {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return false;
+  return (strictMin ? v > min : v >= min) && v <= max;
+}
+
+/**
+ * Mirrors firestore.rules isValidBlock + nested schema validators.
+ * Returns ONLY failing predicate names (never field values or PII).
+ */
+export function listBlockRuleFailures(
+  data: Record<string, unknown> | null | undefined,
+  docId: string,
+  authUid?: string | null,
+  options?: { requireTimestamps?: boolean }
+): string[] {
+  if (!data || typeof data !== 'object') return ['block.exists'];
+  const failures: string[] = [];
+  const allowedSet = new Set(BLOCK_ALLOWED_KEYS);
+  const requireTimestamps = options?.requireTimestamps !== false;
+
+  for (const k of BLOCK_REQUIRED_KEYS) {
+    if (!requireTimestamps && (k === 'createdAt' || k === 'updatedAt')) continue;
+    if (!(k in data)) failures.push(`missing.${k}`);
+  }
+  for (const k of Object.keys(data)) {
+    if (!allowedSet.has(k)) failures.push(`unknown.${k}`);
+  }
+
+  if (!isValidIdStrict(data.id) || data.id !== docId) failures.push('id');
+  if (!isValidIdStrict(data.ownerUid)) failures.push('ownerUid');
+  if (authUid && typeof data.ownerUid === 'string' && data.ownerUid !== authUid) {
+    failures.push('ownerMatchesAuth');
+  }
+  if (typeof data.farmer_name !== 'string' || data.farmer_name.length < 1 || data.farmer_name.length > 120) {
+    failures.push('farmer_name');
+  }
+  if (typeof data.village_name !== 'string' || data.village_name.length < 1 || data.village_name.length > 120) {
+    failures.push('village_name');
+  }
+  if (
+    typeof data.farmer_group_code !== 'string' ||
+    data.farmer_group_code.length < 1 ||
+    data.farmer_group_code.length > 64
+  ) {
+    failures.push('farmer_group_code');
+  }
+  if (!VALID_TREATMENT_COHORTS.includes(data.treatment_cohort as (typeof VALID_TREATMENT_COHORTS)[number])) {
+    failures.push('treatment_cohort');
+  }
+  if (typeof data.block_name !== 'string' || data.block_name.length < 1 || data.block_name.length > 120) {
+    failures.push('block_name');
+  }
+  if (!isFiniteInRange(data.area_ha, 0, 10000, true)) failures.push('area_ha');
+  if (!isValidDateStrStrict(data.planting_date)) failures.push('planting_date');
+  if (!VALID_SPACING.includes(data.planting_spacing as (typeof VALID_SPACING)[number])) {
+    failures.push('planting_spacing');
+  }
+  if (!VALID_VARIETY_TYPES.includes(data.variety_type as (typeof VALID_VARIETY_TYPES)[number])) {
+    failures.push('variety_type');
+  }
+  if ('variety_code' in data && data.variety_code !== null && !isValidIdStrict(data.variety_code, 64)) {
+    failures.push('variety_code');
+  }
+  if (
+    'variety_name' in data &&
+    data.variety_name !== null &&
+    (typeof data.variety_name !== 'string' || data.variety_name.length > 120)
+  ) {
+    failures.push('variety_name');
+  }
+  if (!isFiniteInRange(data.total_plants, 0, 10000000, true)) failures.push('total_plants');
+  if (!VALID_SOIL_TYPES.includes(data.soil_type as (typeof VALID_SOIL_TYPES)[number])) {
+    failures.push('soil_type');
+  }
+  if (!VALID_TOPOGRAPHIES.includes(data.topography as (typeof VALID_TOPOGRAPHIES)[number])) {
+    failures.push('topography');
+  }
+  if (!VALID_SEED_STATUS.includes(data.seed_status as (typeof VALID_SEED_STATUS)[number])) {
+    failures.push('seed_status');
+  }
+  if ('center_lat' in data && data.center_lat !== null && !isFiniteInRange(data.center_lat, -90, 90)) {
+    failures.push('center_lat');
+  }
+  if ('center_lng' in data && data.center_lng !== null && !isFiniteInRange(data.center_lng, -180, 180)) {
+    failures.push('center_lng');
+  }
+  if ('active_season' in data && data.active_season !== null && !isFiniteInRange(data.active_season, 1, 100)) {
+    failures.push('active_season');
+  }
+  if ('archived' in data && data.archived !== null && typeof data.archived !== 'boolean') {
+    failures.push('archived');
+  }
+  if ('archived_at' in data && data.archived_at !== null && !isValidDateStrStrict(data.archived_at)) {
+    failures.push('archived_at');
+  }
+  if (!isValidDateStrStrict(data.created_at)) failures.push('created_at');
+  if (requireTimestamps) {
+    if (!isFirestoreTimestampLike(data.createdAt)) failures.push('createdAt');
+    if (!isFirestoreTimestampLike(data.updatedAt)) failures.push('updatedAt');
+  }
+
+  if ('lab_correction' in data && data.lab_correction !== null) {
+    const lab = data.lab_correction as Record<string, unknown>;
+    const labAllowed = new Set([
+      'earLeafNPercent',
+      'earLeafPPercent',
+      'earLeafKPercent',
+      'earLeafMgPercent',
+      'bwdScore',
+      'soilPh',
+    ]);
+    if (typeof lab !== 'object' || Array.isArray(lab)) {
+      failures.push('lab_correction.type');
+    } else {
+      for (const k of Object.keys(lab)) {
+        if (!labAllowed.has(k)) failures.push(`lab_correction.unknown.${k}`);
+      }
+      if ('earLeafNPercent' in lab && lab.earLeafNPercent !== null && !isFiniteInRange(lab.earLeafNPercent, 0, 10)) {
+        failures.push('lab_correction.N');
+      }
+      if ('earLeafPPercent' in lab && lab.earLeafPPercent !== null && !isFiniteInRange(lab.earLeafPPercent, 0, 5)) {
+        failures.push('lab_correction.P');
+      }
+      if ('earLeafKPercent' in lab && lab.earLeafKPercent !== null && !isFiniteInRange(lab.earLeafKPercent, 0, 10)) {
+        failures.push('lab_correction.K');
+      }
+      if ('earLeafMgPercent' in lab && lab.earLeafMgPercent !== null && !isFiniteInRange(lab.earLeafMgPercent, 0, 5)) {
+        failures.push('lab_correction.Mg');
+      }
+      if ('bwdScore' in lab && lab.bwdScore !== null && !isFiniteInRange(lab.bwdScore, 1, 6)) {
+        failures.push('lab_correction.bwd');
+      }
+      if ('soilPh' in lab && lab.soilPh !== null && !isFiniteInRange(lab.soilPh, 0, 14)) {
+        failures.push('lab_correction.ph');
+      }
+    }
+  }
+
+  if ('last_weather' in data && data.last_weather !== null) {
+    const w = data.last_weather as Record<string, unknown>;
+    const wReq = ['status', 'rainfall_7d_mm', 'dry_days_consecutive', 'updated_at'];
+    const wAllowed = new Set([
+      ...wReq,
+      'forecast_48h_mm',
+      'drying_window_label',
+      'forecast_days',
+    ]);
+    if (typeof w !== 'object' || Array.isArray(w)) {
+      failures.push('last_weather.type');
+    } else {
+      for (const k of wReq) {
+        if (!(k in w)) failures.push(`last_weather.missing.${k}`);
+      }
+      for (const k of Object.keys(w)) {
+        if (!wAllowed.has(k)) failures.push(`last_weather.unknown.${k}`);
+      }
+      if (!['OPTIMAL', 'HEAVY_RAIN', 'DROUGHT'].includes(String(w.status))) {
+        failures.push('last_weather.status');
+      }
+      if (!isFiniteInRange(w.rainfall_7d_mm, 0, 5000)) failures.push('last_weather.rainfall_7d_mm');
+      if (!isFiniteInRange(w.dry_days_consecutive, 0, 365)) failures.push('last_weather.dry_days_consecutive');
+      if (typeof w.updated_at !== 'string' || w.updated_at.length > 64) {
+        failures.push('last_weather.updated_at');
+      }
+      if ('forecast_48h_mm' in w && w.forecast_48h_mm !== null && !isFiniteInRange(w.forecast_48h_mm, 0, 2000)) {
+        failures.push('last_weather.forecast_48h_mm');
+      }
+      if (
+        'drying_window_label' in w &&
+        w.drying_window_label !== null &&
+        (typeof w.drying_window_label !== 'string' || w.drying_window_label.length > 160)
+      ) {
+        failures.push('last_weather.drying_window_label');
+      }
+      if ('forecast_days' in w && w.forecast_days !== null) {
+        if (!Array.isArray(w.forecast_days) || w.forecast_days.length > 5) {
+          failures.push('last_weather.forecast_days.list');
+        } else if (w.forecast_days.length > 0) {
+          const d0 = w.forecast_days[0] as Record<string, unknown>;
+          const dReq = ['date', 'precip_mm', 'precip_prob_pct', 'temp_max_c', 'temp_min_c'];
+          const dAllowed = new Set(dReq);
+          if (!d0 || typeof d0 !== 'object' || Array.isArray(d0)) {
+            failures.push('last_weather.forecast_days[0].type');
+          } else {
+            for (const k of dReq) {
+              if (!(k in d0)) failures.push(`last_weather.forecast_days[0].missing.${k}`);
+            }
+            for (const k of Object.keys(d0)) {
+              if (!dAllowed.has(k)) failures.push(`last_weather.forecast_days[0].unknown.${k}`);
+            }
+            if (!isValidDateStrStrict(d0.date)) failures.push('last_weather.forecast_days[0].date');
+            if (!isFiniteInRange(d0.precip_mm, 0, 1000)) failures.push('last_weather.forecast_days[0].precip_mm');
+            if (!isFiniteInRange(d0.precip_prob_pct, 0, 100)) {
+              failures.push('last_weather.forecast_days[0].precip_prob_pct');
+            }
+            if (!isFiniteInRange(d0.temp_max_c, -20, 60)) failures.push('last_weather.forecast_days[0].temp_max_c');
+            if (!isFiniteInRange(d0.temp_min_c, -20, 60)) failures.push('last_weather.forecast_days[0].temp_min_c');
+          }
+        }
+      }
+    }
+  }
+
+  if ('season_archives' in data && data.season_archives !== null) {
+    if (!Array.isArray(data.season_archives) || data.season_archives.length > 25) {
+      failures.push('season_archives.list');
+    } else if (data.season_archives.length > 0) {
+      const a0 = data.season_archives[0] as Record<string, unknown>;
+      const aReq = [
+        'season_number',
+        'planting_date',
+        'closed_at',
+        'variety_type',
+        'final_yield_ton_ha',
+        'final_compliance_pct',
+        'final_net_margin_idr',
+      ];
+      const aAllowed = new Set([...aReq, 'variety_code', 'variety_name', 'notes']);
+      if (!a0 || typeof a0 !== 'object' || Array.isArray(a0)) {
+        failures.push('season_archives[0].type');
+      } else {
+        for (const k of aReq) {
+          if (!(k in a0)) failures.push(`season_archives[0].missing.${k}`);
+        }
+        for (const k of Object.keys(a0)) {
+          if (!aAllowed.has(k)) failures.push(`season_archives[0].unknown.${k}`);
+        }
+        if (!isFiniteInRange(a0.season_number, 1, 100)) failures.push('season_archives[0].season_number');
+        if (!isValidDateStrStrict(a0.planting_date)) failures.push('season_archives[0].planting_date');
+        if (!isValidDateStrStrict(a0.closed_at)) failures.push('season_archives[0].closed_at');
+        if (!VALID_VARIETY_TYPES.includes(a0.variety_type as (typeof VALID_VARIETY_TYPES)[number])) {
+          failures.push('season_archives[0].variety_type');
+        }
+        if ('variety_code' in a0 && a0.variety_code !== null && !isValidIdStrict(a0.variety_code, 64)) {
+          failures.push('season_archives[0].variety_code');
+        }
+        if (
+          'variety_name' in a0 &&
+          a0.variety_name !== null &&
+          (typeof a0.variety_name !== 'string' || a0.variety_name.length > 120)
+        ) {
+          failures.push('season_archives[0].variety_name');
+        }
+        if (!isFiniteInRange(a0.final_yield_ton_ha, 0, 100)) failures.push('season_archives[0].final_yield_ton_ha');
+        if (!isFiniteInRange(a0.final_compliance_pct, 0, 100)) {
+          failures.push('season_archives[0].final_compliance_pct');
+        }
+        if (typeof a0.final_net_margin_idr !== 'number' || !Number.isFinite(a0.final_net_margin_idr)) {
+          failures.push('season_archives[0].final_net_margin_idr');
+        }
+        if ('notes' in a0 && a0.notes !== null && (typeof a0.notes !== 'string' || a0.notes.length > 500)) {
+          failures.push('season_archives[0].notes');
+        }
+      }
+    }
+  }
+
+  return failures.slice(0, 20);
+}
+
+export interface BlockUpdateDiagSummary {
+  changedKeys: string[];
+  immutability: {
+    idEqual: boolean;
+    ownerUidEqual: boolean;
+    createdAtStrEqual: boolean;
+    createdAtIsTs: boolean;
+    updatedAtIsTs: boolean;
+  };
+  nestedDiag: {
+    hasLab: boolean;
+    labKeyCount: number;
+    hasWeather: boolean;
+    forecastDaysLen: number;
+    dryingLabelChars: number;
+    dryingLabelBytes: number;
+    seasonArchivesLen: number;
+    hasVarietyCode: boolean;
+    hasVarietyName: boolean;
+    archived: boolean;
+    hasArchivedAt: boolean;
+    hasLat: boolean;
+    hasLng: boolean;
+  };
+}
+
+function stableJsonForDiff(value: unknown): string {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'object') {
+    if (isFirestoreTimestampLike(value)) {
+      return `ts:${(value as { toMillis: () => number }).toMillis()}`;
+    }
+    if (Array.isArray(value)) {
+      return `[${value.map(stableJsonForDiff).join(',')}]`;
+    }
+    const obj = value as Record<string, unknown>;
+    const sorted = Object.keys(obj)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJsonForDiff(obj[k])}`);
+    return `{${sorted.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function utf8ByteLength(str: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(str).length;
+  }
+  return str.length;
+}
+
+/**
+ * Summarizes strictly non-PII structural facts about a failing block update
+ * (changed key names, immutability booleans, nested counts & byte lengths).
+ */
+export function summarizeBlockUpdateDiag(
+  docId: string,
+  existingData: Record<string, unknown>,
+  updatePayload: Record<string, unknown>,
+  mergedIncoming: Record<string, unknown>
+): BlockUpdateDiagSummary {
+  const changedKeys = Object.keys(updatePayload).filter((key) => {
+    if (key === 'updatedAt') return true;
+    return stableJsonForDiff(existingData[key]) !== stableJsonForDiff(updatePayload[key]);
+  });
+
+  const lab =
+    mergedIncoming.lab_correction && typeof mergedIncoming.lab_correction === 'object'
+      ? (mergedIncoming.lab_correction as Record<string, unknown>)
+      : null;
+  const weather =
+    mergedIncoming.last_weather && typeof mergedIncoming.last_weather === 'object'
+      ? (mergedIncoming.last_weather as Record<string, unknown>)
+      : null;
+  const dryingLabel =
+    weather && typeof weather.drying_window_label === 'string' ? weather.drying_window_label : '';
+
+  return {
+    changedKeys: changedKeys.slice(0, 28),
+    immutability: {
+      idEqual: existingData.id === docId && mergedIncoming.id === docId,
+      ownerUidEqual: existingData.ownerUid === mergedIncoming.ownerUid,
+      createdAtStrEqual: existingData.created_at === mergedIncoming.created_at,
+      createdAtIsTs: isFirestoreTimestampLike(existingData.createdAt),
+      updatedAtIsTs: isFirestoreTimestampLike(existingData.updatedAt),
+    },
+    nestedDiag: {
+      hasLab: Boolean(lab),
+      labKeyCount: lab ? Object.keys(lab).length : 0,
+      hasWeather: Boolean(weather),
+      forecastDaysLen:
+        weather && Array.isArray(weather.forecast_days) ? weather.forecast_days.length : 0,
+      dryingLabelChars: dryingLabel.length,
+      dryingLabelBytes: utf8ByteLength(dryingLabel),
+      seasonArchivesLen: Array.isArray(mergedIncoming.season_archives)
+        ? mergedIncoming.season_archives.length
+        : 0,
+      hasVarietyCode:
+        typeof mergedIncoming.variety_code === 'string' && mergedIncoming.variety_code.length > 0,
+      hasVarietyName:
+        typeof mergedIncoming.variety_name === 'string' && mergedIncoming.variety_name.length > 0,
+      archived: mergedIncoming.archived === true,
+      hasArchivedAt:
+        typeof mergedIncoming.archived_at === 'string' && mergedIncoming.archived_at.length > 0,
+      hasLat: typeof mergedIncoming.center_lat === 'number',
+      hasLng: typeof mergedIncoming.center_lng === 'number',
+    },
+  };
+}
+
+export {
+  BLOCK_ALLOWED_KEYS,
+  BLOCK_REQUIRED_KEYS,
+  sanitizeLabCorrection,
+  sanitizeWeatherSnapshot,
+  sanitizeSeasonArchives,
+};

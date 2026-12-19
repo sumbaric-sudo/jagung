@@ -12,7 +12,8 @@ import {
   type FarmEconomicsResult,
 } from '../../utils/economicsEngine';
 import { formatIdr } from '../../utils/farmMetrics';
-import { parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
+import { parseNumericInput, parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
+import { clampCustomRendemenPct, CUSTOM_OPTION_VALUE } from '../../utils/customOptions';
 
 interface EconomicsBreakEvenCardProps {
   seasonNumber: number;
@@ -35,32 +36,68 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
   const [wetWeightStr, setWetWeightStr] = useState('5000');
   const [wetMoistureStr, setWetMoistureStr] = useState('26');
   const [harvestForm, setHarvestForm] = useState<HarvestForm>('pipilan');
+  const [isCustomForm, setIsCustomForm] = useState(false);
+  const [customRendemenStr, setCustomRendemenStr] = useState('75');
   const [wetPriceStr, setWetPriceStr] = useState('4100');
   const [dryPriceStr, setDryPriceStr] = useState('5600');
   const [processCostStr, setProcessCostStr] = useState('300');
   const [extraTransportStr, setExtraTransportStr] = useState('200000');
 
-  const sim = useMemo(
-    () =>
-      simulateWetVsDrySale({
-        wetWeightKg: parseNumericOr(wetWeightStr, 0),
-        wetMoisturePct: parseNumericOr(wetMoistureStr, 26),
-        harvestForm,
-        wetPricePerKgIdr: parseNumericOr(wetPriceStr, 0),
-        dry14PricePerKgIdr: parseNumericOr(dryPriceStr, 0),
-        dryingShellingCostPerKgWetIdr: parseNumericOr(processCostStr, 0),
-        extraTransportIdr: parseNumericOr(extraTransportStr, 0),
-      }),
-    [
-      wetWeightStr,
-      wetMoistureStr,
-      harvestForm,
-      wetPriceStr,
-      dryPriceStr,
-      processCostStr,
-      extraTransportStr,
-    ]
-  );
+  const customRendemenPct = clampCustomRendemenPct(parseNumericInput(customRendemenStr), 75);
+
+  const sim = useMemo(() => {
+    const wetKg = parseNumericOr(wetWeightStr, 0);
+    const effectiveWetKg = isCustomForm ? wetKg * (customRendemenPct / 100) : wetKg;
+    const base = simulateWetVsDrySale({
+      wetWeightKg: effectiveWetKg,
+      wetMoisturePct: parseNumericOr(wetMoistureStr, 26),
+      harvestForm: isCustomForm ? 'pipilan' : harvestForm,
+      wetPricePerKgIdr: parseNumericOr(wetPriceStr, 0),
+      dry14PricePerKgIdr: parseNumericOr(dryPriceStr, 0),
+      dryingShellingCostPerKgWetIdr: parseNumericOr(processCostStr, 0),
+      extraTransportIdr: parseNumericOr(extraTransportStr, 0),
+    });
+    if (!isCustomForm) return base;
+    const wetPrice = parseNumericOr(wetPriceStr, 0);
+    const processCost = Math.round(
+      wetKg * parseNumericOr(processCostStr, 0) + parseNumericOr(extraTransportStr, 0)
+    );
+    const actualWetRevenue = Math.round(wetKg * wetPrice);
+    const netDryRevenue = Math.round(base.dryGrossRevenueIdr - processCost);
+    const netAdv = netDryRevenue - actualWetRevenue;
+    const shrinkagePct =
+      wetKg > 0 ? Math.round(((wetKg - base.dry14EquivalentKg) / wetKg) * 1000) / 10 : 0;
+    const minDryPrice =
+      base.dry14EquivalentKg > 0
+        ? Math.ceil((actualWetRevenue + processCost) / base.dry14EquivalentKg)
+        : 0;
+    const rec: 'JEMUR_14' | 'JUAL_BASAH' | 'IMPAS' =
+      Math.abs(netAdv) < Math.max(50000, actualWetRevenue * 0.02)
+        ? 'IMPAS'
+        : netAdv > 0
+          ? 'JEMUR_14'
+          : 'JUAL_BASAH';
+    return {
+      ...base,
+      shrinkagePct,
+      wetGrossRevenueIdr: actualWetRevenue,
+      totalDryingProcessCostIdr: processCost,
+      dryNetRevenueIdr: netDryRevenue,
+      netAdvantageDryIdr: netAdv,
+      minDry14PriceToBeatWetIdr: minDryPrice,
+      recommendation: rec,
+    };
+  }, [
+    wetWeightStr,
+    wetMoistureStr,
+    harvestForm,
+    isCustomForm,
+    customRendemenPct,
+    wetPriceStr,
+    dryPriceStr,
+    processCostStr,
+    extraTransportStr,
+  ]);
 
   const statusTone =
     economics.feasibilityStatus === 'LAYAK_UNTUNG'
@@ -248,14 +285,36 @@ export const EconomicsBreakEvenCard: React.FC<EconomicsBreakEvenCardProps> = ({
                   </label>
                   <select
                     id="sim-harvest-form"
-                    value={harvestForm}
-                    onChange={(e) => setHarvestForm(e.target.value as HarvestForm)}
+                    value={isCustomForm ? CUSTOM_OPTION_VALUE : harvestForm}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setIsCustomForm(true);
+                      } else {
+                        setIsCustomForm(false);
+                        setHarvestForm(e.target.value as HarvestForm);
+                      }
+                    }}
                     className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
                   >
                     <option value="pipilan">Pipilan Basah (100%)</option>
                     <option value="tongkol_kupas">Tongkol Kupas (rendemen 78%)</option>
                     <option value="tongkol_klobot">Tongkol Klobot (rendemen 68%)</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input rendemen %)...</option>
                   </select>
+                  {isCustomForm && (
+                    <label className="mt-1.5 block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                      Rendemen Biji (%)
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={customRendemenStr}
+                        onChange={(e) =>
+                          setCustomRendemenStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                        }
+                        className="mt-0.5 w-full min-h-[38px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                      />
+                    </label>
+                  )}
                 </div>
 
                 <div>

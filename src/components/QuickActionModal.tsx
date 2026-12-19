@@ -7,6 +7,11 @@ import {
   HARVEST_FORM_LABELS,
 } from '../utils/farmMetrics';
 import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
+import {
+  clampCustomRendemenPct,
+  CUSTOM_OPTION_VALUE,
+  formatTaggedNote,
+} from '../utils/customOptions';
 
 export type QuickModalMode = 'menu' | 'harvest';
 
@@ -43,6 +48,9 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   const [blockId, setBlockId] = useState<string>(selectedBlockId);
   const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [harvestForm, setHarvestForm] = useState<HarvestForm>('pipilan');
+  const [isCustomHarvestForm, setIsCustomHarvestForm] = useState(false);
+  const [customFormLabel, setCustomFormLabel] = useState('');
+  const [customRendemenStr, setCustomRendemenStr] = useState('75');
   const [grossWeightKg, setGrossWeightKg] = useState<string>('3500');
   const [moisturePct, setMoisturePct] = useState<string>('22');
   const [pricePerKgIdr, setPricePerKgIdr] = useState<string>('4800');
@@ -66,6 +74,9 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       setBlockId(editingHarvest.block_id);
       setDate(editingHarvest.date);
       setHarvestForm(editingHarvest.harvest_form);
+      setIsCustomHarvestForm(false);
+      setCustomFormLabel('');
+      setCustomRendemenStr('75');
       setGrossWeightKg(String(editingHarvest.gross_weight_kg));
       setMoisturePct(String(editingHarvest.moisture_pct));
       setPricePerKgIdr(String(editingHarvest.price_per_kg_idr));
@@ -74,6 +85,9 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       setBlockId(selectedBlockId || blocks[0]?.id || '');
       setDate(new Date().toISOString().slice(0, 10));
       setHarvestForm('pipilan');
+      setIsCustomHarvestForm(false);
+      setCustomFormLabel('');
+      setCustomRendemenStr('75');
       setGrossWeightKg('3500');
       setMoisturePct('22');
       setPricePerKgIdr('4800');
@@ -89,18 +103,33 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   const moistureNum = parseNumericInput(moisturePct);
   const priceNum = parseNumericInput(pricePerKgIdr);
 
-  const preview = useMemo(
-    () =>
-      calculateHarvestPreview({
-        grossWeightKg: Number.isFinite(weightNum) ? weightNum : 0,
-        moisturePct: Number.isFinite(moistureNum) ? moistureNum : 14,
-        harvestForm,
-        pricePerKgIdr: Number.isFinite(priceNum) ? priceNum : 0,
-        plantingDate: activeBlock?.planting_date,
-        harvestDate: date,
-      }),
-    [weightNum, moistureNum, harvestForm, priceNum, activeBlock?.planting_date, date]
-  );
+  const customRendemenPct = clampCustomRendemenPct(parseNumericInput(customRendemenStr), 75);
+
+  const preview = useMemo(() => {
+    const base = calculateHarvestPreview({
+      grossWeightKg: Number.isFinite(weightNum) ? weightNum : 0,
+      moisturePct: Number.isFinite(moistureNum) ? moistureNum : 14,
+      harvestForm: isCustomHarvestForm ? 'pipilan' : harvestForm,
+      pricePerKgIdr: Number.isFinite(priceNum) ? priceNum : 0,
+      plantingDate: activeBlock?.planting_date,
+      harvestDate: date,
+    });
+    if (!isCustomHarvestForm) return base;
+    const adjustedDryKg = Math.round(base.dryShelled14Kg * (customRendemenPct / 100) * 10) / 10;
+    return {
+      ...base,
+      dryShelled14Kg: adjustedDryKg,
+    };
+  }, [
+    weightNum,
+    moistureNum,
+    harvestForm,
+    isCustomHarvestForm,
+    customRendemenPct,
+    priceNum,
+    activeBlock?.planting_date,
+    date,
+  ]);
 
   if (!isOpen) return null;
 
@@ -129,6 +158,22 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       return;
     }
 
+    if (isCustomHarvestForm && !customFormLabel.trim()) {
+      setErrorMsg('Isi nama bentuk hasil panen aktual Anda.');
+      return;
+    }
+
+    const customNotes = isCustomHarvestForm
+      ? formatTaggedNote(
+          [
+            { label: 'Bentuk', value: customFormLabel.trim() },
+            { label: 'Rendemen', value: `${customRendemenPct}%` },
+          ],
+          editingHarvest?.notes || '',
+          500
+        )
+      : editingHarvest?.notes;
+
     const payload = {
       date,
       gross_weight_kg: weightNum,
@@ -138,6 +183,7 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       price_per_kg_idr: roundedPrice,
       hst_at_harvest: preview.hstAtHarvest,
       gross_revenue_idr: preview.grossRevenueIdr,
+      ...(customNotes ? { notes: customNotes } : {}),
     };
 
     if (editingHarvest && onUpdateHarvest) {
@@ -270,8 +316,15 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                   </label>
                   <select
                     id="harvest-form"
-                    value={harvestForm}
-                    onChange={(e) => setHarvestForm(e.target.value as HarvestForm)}
+                    value={isCustomHarvestForm ? CUSTOM_OPTION_VALUE : harvestForm}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setIsCustomHarvestForm(true);
+                      } else {
+                        setIsCustomHarvestForm(false);
+                        setHarvestForm(e.target.value as HarvestForm);
+                      }
+                    }}
                     className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                   >
                     {(Object.keys(HARVEST_FORM_LABELS) as HarvestForm[]).map((key) => (
@@ -279,7 +332,35 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                         {HARVEST_FORM_LABELS[key]}
                       </option>
                     ))}
+                    <option value={CUSTOM_OPTION_VALUE}>
+                      Lainnya (Input bentuk &amp; rendemen manual)...
+                    </option>
                   </select>
+                  {isCustomHarvestForm && (
+                    <div className="mt-2 rounded-xl border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914] p-2.5 space-y-2">
+                      <input
+                        id="harvest-form-custom"
+                        type="text"
+                        maxLength={80}
+                        placeholder="Contoh: Jagung rebus muda / tongkol setengah kupas"
+                        value={customFormLabel}
+                        onChange={(e) => setCustomFormLabel(e.target.value)}
+                        className="w-full min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                      />
+                      <label className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        Rendemen Biji Kering (%) — rentang 10–100%
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={customRendemenStr}
+                          onChange={(e) =>
+                            setCustomRendemenStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                          }
+                          className="mt-1 w-full min-h-[38px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                        />
+                      </label>
+                    </div>
+                  )}
                 </div>
               </div>
 

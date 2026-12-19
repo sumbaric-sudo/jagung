@@ -45,16 +45,16 @@ test('coordsSignificantlyChanged triggers Weather Gatekeeper sync only on real c
   assert.equal(coordsSignificantlyChanged(-7.54, 111.65, null, null), false);
 });
 
-test('classifyGeolocationFailure guides users to Google Maps picker & coordinate input instead of dead-end manual-only error', () => {
+test('classifyGeolocationFailure guides users to free satellite map picker & coordinate input instead of dead-end manual-only error', () => {
   const denied = classifyGeolocationFailure(1, 'User denied Geolocation');
-  assert.equal(denied.includes('peta Google Maps'), true);
+  assert.equal(denied.includes('peta satelit'), true);
   assert.equal(denied.includes('koordinat lahan'), true);
 
   const policyBlocked = classifyGeolocationFailure(
     1,
     'Geolocation has been disabled in this document by permissions policy.'
   );
-  assert.equal(policyBlocked.includes('peta Google Maps'), true);
+  assert.equal(policyBlocked.includes('peta satelit'), true);
 
   const timeout = classifyGeolocationFailure(3, 'Timeout expired');
   assert.equal(timeout.includes('terlalu lama'), true);

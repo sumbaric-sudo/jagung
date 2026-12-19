@@ -259,3 +259,50 @@ export async function fetchOpenMeteoWeather(
     globalThis.clearTimeout(timer);
   }
 }
+
+const WEATHER_CACHE_KEY_PREFIX = 'bpj_weather_cache_v1';
+
+export function mergeNewerWeatherSnapshot(
+  primary?: BlockWeatherSnapshot | null,
+  secondary?: BlockWeatherSnapshot | null
+): BlockWeatherSnapshot | undefined {
+  if (!primary && !secondary) return undefined;
+  if (!primary) return secondary ?? undefined;
+  if (!secondary) return primary;
+  const primaryTs = Date.parse(primary.updated_at || '');
+  const secondaryTs = Date.parse(secondary.updated_at || '');
+  if (Number.isNaN(primaryTs)) return secondary;
+  if (Number.isNaN(secondaryTs)) return primary;
+  return secondaryTs > primaryTs ? secondary : primary;
+}
+
+export function readLocalWeatherCache(blockId: string): BlockWeatherSnapshot | null {
+  if (!blockId || typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(`${WEATHER_CACHE_KEY_PREFIX}_${blockId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BlockWeatherSnapshot> | null;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      (parsed.status !== 'OPTIMAL' && parsed.status !== 'HEAVY_RAIN' && parsed.status !== 'DROUGHT') ||
+      typeof parsed.rainfall_7d_mm !== 'number' ||
+      typeof parsed.dry_days_consecutive !== 'number' ||
+      typeof parsed.updated_at !== 'string'
+    ) {
+      return null;
+    }
+    return parsed as BlockWeatherSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalWeatherCache(blockId: string, snapshot: BlockWeatherSnapshot): void {
+  if (!blockId || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(`${WEATHER_CACHE_KEY_PREFIX}_${blockId}`, JSON.stringify(snapshot));
+  } catch {
+    // Best-effort local weather cache
+  }
+}

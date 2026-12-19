@@ -5,6 +5,7 @@ import {
   classifyWeatherCondition,
   evaluateForecastAdvisory,
   isWeatherGateActive,
+  mergeNewerWeatherSnapshot,
   parseOpenMeteoWeatherResponse,
 } from './weatherService';
 import type { WeatherForecastDay } from '../types/agronomy';
@@ -83,5 +84,25 @@ describe('weatherService — 5-day forecast & weather gatekeeper', () => {
     const simOpt = buildSimulatedForecast('OPTIMAL', new Date('2026-06-07T00:00:00Z'));
     assert.equal(simOpt.forecast_days?.length, 5);
     assert.ok((simOpt.forecast_48h_mm ?? 0) < 35);
+  });
+
+  it('keeps the freshest weather snapshot when merging cloud and local cache', () => {
+    const older = {
+      status: 'OPTIMAL' as const,
+      rainfall_7d_mm: 20,
+      dry_days_consecutive: 2,
+      updated_at: '2026-06-07T08:00:00.000Z',
+    };
+    const newer = {
+      status: 'HEAVY_RAIN' as const,
+      rainfall_7d_mm: 145,
+      dry_days_consecutive: 0,
+      updated_at: '2026-06-07T09:30:00.000Z',
+    };
+    assert.equal(mergeNewerWeatherSnapshot(older, newer)?.status, 'HEAVY_RAIN');
+    assert.equal(mergeNewerWeatherSnapshot(newer, older)?.status, 'HEAVY_RAIN');
+    assert.equal(mergeNewerWeatherSnapshot(undefined, newer)?.status, 'HEAVY_RAIN');
+    assert.equal(mergeNewerWeatherSnapshot(older, null)?.status, 'OPTIMAL');
+    assert.equal(mergeNewerWeatherSnapshot(undefined, null), undefined);
   });
 });

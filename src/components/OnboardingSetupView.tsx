@@ -20,9 +20,15 @@ import type { UserCoordinates } from '../store/useFarmStore';
 import type { AppTheme } from '../hooks/useTheme';
 import { GardenLocationPicker, type LocationPickSource } from './GardenLocationPicker';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
+import { CustomSpacingFields } from './common/CustomSpacingFields';
+import { CustomEnumNoteField } from './common/CustomEnumNoteField';
 import { BrandEmblem } from './BrandLogo';
 import { fetchOpenMeteoWeather } from '../utils/weatherService';
 import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
+import {
+  calculateCustomSpacingPopulation,
+  CUSTOM_OPTION_VALUE,
+} from '../utils/customOptions';
 import type {
   BlockProfile,
   PlantingSpacingId,
@@ -117,6 +123,18 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   const [soilType, setSoilType] = useState<SoilType>('mineral_fertile');
   const [topography, setTopography] = useState<Topography>('flat');
   const [seedStatus, setSeedStatus] = useState<SeedStatus>('certified');
+  const [isCustomSpacing, setIsCustomSpacing] = useState(false);
+  const [customRowCm, setCustomRowCm] = useState('80');
+  const [customColCm, setCustomColCm] = useState('20');
+  const [customSeedsPerHole, setCustomSeedsPerHole] = useState('1');
+  const [isCustomSoil, setIsCustomSoil] = useState(false);
+  const [customSoilNote, setCustomSoilNote] = useState('');
+  const [isCustomTopo, setIsCustomTopo] = useState(false);
+  const [customTopoNote, setCustomTopoNote] = useState('');
+  const [isCustomSeed, setIsCustomSeed] = useState(false);
+  const [customSeedNote, setCustomSeedNote] = useState('');
+  const [isCustomCohort, setIsCustomCohort] = useState(false);
+  const [customCohortNote, setCustomCohortNote] = useState('');
   const [coords, setCoords] = useState<UserCoordinates | null>(initialCoords);
   const [formError, setFormError] = useState('');
 
@@ -136,7 +154,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
         source === 'gps'
           ? 'GPS perangkat'
           : source === 'map'
-            ? 'Peta Google Maps'
+            ? 'Peta Satelit'
             : 'Koordinat lahan';
 
       try {
@@ -202,17 +220,64 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     setAreaHa(cleaned);
     const num = parseNumericInput(cleaned);
     if (Number.isFinite(num) && num > 0) {
-      const pop = Math.round(num * PLANTING_SPACING_PRESETS[plantingSpacing].plantsPerHa);
-      setTotalPlants(String(pop));
+      if (isCustomSpacing) {
+        const res = calculateCustomSpacingPopulation(
+          num,
+          parseNumericInput(customRowCm),
+          parseNumericInput(customColCm),
+          Math.round(parseNumericInput(customSeedsPerHole)) || 1
+        );
+        if (res) {
+          setTotalPlants(String(res.totalPlants));
+          setPlantingSpacing(res.nearestEnum);
+        }
+      } else {
+        const pop = Math.round(num * PLANTING_SPACING_PRESETS[plantingSpacing].plantsPerHa);
+        setTotalPlants(String(pop));
+      }
     }
   };
 
-  const handleSpacingChange = (nextSpacing: PlantingSpacingId) => {
+  const handleSpacingChange = (rawValue: string) => {
+    if (rawValue === CUSTOM_OPTION_VALUE) {
+      setIsCustomSpacing(true);
+      const num = parseNumericInput(areaHa);
+      const res = calculateCustomSpacingPopulation(
+        Number.isFinite(num) && num > 0 ? num : 1,
+        parseNumericInput(customRowCm),
+        parseNumericInput(customColCm),
+        Math.round(parseNumericInput(customSeedsPerHole)) || 1
+      );
+      if (res) {
+        setPlantingSpacing(res.nearestEnum);
+        if (Number.isFinite(num) && num > 0) setTotalPlants(String(res.totalPlants));
+      }
+      return;
+    }
+    const nextSpacing = rawValue as PlantingSpacingId;
+    setIsCustomSpacing(false);
     setPlantingSpacing(nextSpacing);
     const num = parseNumericInput(areaHa);
     if (Number.isFinite(num) && num > 0) {
       const pop = Math.round(num * PLANTING_SPACING_PRESETS[nextSpacing].plantsPerHa);
       setTotalPlants(String(pop));
+    }
+  };
+
+  const syncCustomSpacing = (row: string, col: string, seeds: string) => {
+    setCustomRowCm(row);
+    setCustomColCm(col);
+    setCustomSeedsPerHole(seeds);
+    const num = parseNumericInput(areaHa);
+    const res = calculateCustomSpacingPopulation(
+      Number.isFinite(num) && num > 0 ? num : 1,
+      parseNumericInput(row),
+      parseNumericInput(col),
+      Math.round(parseNumericInput(seeds)) || 1
+    );
+    if (res) {
+      setPlantingSpacing(res.nearestEnum);
+      if (Number.isFinite(num) && num > 0) setTotalPlants(String(res.totalPlants));
     }
   };
 
@@ -286,6 +351,10 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(plantingDate)) {
       setFormError('Tanggal tanam wajib diisi (YYYY-MM-DD).');
+      return;
+    }
+    if (varietyCode === 'CUSTOM' && !varietyName.trim()) {
+      setFormError('Isi nama varietas / benih lokal aktual Anda.');
       return;
     }
     if (!Number.isFinite(plantsNum) || plantsNum <= 0 || plantsNum > 10000000) {
@@ -392,7 +461,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
           {!locationConfigured ? (
             <div className="space-y-5">
               <p className="text-sm text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
-                Tentukan lokasi lahan jagung Anda lewat <strong>GPS sekarang</strong>, <strong>pilih langsung di peta Google Maps</strong>, atau <strong>masukkan koordinat lahan</strong>. <em>Weather Gatekeeper</em> akan langsung membaca curah hujan 7 hari terakhir dan prakiraan 5 hari secara otomatis.
+                Tentukan lokasi lahan jagung Anda lewat <strong>GPS sekarang</strong>, <strong>cari wilayah atau ketuk langsung di peta satelit gratis</strong>, atau <strong>masukkan koordinat lahan</strong>. <em>Weather Gatekeeper</em> akan langsung membaca curah hujan 7 hari terakhir dan prakiraan 5 hari secara otomatis.
               </p>
 
               <GardenLocationPicker
@@ -400,7 +469,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 onChangeCoords={setCoords}
                 onCoordsCommitted={handleStep1CoordsCommitted}
                 title="Pilih Lokasi Lahan untuk Sinkronisasi Cuaca"
-                helperText="Gunakan GPS perangkat, ketuk titik lahan pada peta Google Maps, atau masukkan/tempel koordinat lahan."
+                helperText="Gunakan GPS perangkat, cari nama desa atau ketuk titik lahan pada peta satelit gratis, atau masukkan/tempel koordinat lahan."
                 defaultOpenOption="map"
                 syncingWeather={syncingWeather}
                 weatherSyncNotice={weatherNotice}
@@ -575,6 +644,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     idPrefix="onb"
                     varietyType={varietyType}
                     varietyCode={varietyCode}
+                    varietyName={varietyName}
                     compact
                     onChange={(next) => {
                       setVarietyType(next.varietyType);
@@ -620,8 +690,8 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   </label>
                   <select
                     id="onb-spacing"
-                    value={plantingSpacing}
-                    onChange={(e) => handleSpacingChange(e.target.value as PlantingSpacingId)}
+                    value={isCustomSpacing ? CUSTOM_OPTION_VALUE : plantingSpacing}
+                    onChange={(e) => handleSpacingChange(e.target.value)}
                     className={inputCls}
                   >
                     {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
@@ -629,7 +699,22 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                         {sp.label}
                       </option>
                     ))}
+                    <option value={CUSTOM_OPTION_VALUE}>
+                      Lainnya (Input jarak cm &amp; biji/lubang)...
+                    </option>
                   </select>
+                  {isCustomSpacing && (
+                    <CustomSpacingFields
+                      idPrefix="onb"
+                      areaHa={parseNumericInput(areaHa)}
+                      rowCm={customRowCm}
+                      colCm={customColCm}
+                      seedsPerHole={customSeedsPerHole}
+                      onRowCmChange={(v) => syncCustomSpacing(v, customColCm, customSeedsPerHole)}
+                      onColCmChange={(v) => syncCustomSpacing(customRowCm, v, customSeedsPerHole)}
+                      onSeedsPerHoleChange={(v) => syncCustomSpacing(customRowCm, customColCm, v)}
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -656,15 +741,41 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   </label>
                   <select
                     id="onb-soil"
-                    value={soilType}
-                    onChange={(e) => setSoilType(e.target.value as SoilType)}
+                    value={isCustomSoil ? CUSTOM_OPTION_VALUE : soilType}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setIsCustomSoil(true);
+                      } else {
+                        setIsCustomSoil(false);
+                        setSoilType(e.target.value as SoilType);
+                      }
+                    }}
                     className={inputCls}
                   >
                     <option value="mineral_fertile">Mineral Subur / Irigasi</option>
                     <option value="pmk">Lahan Kering Masam / PMK</option>
                     <option value="sandy">Tanah Berpasir / Tadah Hujan Kering</option>
                     <option value="tidal_swamp">Lahan Pasang Surut / Rawa Lebak</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input jenis tanah manual)...</option>
                   </select>
+                  {isCustomSoil && (
+                    <CustomEnumNoteField<SoilType>
+                      idPrefix="onb-soil"
+                      label="Jenis Tanah Aktual"
+                      placeholder="Contoh: Tanah gambut tipis / lempung berbatu / aluvial"
+                      customText={customSoilNote}
+                      onCustomTextChange={setCustomSoilNote}
+                      baselineValue={soilType}
+                      onBaselineChange={setSoilType}
+                      baselineOptions={[
+                        { value: 'mineral_fertile', label: 'Mineral Subur / Irigasi' },
+                        { value: 'pmk', label: 'Lahan Kering Masam / PMK' },
+                        { value: 'sandy', label: 'Tanah Berpasir' },
+                        { value: 'tidal_swamp', label: 'Pasang Surut / Rawa Lebak' },
+                      ]}
+                      hint="Kalkulasi dosis pupuk memakai acuan terdekat yang Anda pilih."
+                    />
+                  )}
                 </div>
 
                 <div>
@@ -673,14 +784,38 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   </label>
                   <select
                     id="onb-topo"
-                    value={topography}
-                    onChange={(e) => setTopography(e.target.value as Topography)}
+                    value={isCustomTopo ? CUSTOM_OPTION_VALUE : topography}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setIsCustomTopo(true);
+                      } else {
+                        setIsCustomTopo(false);
+                        setTopography(e.target.value as Topography);
+                      }
+                    }}
                     className={inputCls}
                   >
                     <option value="flat">Datar (&lt;8%)</option>
                     <option value="undulating">Bergelombang (8–15%)</option>
                     <option value="hilly">Berbukit / Teras (&gt;15%)</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input kondisi lereng)...</option>
                   </select>
+                  {isCustomTopo && (
+                    <CustomEnumNoteField<Topography>
+                      idPrefix="onb-topo"
+                      label="Kemiringan / Bentuk Lahan Aktual"
+                      placeholder="Contoh: Lereng terasering 25% / cekungan sawah"
+                      customText={customTopoNote}
+                      onCustomTextChange={setCustomTopoNote}
+                      baselineValue={topography}
+                      onBaselineChange={setTopography}
+                      baselineOptions={[
+                        { value: 'flat', label: 'Datar (<8%)' },
+                        { value: 'undulating', label: 'Bergelombang (8–15%)' },
+                        { value: 'hilly', label: 'Berbukit / Teras (>15%)' },
+                      ]}
+                    />
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -689,13 +824,36 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   </label>
                   <select
                     id="onb-seed"
-                    value={seedStatus}
-                    onChange={(e) => setSeedStatus(e.target.value as SeedStatus)}
+                    value={isCustomSeed ? CUSTOM_OPTION_VALUE : seedStatus}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setIsCustomSeed(true);
+                      } else {
+                        setIsCustomSeed(false);
+                        setSeedStatus(e.target.value as SeedStatus);
+                      }
+                    }}
                     className={inputCls}
                   >
                     <option value="certified">Benih Unggul Bersertifikat (F1 / Komposit)</option>
                     <option value="non_certified">Benih Turunan / Non-Sertifikat (Kalibrasi 75%)</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input asal / mutu benih)...</option>
                   </select>
+                  {isCustomSeed && (
+                    <CustomEnumNoteField<SeedStatus>
+                      idPrefix="onb-seed"
+                      label="Asal / Mutu Benih Aktual"
+                      placeholder="Contoh: Benih F2 sortir sendiri / bantuan dinas tanpa label"
+                      customText={customSeedNote}
+                      onCustomTextChange={setCustomSeedNote}
+                      baselineValue={seedStatus}
+                      onBaselineChange={setSeedStatus}
+                      baselineOptions={[
+                        { value: 'certified', label: 'Setara Benih Unggul Bersertifikat (100%)' },
+                        { value: 'non_certified', label: 'Setara Benih Turunan / Non-Sertifikat (75%)' },
+                      ]}
+                    />
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -704,8 +862,15 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   </label>
                   <select
                     id="onb-cohort"
-                    value={cohort}
-                    onChange={(e) => setCohort(e.target.value as TreatmentCohort)}
+                    value={isCustomCohort ? CUSTOM_OPTION_VALUE : cohort}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setIsCustomCohort(true);
+                      } else {
+                        setIsCustomCohort(false);
+                        setCohort(e.target.value as TreatmentCohort);
+                      }
+                    }}
                     className={inputCls}
                   >
                     <option value="PERLAKUAN_BUDIDAYA_TERPADU">
@@ -713,14 +878,31 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     </option>
                     <option value="DEMPLOT_PENDAMPINGAN">Demplot Pendampingan Kelompok</option>
                     <option value="BLOK_KONTROL_SWADAYA">Petak Kontrol Swadaya / Mandiri</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input nama program manual)...</option>
                   </select>
+                  {isCustomCohort && (
+                    <CustomEnumNoteField<TreatmentCohort>
+                      idPrefix="onb-cohort"
+                      label="Nama Program Pendampingan Aktual"
+                      placeholder="Contoh: Kemitraan Koperasi / Sekolah Lapang PPL"
+                      customText={customCohortNote}
+                      onCustomTextChange={setCustomCohortNote}
+                      baselineValue={cohort}
+                      onBaselineChange={setCohort}
+                      baselineOptions={[
+                        { value: 'PERLAKUAN_BUDIDAYA_TERPADU', label: 'Perlakuan Budidaya Terpadu' },
+                        { value: 'DEMPLOT_PENDAMPINGAN', label: 'Demplot Pendampingan Kelompok' },
+                        { value: 'BLOK_KONTROL_SWADAYA', label: 'Petak Kontrol Swadaya / Mandiri' },
+                      ]}
+                    />
+                  )}
                 </div>
               </div>
 
               <GardenLocationPicker
                 coords={coords}
                 onChangeCoords={setCoords}
-                helperText="Opsional, namun sangat membantu untuk menandai letak petak jagung di Google Maps atau memasukkan koordinat lahan secara langsung."
+                helperText="Opsional, namun sangat membantu untuk menandai letak petak jagung di peta satelit gratis atau memasukkan koordinat lahan secara langsung."
               />
 
               {formError && (

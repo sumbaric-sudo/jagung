@@ -220,8 +220,8 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
 
               {!isFirebaseAdmin && !isStaticAdminMode && (
                 <div className="rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/50 dark:border-[#785315] p-3 text-xs text-[#78350F] dark:text-[#FCD34D] leading-relaxed break-words">
-                  <strong>Catatan Izin Cloud Co-Admin:</strong> Akun Google{' '}
-                  <span className="font-mono break-all">{userEmail || 'saat ini'}</span> belum terdaftar di daftar admin cloud (<span className="font-mono">/admins</span>). Anda tetap dapat membuka antarmuka peneliti, namun pembacaan penuh data seluruh petani di cloud memerlukan penambahan Co-Admin oleh Owner Utama.
+                  <strong>Akses Dibatasi untuk Owner / Co-Admin:</strong> Akun Google{' '}
+                  <span className="font-mono break-all">{userEmail || 'saat ini'}</span> belum terdaftar sebagai admin cloud. Mode Peneliti hanya dapat dibuka oleh akun Owner Utama atau Co-Admin terdaftar.
                 </div>
               )}
 

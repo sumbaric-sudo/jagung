@@ -44,6 +44,7 @@ import {
 } from '../../utils/fieldPhotoStorage';
 import type { ValidasiDraft } from './dokterDraftStorage';
 import { DiagnosticImage } from './FormattedRichText';
+import { CUSTOM_OPTION_VALUE, formatTaggedNote } from '../../utils/customOptions';
 
 interface ValidasiLapanganModuleProps {
   block?: BlockProfile;
@@ -73,6 +74,12 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
   const [gpsNotice, setGpsNotice] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
+  const [isCustomSymptom, setIsCustomSymptom] = useState(false);
+  const [customSymptomText, setCustomSymptomText] = useState('');
+  const [isCustomZone, setIsCustomZone] = useState(false);
+  const [customZoneText, setCustomZoneText] = useState('');
+  const [isCustomSpread, setIsCustomSpread] = useState(false);
+  const [customSpreadText, setCustomSpreadText] = useState('');
 
   const { zone, symptom, spread, checkedDiffIds } = draft;
   const photoCoords = draft.gps ?? '';
@@ -183,6 +190,20 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
     const today = new Date().toISOString().slice(0, 10);
     const recheckDays = activeProtocol.category === 'Hara' ? 14 : 7;
     const recheckDate = addDaysToIsoDate(today, recheckDays);
+    const resolvedTitle =
+      isCustomSymptom && customSymptomText.trim()
+        ? customSymptomText.trim().slice(0, 160)
+        : activeProtocol.title;
+    const baseNotes = notes.trim() || `${resolvedTitle} (${evidenceResult.totalScore}% bukti)`;
+    const resolvedNotes = formatTaggedNote(
+      [
+        ...(isCustomZone && customZoneText.trim() ? [{ label: 'Bagian', value: customZoneText.trim() }] : []),
+        ...(isCustomSpread && customSpreadText.trim() ? [{ label: 'Sebaran', value: customSpreadText.trim() }] : []),
+      ],
+      baseNotes,
+      1000
+    );
+
     const createdId = onSaveDiagnosticReport({
       block_id: block.id,
       date: today,
@@ -199,9 +220,9 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
       recheck_date: recheckDate,
       source_module: activeProtocol.category === 'Hara' ? 'hara' : 'hama',
       condition_code: symptom,
-      condition_title: activeProtocol.title,
+      condition_title: resolvedTitle,
       severity_level: activeProtocol.severityLevel,
-      notes: notes.trim() || `${activeProtocol.title} (${evidenceResult.totalScore}% bukti)`,
+      notes: resolvedNotes,
     });
 
     let photoNotice = '';
@@ -400,8 +421,15 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               </label>
               <select
                 id="val-symptom"
-                value={symptom}
-                onChange={(e) => handleChangeSymptom(e.target.value as VisualSymptomId)}
+                value={isCustomSymptom ? CUSTOM_OPTION_VALUE : symptom}
+                onChange={(e) => {
+                  if (e.target.value === CUSTOM_OPTION_VALUE) {
+                    setIsCustomSymptom(true);
+                  } else {
+                    setIsCustomSymptom(false);
+                    handleChangeSymptom(e.target.value as VisualSymptomId);
+                  }
+                }}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 {Object.values(SYMPTOM_PROTOCOLS).map((p) => (
@@ -409,7 +437,19 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                     [{p.category}] {p.title}
                   </option>
                 ))}
+                <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input gejala manual)...</option>
               </select>
+              {isCustomSymptom && (
+                <input
+                  id="val-symptom-custom"
+                  type="text"
+                  maxLength={160}
+                  placeholder="Contoh: Bercak merah tua di batang bawah / belalang"
+                  value={customSymptomText}
+                  onChange={(e) => setCustomSymptomText(e.target.value)}
+                  className="mt-1.5 w-full min-h-[40px] px-3 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                />
+              )}
             </div>
 
             <div>
@@ -421,8 +461,15 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               </label>
               <select
                 id="val-zone"
-                value={zone}
-                onChange={(e) => onUpdateDraft({ zone: e.target.value as CornZone })}
+                value={isCustomZone ? CUSTOM_OPTION_VALUE : zone}
+                onChange={(e) => {
+                  if (e.target.value === CUSTOM_OPTION_VALUE) {
+                    setIsCustomZone(true);
+                  } else {
+                    setIsCustomZone(false);
+                    onUpdateDraft({ zone: e.target.value as CornZone });
+                  }
+                }}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 {ZONE_OPTIONS.map((z) => (
@@ -430,7 +477,19 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                     {z.label}
                   </option>
                 ))}
+                <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input bagian manual)...</option>
               </select>
+              {isCustomZone && (
+                <input
+                  id="val-zone-custom"
+                  type="text"
+                  maxLength={80}
+                  placeholder="Contoh: Rambut tongkol / akar tunjang"
+                  value={customZoneText}
+                  onChange={(e) => setCustomZoneText(e.target.value)}
+                  className="mt-1.5 w-full min-h-[40px] px-3 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                />
+              )}
             </div>
 
             <div>
@@ -442,8 +501,15 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               </label>
               <select
                 id="val-spread"
-                value={spread}
-                onChange={(e) => onUpdateDraft({ spread: e.target.value as SpreadPattern })}
+                value={isCustomSpread ? CUSTOM_OPTION_VALUE : spread}
+                onChange={(e) => {
+                  if (e.target.value === CUSTOM_OPTION_VALUE) {
+                    setIsCustomSpread(true);
+                  } else {
+                    setIsCustomSpread(false);
+                    onUpdateDraft({ spread: e.target.value as SpreadPattern });
+                  }
+                }}
                 className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
               >
                 {SPREAD_OPTIONS.map((s) => (
@@ -451,7 +517,19 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                     {s.label}
                   </option>
                 ))}
+                <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input sebaran manual)...</option>
               </select>
+              {isCustomSpread && (
+                <input
+                  id="val-spread-custom"
+                  type="text"
+                  maxLength={80}
+                  placeholder="Contoh: Hanya dekat saluran air / naungan pohon"
+                  value={customSpreadText}
+                  onChange={(e) => setCustomSpreadText(e.target.value)}
+                  className="mt-1.5 w-full min-h-[40px] px-3 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                />
+              )}
             </div>
           </div>
 

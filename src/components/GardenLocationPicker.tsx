@@ -1,15 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  APILoadingStatus,
-  AdvancedMarker,
-  Map as GoogleMap,
-  Pin,
-  useApiLoadingStatus,
-  useMap,
-  type MapMouseEvent,
-} from '@vis.gl/react-google-maps';
-import { useGoogleMapsConfig } from './GoogleMapsProvider';
-import {
   AlertTriangle,
   CheckCircle2,
   Compass,
@@ -20,6 +10,8 @@ import {
   Minus,
   Plus,
   Satellite,
+  Search,
+  X,
 } from 'lucide-react';
 import {
   classifyGeolocationFailure,
@@ -28,6 +20,8 @@ import {
   roundCoord,
 } from '../utils/locationCoordHelper';
 import {
+  buildPlaceSearchUrl,
+  getOverlayTileUrl,
   getTileUrl,
   getVisibleTiles,
   INDONESIA_MAIZE_PRESETS,
@@ -35,9 +29,11 @@ import {
   latLngToWorldPixel,
   MAX_MAP_ZOOM,
   MIN_MAP_ZOOM,
+  parsePlaceSearchResults,
   TILE_SIZE,
   viewportPointToLatLng,
   worldPixelToLatLng,
+  type PlaceSearchResult,
 } from '../utils/mapTileMath';
 
 export interface GardenCoordinates {
@@ -62,11 +58,12 @@ interface GardenLocationPickerProps {
 const DEFAULT_MAIZE_BELT_CENTER: GardenCoordinates = { lat: -7.54, lng: 111.65 };
 
 /**
- * Interactive Web Mercator slippy-tile fallback map so users can always pan, zoom,
- * tap any location, and sync Weather Gatekeeper even when Google Maps JS API key
- * is restricted or offline in preview environments.
+ * Free, zero-API-key interactive Web Mercator map powered by:
+ * - Esri World Imagery + transparent place-name/boundary labels overlay (Satelit)
+ * - OpenStreetMap standard tiles (Peta Jalan)
+ * - OpenStreetMap Nominatim search for Indonesian villages/districts/cities
  */
-const InteractiveFallbackMap: React.FC<{
+const InteractiveFreeMap: React.FC<{
   coords: GardenCoordinates | null;
   panTrigger: number;
   mapTypeId: 'roadmap' | 'hybrid';
@@ -78,6 +75,16 @@ const InteractiveFallbackMap: React.FC<{
     coords ?? DEFAULT_MAIZE_BELT_CENTER
   );
   const [zoom, setZoom] = useState<number>(coords ? 14 : 6);
+  const [failedTiles, setFailedTiles] = useState<Record<string, true>>({});
+  const [failedOverlayTiles, setFailedOverlayTiles] = useState<Record<string, true>>({});
+  const [loadedTiles, setLoadedTiles] = useState<Record<string, true>>({});
+
+  // Village / district search (Nominatim, zero key, explicit submit only)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [searchResults, setSearchResults] = useState<PlaceSearchResult[]>([]);
+
   const dragStateRef = useRef<{
     pointerId: number;
     startX: number;
@@ -119,6 +126,51 @@ const InteractiveFallbackMap: React.FC<{
     if (!coords) return null;
     return latLngToViewportOffset(coords, viewCenter, zoom, size.width, size.height);
   }, [coords, viewCenter, zoom, size.width, size.height]);
+
+  const handleSearchPlace = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchError('Ketik minimal 2 huruf nama desa, kecamatan, atau kabupaten.');
+      setSearchResults([]);
+      return;
+    }
+    setSearching(true);
+    setSearchError('');
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(buildPlaceSearchUrl(q), {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data: unknown = await res.json();
+      const parsed = parsePlaceSearchResults(data);
+      setSearchResults(parsed);
+      if (parsed.length === 0) {
+        setSearchError('Lokasi tidak ditemukan. Coba nama kecamatan/kabupaten terdekat.');
+      }
+    } catch {
+      setSearchResults([]);
+      setSearchError(
+        'Pencarian nama wilayah belum terjangkau saat ini. Silakan geser peta, pilih sentra jagung, atau ketik koordinat.'
+      );
+    } finally {
+      globalThis.clearTimeout(timer);
+      setSearching(false);
+    }
+  };
+
+  const handleSelectSearchResult = (item: PlaceSearchResult) => {
+    setViewCenter({ lat: item.lat, lng: item.lng });
+    setZoom(14);
+    setSearchResults([]);
+    setSearchError('');
+    onPickCoords({ lat: item.lat, lng: item.lng });
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -163,44 +215,209 @@ const InteractiveFallbackMap: React.FC<{
     }
   };
 
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && Math.abs(e.deltaY) < 4) return;
+      e.preventDefault();
+      setZoom((z) => {
+        if (e.deltaY < 0) return Math.min(MAX_MAP_ZOOM, z + 1);
+        return Math.max(MIN_MAP_ZOOM, z - 1);
+      });
+    };
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel);
+    };
+  }, []);
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const nextCenter = viewportPointToLatLng(
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+      viewCenter,
+      zoom,
+      size.width,
+      size.height
+    );
+    setViewCenter(nextCenter);
+    setZoom((z) => Math.min(MAX_MAP_ZOOM, z + 1));
+  };
+
+  const allTilesFailed =
+    tiles.length > 0 &&
+    tiles.every((t) => Boolean(failedTiles[`${mapTypeId}-${t.z}-${t.x}-${t.y}`])) &&
+    !tiles.some((t) => Boolean(loadedTiles[`${mapTypeId}-${t.z}-${t.x}-${t.y}`]));
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
+      {/* Free Place Search (OpenStreetMap Nominatim) */}
+      <form onSubmit={handleSearchPlace} className="space-y-1.5">
+        <div className="flex gap-1.5">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="w-3.5 h-3.5 text-[#57534E] dark:text-[#A4B2A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (searchError) setSearchError('');
+              }}
+              placeholder="Cari desa, kecamatan, atau kabupaten (cth: Nganjuk)"
+              aria-label="Cari nama desa, kecamatan, atau kabupaten"
+              className="w-full min-h-[40px] pl-8 pr-8 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-medium text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#78716C] dark:placeholder:text-[#7E8F80]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSearchResults([]);
+                  setSearchError('');
+                }}
+                aria-label="Hapus pencarian lokasi"
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] absolute right-1 top-1/2 -translate-y-1/2"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            disabled={searching}
+            className="min-h-[40px] px-3.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold shrink-0 flex items-center gap-1.5 disabled:opacity-60 transition-colors"
+          >
+            {searching ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>Cari</span>
+          </button>
+        </div>
+
+        {searchError && (
+          <div className="text-[11px] font-medium text-[#9B2226] dark:text-[#FCA5A5]">
+            {searchError}
+          </div>
+        )}
+
+        {searchResults.length > 0 && (
+          <ul
+            role="listbox"
+            aria-label="Hasil pencarian wilayah"
+            className="rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] divide-y divide-[#E5E2D9] dark:divide-[#27332A] overflow-hidden shadow-sm"
+          >
+            {searchResults.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSearchResult(item)}
+                  className="w-full px-3 py-2 text-left text-xs text-[#141815] dark:text-[#F1F5F1] hover:bg-[#EEF4EA] dark:hover:bg-[#243027] flex items-start gap-2 transition-colors"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="line-clamp-2 leading-snug">{item.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </form>
+
       <div
         ref={containerRef}
         role="application"
-        aria-label="Peta interaktif pemilihan koordinat lahan"
+        aria-label="Peta interaktif satelit dan jalan untuk memilih koordinat lahan"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={() => {
           dragStateRef.current = null;
         }}
+        onDoubleClick={handleDoubleClick}
         className="relative h-64 sm:h-72 w-full rounded-xl overflow-hidden border border-[#D6D2C5] dark:border-[#344438] bg-[#DCE5D5] dark:bg-[#19221A] select-none touch-none cursor-crosshair"
       >
-        {/* Slippy Tile Layer */}
+        {/* Base Slippy Tile Layer */}
         <div className="absolute inset-0 pointer-events-none">
-          {tiles.map((t) => (
-            <img
-              key={`${mapTypeId}-${t.z}-${t.x}-${t.y}`}
-              src={getTileUrl(t.x, t.y, t.z, mapTypeId)}
-              alt=""
-              loading="lazy"
-              draggable={false}
-              style={{
-                position: 'absolute',
-                left: `${t.offsetX}px`,
-                top: `${t.offsetY}px`,
-                width: `${TILE_SIZE}px`,
-                height: `${TILE_SIZE}px`,
-              }}
-              className="max-w-none"
-            />
-          ))}
+          {tiles.map((t) => {
+            const tileKey = `${mapTypeId}-${t.z}-${t.x}-${t.y}`;
+            if (failedTiles[tileKey]) return null;
+            return (
+              <img
+                key={tileKey}
+                src={getTileUrl(t.x, t.y, t.z, mapTypeId)}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                onLoad={() => {
+                  setLoadedTiles((prev) => (prev[tileKey] ? prev : { ...prev, [tileKey]: true }));
+                }}
+                onError={() => {
+                  setFailedTiles((prev) => (prev[tileKey] ? prev : { ...prev, [tileKey]: true }));
+                }}
+                style={{
+                  position: 'absolute',
+                  left: `${t.offsetX}px`,
+                  top: `${t.offsetY}px`,
+                  width: `${TILE_SIZE}px`,
+                  height: `${TILE_SIZE}px`,
+                }}
+                className="max-w-none"
+              />
+            );
+          })}
         </div>
+
+        {/* Free Place-Name & Boundary Overlay on Satellite Layer */}
+        {mapTypeId === 'hybrid' && (
+          <div className="absolute inset-0 pointer-events-none">
+            {tiles.map((t) => {
+              const overlayUrl = getOverlayTileUrl(t.x, t.y, t.z, mapTypeId);
+              if (!overlayUrl) return null;
+              const overlayKey = `ov-${t.z}-${t.x}-${t.y}`;
+              if (failedOverlayTiles[overlayKey]) return null;
+              return (
+                <img
+                  key={overlayKey}
+                  src={overlayUrl}
+                  alt=""
+                  loading="lazy"
+                  draggable={false}
+                  onError={() => {
+                    setFailedOverlayTiles((prev) =>
+                      prev[overlayKey] ? prev : { ...prev, [overlayKey]: true }
+                    );
+                  }}
+                  style={{
+                    position: 'absolute',
+                    left: `${t.offsetX}px`,
+                    top: `${t.offsetY}px`,
+                    width: `${TILE_SIZE}px`,
+                    height: `${TILE_SIZE}px`,
+                  }}
+                  className="max-w-none"
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {allTilesFailed && (
+          <div className="absolute inset-x-3 top-3 z-20 pointer-events-none rounded-lg bg-[#FEF3C7]/95 dark:bg-[#2B200B]/95 border border-[#B45309]/40 dark:border-[#785315] px-2.5 py-1.5 text-[11px] font-semibold text-[#78350F] dark:text-[#FCD34D]">
+            Peta dasar sedang offline atau tidak terjangkau. Gunakan tombol GPS, sentra jagung, atau koordinat manual.
+          </div>
+        )}
 
         {/* Subtle Grid Overlay when tiles are still loading or offline */}
         <div
-          className="absolute inset-0 pointer-events-none opacity-25"
+          className="absolute inset-0 pointer-events-none opacity-20"
           style={{
             backgroundImage:
               'linear-gradient(to right, rgba(28,93,36,0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(28,93,36,0.25) 1px, transparent 1px)',
@@ -243,9 +460,12 @@ const InteractiveFallbackMap: React.FC<{
           </button>
         </div>
 
-        {/* Center Info Pill */}
+        {/* Center Info Pill & Tile Attribution */}
         <div className="absolute left-2.5 bottom-2.5 z-20 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-[#131914]/90 border border-[#D6D2C5] dark:border-[#344438] text-[11px] font-semibold text-[#141815] dark:text-[#F1F5F1] pointer-events-none">
-          Geser peta · Ketuk titik lahan · Zoom {zoom}x
+          Geser · Ketuk lahan · Zoom {zoom}x
+        </div>
+        <div className="absolute right-2.5 bottom-2.5 z-20 px-2 py-0.5 rounded bg-white/85 dark:bg-[#131914]/85 text-[10px] font-medium text-[#57534E] dark:text-[#A4B2A6] pointer-events-none">
+          {mapTypeId === 'hybrid' ? '© Esri Satelit' : '© Esri Peta Jalan'}
         </div>
       </div>
 
@@ -273,117 +493,6 @@ const InteractiveFallbackMap: React.FC<{
   );
 };
 
-interface MapCameraSyncProps {
-  targetLat: number | null;
-  targetLng: number | null;
-  panTrigger: number;
-}
-
-const MapCameraSync: React.FC<MapCameraSyncProps> = ({ targetLat, targetLng, panTrigger }) => {
-  const map = useMap();
-
-  useEffect(() => {
-    if (!map || targetLat === null || targetLng === null) return;
-    map.panTo({ lat: targetLat, lng: targetLng });
-    const currentZoom = map.getZoom();
-    if (typeof currentZoom === 'number' && currentZoom < 14) {
-      map.setZoom(15);
-    }
-  }, [map, targetLat, targetLng, panTrigger]);
-
-  return null;
-};
-
-interface InteractiveGardenMapProps {
-  coords: GardenCoordinates | null;
-  panTrigger: number;
-  mapTypeId: 'roadmap' | 'hybrid';
-  onPickCoords: (coords: GardenCoordinates) => void;
-}
-
-const InteractiveGardenMap: React.FC<InteractiveGardenMapProps> = ({
-  coords,
-  panTrigger,
-  mapTypeId,
-  onPickCoords,
-}) => {
-  const status = useApiLoadingStatus();
-
-  const handleMapClick = useCallback(
-    (ev: MapMouseEvent) => {
-      const latLng = ev.detail?.latLng;
-      if (!latLng) return;
-      onPickCoords({
-        lat: roundCoord(latLng.lat),
-        lng: roundCoord(latLng.lng),
-      });
-    },
-    [onPickCoords]
-  );
-
-  const handleMarkerDragEnd = useCallback(
-    (ev: { latLng?: { lat: () => number; lng: () => number } | null }) => {
-      if (!ev.latLng) return;
-      onPickCoords({
-        lat: roundCoord(ev.latLng.lat()),
-        lng: roundCoord(ev.latLng.lng()),
-      });
-    },
-    [onPickCoords]
-  );
-
-  if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
-    return (
-      <InteractiveFallbackMap
-        coords={coords}
-        panTrigger={panTrigger}
-        mapTypeId={mapTypeId}
-        onPickCoords={onPickCoords}
-      />
-    );
-  }
-
-  return (
-    <div className="relative h-64 sm:h-72 w-full rounded-xl overflow-hidden border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#131914]">
-      {status === APILoadingStatus.LOADING && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#F4F3EE]/90 dark:bg-[#131914]/90 text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] gap-2">
-          <Loader2 className="w-4 h-4 animate-spin text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
-          <span>Memuat Google Maps...</span>
-        </div>
-      )}
-      <GoogleMap
-        defaultCenter={coords ?? DEFAULT_MAIZE_BELT_CENTER}
-        defaultZoom={coords ? 15 : 5}
-        mapId="DEMO_MAP_ID"
-        mapTypeId={mapTypeId}
-        gestureHandling="greedy"
-        disableDefaultUI={false}
-        streetViewControl={false}
-        mapTypeControl={false}
-        onClick={handleMapClick}
-        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-        style={{ width: '100%', height: '100%' }}
-      >
-        <MapCameraSync
-          targetLat={coords?.lat ?? null}
-          targetLng={coords?.lng ?? null}
-          panTrigger={panTrigger}
-        />
-        {coords && (
-          <AdvancedMarker
-            position={coords}
-            draggable
-            onDragEnd={handleMarkerDragEnd}
-            title="Lokasi Lahan Jagung (geser untuk menyesuaikan)"
-          >
-            <Pin background="#1C5D24" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
-          </AdvancedMarker>
-        )}
-      </GoogleMap>
-    </div>
-  );
-};
-
 export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
   coords,
   onChangeCoords,
@@ -395,7 +504,6 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
   weatherSyncNotice,
 }) => {
   const uid = useId();
-  const { hasGoogleMapsKey } = useGoogleMapsConfig();
   const [activeOption, setActiveOption] = useState<LocationOptionMode>(defaultOpenOption);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [statusNotice, setStatusNotice] = useState('');
@@ -430,7 +538,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
     setGpsFallbackNotice('');
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGpsFallbackNotice(
-        'Browser ini tidak mendukung deteksi GPS otomatis. Silakan ketuk lokasi lahan di peta di bawah atau masukkan koordinat lahan.'
+        'Browser ini tidak mendukung deteksi GPS otomatis. Silakan cari nama desa, ketuk lokasi lahan di peta satelit di bawah, atau masukkan koordinat lahan.'
       );
       setActiveOption('map');
       return;
@@ -519,7 +627,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           </div>
           <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 break-words leading-relaxed">
             {helperText ||
-              'Pilih titik lokasi lahan lewat GPS sekarang, ketuk langsung di peta interaktif, atau masukkan koordinat lahan.'}
+              'Pilih titik lokasi lahan lewat GPS sekarang, cari nama desa atau ketuk langsung di peta satelit gratis, atau masukkan koordinat lahan.'}
           </p>
         </div>
         {coords && (
@@ -536,7 +644,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
         )}
       </div>
 
-      {/* 3 Location Options: GPS Now · Interactive Map · Manual Coordinates */}
+      {/* 3 Location Options: GPS Now · Free Satellite/OSM Map · Manual Coordinates */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <button
           type="button"
@@ -563,7 +671,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           }`}
         >
           <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Pilih di Peta (Google Maps)</span>
+          <span>Pilih di Peta Satelit</span>
         </button>
 
         <button
@@ -592,12 +700,12 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
         </div>
       )}
 
-      {/* Option 3: Direct Coordinate Input (supports paste from Google Maps) */}
+      {/* Option 3: Direct Coordinate Input (supports paste from Google Maps links) */}
       {activeOption === 'manual' && (
         <div className="p-3.5 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
-              Masukkan Koordinat Lahan (Desimal / Tempel Link Google Maps)
+              Masukkan Koordinat Lahan (Desimal / Tempel Link Peta)
             </span>
             <span className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
               Peta &amp; cuaca otomatis menyesuaikan titik koordinat
@@ -643,14 +751,14 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
         </div>
       )}
 
-      {/* Interactive Map Picker (Google Maps JS when active, or interactive slippy-tile map) */}
+      {/* Free Interactive Satellite + Street Map Picker */}
       {showMapSurface && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="text-[#57534E] dark:text-[#A4B2A6] font-medium flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
               <span>
-                Ketuk area lahan pada peta atau pilih sentra jagung untuk menetapkan lokasi tepat.
+                Cari nama wilayah, ketuk area lahan di peta, atau pilih sentra jagung.
               </span>
             </div>
 
@@ -681,21 +789,12 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
             </div>
           </div>
 
-          {hasGoogleMapsKey ? (
-            <InteractiveGardenMap
-              coords={coords}
-              panTrigger={panTrigger}
-              mapTypeId={mapTypeId}
-              onPickCoords={handlePickFromMap}
-            />
-          ) : (
-            <InteractiveFallbackMap
-              coords={coords}
-              panTrigger={panTrigger}
-              mapTypeId={mapTypeId}
-              onPickCoords={handlePickFromMap}
-            />
-          )}
+          <InteractiveFreeMap
+            coords={coords}
+            panTrigger={panTrigger}
+            mapTypeId={mapTypeId}
+            onPickCoords={handlePickFromMap}
+          />
         </div>
       )}
 

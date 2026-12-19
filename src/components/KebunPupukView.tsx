@@ -60,11 +60,20 @@ import {
   type FertilizationPrefill,
 } from './pupuk/DualModeFertilizerSection';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
+import { CustomSpacingFields } from './common/CustomSpacingFields';
+import { CustomEnumNoteField } from './common/CustomEnumNoteField';
 import {
   parseNumericInput,
   parseNumericOr,
   sanitizeNumericInput,
 } from '../utils/numericInput';
+import {
+  calculateCustomSpacingPopulation,
+  clampCustomNutrientPct,
+  computeCustomSingleFertilizerConversion,
+  CUSTOM_OPTION_VALUE,
+  formatTaggedNote,
+} from '../utils/customOptions';
 import { RabEstimatorCard } from './pupuk/RabEstimatorCard';
 import { GardenLocationPicker } from './GardenLocationPicker';
 import { evaluateForecastAdvisory, isWeatherGateActive } from '../utils/weatherService';
@@ -222,6 +231,18 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   const [newSoilType, setNewSoilType] = useState<SoilType>('mineral_fertile');
   const [newTopography, setNewTopography] = useState<Topography>('flat');
   const [newSeedStatus, setNewSeedStatus] = useState<SeedStatus>('certified');
+  const [nbCustomSpacing, setNbCustomSpacing] = useState(false);
+  const [nbCustomRowCm, setNbCustomRowCm] = useState('80');
+  const [nbCustomColCm, setNbCustomColCm] = useState('20');
+  const [nbCustomSeeds, setNbCustomSeeds] = useState('1');
+  const [nbCustomSoil, setNbCustomSoil] = useState(false);
+  const [nbCustomSoilNote, setNbCustomSoilNote] = useState('');
+  const [nbCustomTopo, setNbCustomTopo] = useState(false);
+  const [nbCustomTopoNote, setNbCustomTopoNote] = useState('');
+  const [nbCustomSeed, setNbCustomSeed] = useState(false);
+  const [nbCustomSeedNote, setNbCustomSeedNote] = useState('');
+  const [nbCustomCohort, setNbCustomCohort] = useState(false);
+  const [nbCustomCohortNote, setNbCustomCohortNote] = useState('');
   const [newLat, setNewLat] = useState<number | null>(null);
   const [newLng, setNewLng] = useState<number | null>(null);
   const [blockError, setBlockError] = useState('');
@@ -242,11 +263,16 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   const [editingFertId, setEditingFertId] = useState<string | null>(null);
   const [fertDate, setFertDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [fertType, setFertType] = useState<FertilizerType>('UREA');
+  const [isCustomFertType, setIsCustomFertType] = useState(false);
+  const [customFertName, setCustomFertName] = useState('');
+  const [customSackKgStr, setCustomSackKgStr] = useState('50');
   const [fertSacks, setFertSacks] = useState('4');
   const [fertActualCostStr, setFertActualCostStr] = useState('');
   const [isCustomCost, setIsCustomCost] = useState(false);
   const [fertLaborCost, setFertLaborCost] = useState('200000');
   const [fertSplitPhase, setFertSplitPhase] = useState(plan.scheduleLabels[0]);
+  const [isCustomFertPhase, setIsCustomFertPhase] = useState(false);
+  const [customFertPhaseText, setCustomFertPhaseText] = useState('');
   const [fertNotes, setFertNotes] = useState('');
   const [riskConfirmed, setRiskConfirmed] = useState(false);
   const [weatherRiskConfirmed, setWeatherRiskConfirmed] = useState(false);
@@ -254,12 +280,16 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   const [confirmDeleteFertId, setConfirmDeleteFertId] = useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!editingFertId) {
+    if (!editingFertId && !isCustomFertPhase) {
       setFertSplitPhase(plan.scheduleLabels[0]);
     }
-  }, [plan.scheduleLabels, editingFertId]);
+  }, [plan.scheduleLabels, editingFertId, isCustomFertPhase]);
 
-  const sackWeight = getSackWeightKg(fertType);
+  const parsedCustomSackKg = parseNumericInput(customSackKgStr);
+  const sackWeight =
+    isCustomFertType && Number.isFinite(parsedCustomSackKg) && parsedCustomSackKg > 0
+      ? Math.min(1000, parsedCustomSackKg)
+      : getSackWeightKg(fertType);
   const fertSacksNum = Math.max(0, parseNumericOr(fertSacks, 0));
   const fertTotalKg = Math.round(fertSacksNum * sackWeight * 10) / 10;
   const fertEstCost = Math.round(fertTotalKg * ESTIMATED_PRICE_PER_KG_IDR[fertType]);
@@ -276,10 +306,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
     setEditingFertId(null);
     setFertDate(new Date().toISOString().slice(0, 10));
     setFertType('UREA');
+    setIsCustomFertType(false);
+    setCustomFertName('');
+    setCustomSackKgStr('50');
     setFertSacks('4');
     setIsCustomCost(false);
     setFertLaborCost('200000');
     setFertSplitPhase(plan.scheduleLabels[0]);
+    setIsCustomFertPhase(false);
+    setCustomFertPhaseText('');
     setFertNotes('');
     setRiskConfirmed(false);
     setWeatherRiskConfirmed(false);
@@ -295,6 +330,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
     setEditingFertId(null);
     setFertDate(new Date().toISOString().slice(0, 10));
     setFertType(prefill.fertilizerType);
+    setIsCustomFertType(false);
+    setCustomFertName('');
     setFertSacks(String(sacks));
     setIsCustomCost(false);
     setFertLaborCost('200000');
@@ -303,6 +340,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         ? prefill.splitPhase
         : plan.scheduleLabels[0]
     );
+    setIsCustomFertPhase(false);
+    setCustomFertPhaseText('');
     setFertNotes(prefill.sourceNote ?? '');
     setRiskConfirmed(false);
     setWeatherRiskConfirmed(false);
@@ -319,11 +358,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
     setEditingFertId(f.id);
     setFertDate(f.date);
     setFertType(f.fertilizer_type);
+    setIsCustomFertType(false);
+    setCustomFertName('');
     setFertSacks(String(Math.round((f.total_kg / sw) * 10) / 10));
     setIsCustomCost(hasCustom);
     setFertActualCostStr(String(f.fertilizer_cost_idr));
     setFertLaborCost(String(f.labor_cost_idr));
     setFertSplitPhase(f.split_phase || plan.scheduleLabels[0]);
+    setIsCustomFertPhase(false);
+    setCustomFertPhaseText('');
     setFertNotes(f.notes ?? '');
     setRiskConfirmed(f.risk_override_confirmed);
     setWeatherRiskConfirmed(false);
@@ -356,6 +399,13 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   const [subSourceId, setSubSourceId] = useState<SingleFertilizerOptionId>('UREA_46');
   const [subTargetId, setSubTargetId] = useState<SingleFertilizerOptionId>('ZA_21');
   const [subSourceKg, setSubSourceKg] = useState('150');
+  const [subUseCustomSource, setSubUseCustomSource] = useState(false);
+  const [subCustomSourceName, setSubCustomSourceName] = useState('');
+  const [subCustomSourcePct, setSubCustomSourcePct] = useState('25');
+  const [subUseCustomTarget, setSubUseCustomTarget] = useState(false);
+  const [subCustomTargetName, setSubCustomTargetName] = useState('');
+  const [subCustomTargetPct, setSubCustomTargetPct] = useState('16');
+  const [subCustomTargetSackKg, setSubCustomTargetSackKg] = useState('50');
 
   const sourceSpec = SINGLE_FERTILIZER_OPTIONS[subSourceId];
   const compatibleTargets = useMemo(
@@ -380,12 +430,65 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
     }
   };
 
-  const singleConvResult = useMemo(
-    () => convertSingleFertilizerByOption(subSourceId, subTargetId, parseNumericOr(subSourceKg, 0)),
-    [subSourceId, subTargetId, subSourceKg]
-  );
+  const singleConvResult = useMemo(() => {
+    const base = convertSingleFertilizerByOption(
+      subSourceId,
+      subTargetId,
+      parseNumericOr(subSourceKg, 0)
+    );
+    if (!subUseCustomSource && !subUseCustomTarget) return base;
+    const srcPct = subUseCustomSource
+      ? clampCustomNutrientPct(parseNumericOr(subCustomSourcePct, 0))
+      : sourceSpec.gradePercent;
+    const tgtSpec = SINGLE_FERTILIZER_OPTIONS[subTargetId];
+    const tgtPct = subUseCustomTarget
+      ? clampCustomNutrientPct(parseNumericOr(subCustomTargetPct, 0))
+      : tgtSpec.gradePercent;
+    const sackKg = subUseCustomTarget
+      ? Math.max(1, parseNumericOr(subCustomTargetSackKg, 50))
+      : getSackWeightKg(mapSingleOptionToFertilizerType(subTargetId));
+    const calc = computeCustomSingleFertilizerConversion({
+      sourceKg: parseNumericOr(subSourceKg, 0),
+      sourcePct: srcPct,
+      targetPct: tgtPct,
+      targetSackKg: sackKg,
+    });
+    const ratio = tgtPct > 0 ? srcPct / tgtPct : 0;
+    const targetName = subUseCustomTarget
+      ? subCustomTargetName.trim() || `Pupuk Kustom (${tgtPct}%)`
+      : tgtSpec.label;
+    return {
+      ...base,
+      nutrientName: subUseCustomSource ? 'Hara Kustom' : sourceSpec.nutrientName,
+      pureNutrientKg: calc.pureNutrientKg,
+      targetKg: calc.targetKg,
+      targetSacks: calc.targetSacks,
+      sackWeightKg: sackKg,
+      targetLabel: targetName,
+      equivalenceRatio: ratio,
+      isCompatibleGroup: srcPct > 0 && tgtPct > 0,
+      agronomicNote: `Dihitung manual dari kadar hara asal ${srcPct}% ke pupuk pengganti ${tgtPct}% (kemasan ${sackKg} kg/sak). Pastikan jenis hara utama (N, P₂O₅, atau K₂O) tetap sama.`,
+    };
+  }, [
+    subSourceId,
+    subTargetId,
+    subSourceKg,
+    subUseCustomSource,
+    subCustomSourcePct,
+    subUseCustomTarget,
+    subCustomTargetName,
+    subCustomTargetPct,
+    subCustomTargetSackKg,
+    sourceSpec,
+  ]);
 
   const [npkFormula, setNpkFormula] = useState<NpkFormulaCode>('NPK_PHONSKA_15_10_12');
+  const [npkUseCustom, setNpkUseCustom] = useState(false);
+  const [npkCustomName, setNpkCustomName] = useState('NPK Kios Lokal');
+  const [npkCustomN, setNpkCustomN] = useState('15');
+  const [npkCustomP, setNpkCustomP] = useState('15');
+  const [npkCustomK, setNpkCustomK] = useState('15');
+  const [npkCustomSackKg, setNpkCustomSackKg] = useState('50');
   const [npkUseSplit, setNpkUseSplit] = useState(false);
   const npkInputKg = useMemo(() => {
     const div = npkUseSplit ? plan.splitsPerSeason : 1;
@@ -398,10 +501,69 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
     };
   }, [plan, npkUseSplit]);
 
-  const npkResult = useMemo(
-    () => convertToCompoundNpk(npkInputKg, npkFormula),
-    [npkInputKg, npkFormula]
-  );
+  const npkResult = useMemo(() => {
+    const base = convertToCompoundNpk(npkInputKg, npkFormula);
+    if (!npkUseCustom) return base;
+    const nPct = clampCustomNutrientPct(parseNumericOr(npkCustomN, 0));
+    const pPct = clampCustomNutrientPct(parseNumericOr(npkCustomP, 0));
+    const kPct = clampCustomNutrientPct(parseNumericOr(npkCustomK, 0));
+    const sackKg = Math.max(1, parseNumericOr(npkCustomSackKg, 50));
+    const tN = npkInputKg.ureaKg * 0.46;
+    const tP = npkInputKg.sp36Kg * 0.36;
+    const tK = npkInputKg.kclKg * 0.6;
+    const candidates: Array<{ name: string; kg: number }> = [];
+    if (tN > 0 && nPct > 0) candidates.push({ name: 'N', kg: tN / (nPct / 100) });
+    if (tP > 0 && pPct > 0) candidates.push({ name: 'P₂O₅', kg: tP / (pPct / 100) });
+    if (tK > 0 && kPct > 0) candidates.push({ name: 'K₂O', kg: tK / (kPct / 100) });
+    candidates.sort((a, b) => a.kg - b.kg);
+    const limiting = candidates[0];
+    const npkKg = limiting ? Math.round(limiting.kg * 10) / 10 : 0;
+    const sN = npkKg * (nPct / 100);
+    const sP = npkKg * (pPct / 100);
+    const sK = npkKg * (kPct / 100);
+    const pct = (got: number, need: number) =>
+      need > 0 ? Math.min(100, Math.round((got / need) * 100)) : 100;
+    const label = `${npkCustomName.trim() || 'NPK Kustom'} (${nPct}-${pPct}-${kPct})`;
+    return {
+      ...base,
+      formulaLabel: label,
+      sackWeightKg: sackKg,
+      subsidyStatus: 'NON_SUBSIDI' as const,
+      subsidyNote: `Formula NPK kustom ${nPct}-${pPct}-${kPct} (kemasan ${sackKg} kg/sak). Pastikan angka sesuai label karung di kios.`,
+      limitingNutrient: limiting?.name || 'N',
+      npkKg,
+      npkSacks: Math.round((npkKg / sackKg) * 100) / 100,
+      coveragePct: {
+        N: pct(sN, tN),
+        P2O5: pct(sP, tP),
+        K2O: pct(sK, tK),
+      },
+      suppliedByNpkKg: {
+        N: Math.round(sN * 10) / 10,
+        P2O5: Math.round(sP * 10) / 10,
+        K2O: Math.round(sK * 10) / 10,
+        S: 0,
+        Zn: 0,
+      },
+      evaluation: {
+        ...base.evaluation,
+        suitability: 'optimal' as const,
+        pathwayTitle: `Kalkulasi Formula Kustom ${label}`,
+        badgeLabel: 'Formula Manual',
+        summary: `Dosis dijangkar pada unsur pembatas (${limiting?.name || 'N'}) agar tidak terjadi overdosis unsur lain.`,
+        recommendation: `Kekurangan hara sisa bisa ditutup dengan Urea/SP-36/KCl tunggal: +${Math.max(0, Math.round(((tN - sN) / 0.46) * 10) / 10)} kg Urea, +${Math.max(0, Math.round(((tP - sP) / 0.36) * 10) / 10)} kg SP-36, +${Math.max(0, Math.round(((tK - sK) / 0.6) * 10) / 10)} kg KCl.`,
+      },
+    };
+  }, [
+    npkInputKg,
+    npkFormula,
+    npkUseCustom,
+    npkCustomName,
+    npkCustomN,
+    npkCustomP,
+    npkCustomK,
+    npkCustomSackKg,
+  ]);
 
   // BWD / PUTK / Ear-Leaf Lab Correction Form
   const [labBwd, setLabBwd] = useState(String(block.lab_correction?.bwdScore ?? 3.8));
@@ -439,8 +601,23 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       setBlockError('Tanggal tanam tidak valid.');
       return;
     }
+    if (newVarietyCode === 'CUSTOM' && !newVarietyName.trim()) {
+      setBlockError('Isi nama varietas / benih lokal aktual Anda.');
+      return;
+    }
+    const customSpacingRes = nbCustomSpacing
+      ? calculateCustomSpacingPopulation(
+          areaNum,
+          parseNumericInput(nbCustomRowCm),
+          parseNumericInput(nbCustomColCm),
+          Math.round(parseNumericInput(nbCustomSeeds)) || 1
+        )
+      : null;
     const plantsPerHa = PLANTING_SPACING_PRESETS[newSpacing]?.plantsPerHa ?? 66667;
-    const totalPlants = Math.max(100, Math.round(areaNum * plantsPerHa));
+    const totalPlants = customSpacingRes
+      ? customSpacingRes.totalPlants
+      : Math.max(100, Math.round(areaNum * plantsPerHa));
+    const effectiveSpacing = customSpacingRes ? customSpacingRes.nearestEnum : newSpacing;
 
     onAddBlock({
       farmer_name: newFarmerName.trim(),
@@ -450,10 +627,10 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       block_name: newBlockName.trim(),
       area_ha: areaNum,
       planting_date: newPlantingDate,
-      planting_spacing: newSpacing,
+      planting_spacing: effectiveSpacing,
       variety_type: newVarietyType,
       variety_code: newVarietyCode,
-      variety_name: newVarietyName,
+      variety_name: newVarietyName.trim(),
       total_plants: totalPlants,
       soil_type: newSoilType,
       topography: newTopography,
@@ -464,6 +641,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
     setShowAddBlockModal(false);
     setNewFarmerName('');
     setNewBlockName('');
+    setNbCustomSpacing(false);
+    setNbCustomSoil(false);
+    setNbCustomTopo(false);
+    setNbCustomSeed(false);
+    setNbCustomCohort(false);
     setBlockError('');
     setNewLat(null);
     setNewLng(null);
@@ -503,6 +685,28 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       return;
     }
 
+    if (isCustomFertType && !customFertName.trim()) {
+      setFertError('Isi nama pupuk aktual yang Anda gunakan.');
+      return;
+    }
+    const finalSplitPhase = (
+      isCustomFertPhase ? customFertPhaseText.trim() : fertSplitPhase.trim()
+    ).slice(0, 100);
+    if (isCustomFertPhase && !finalSplitPhase) {
+      setFertError('Isi nama tahap aplikasi pupuk aktual Anda.');
+      return;
+    }
+    const finalNotes = isCustomFertType
+      ? formatTaggedNote(
+          [
+            { label: 'Pupuk', value: customFertName.trim() },
+            { label: 'Kemasan', value: `${sackWeight} kg/sak` },
+          ],
+          fertNotes,
+          500
+        )
+      : fertNotes.trim();
+
     const commonPayload = {
       date: fertDate,
       fertilizer_type: fertType,
@@ -510,15 +714,16 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       sacks_used: fertSacksNum,
       fertilizer_cost_idr: fertCostToSave,
       labor_cost_idr: Math.round(laborNum * 100) / 100,
-      split_phase: fertSplitPhase,
+      split_phase: finalSplitPhase || plan.scheduleLabels[0],
       risk_override_confirmed: incompatWarning.hasConflict ? riskConfirmed : false,
-      notes: fertNotes.trim() || undefined,
+      notes: finalNotes || undefined,
     };
 
+    const displayLabel = isCustomFertType ? customFertName.trim() : FERTILIZER_LABELS[fertType];
     if (editingFertId && onUpdateFertilization) {
       onUpdateFertilization(editingFertId, commonPayload);
       setFertSavedNotice(
-        `Perubahan pemupukan ${FERTILIZER_LABELS[fertType]} (${fertSacksNum} sak / ${fertTotalKg} kg) disimpan ke Riwayat & Buku Kas.`
+        `Perubahan pemupukan ${displayLabel} (${fertSacksNum} sak / ${fertTotalKg} kg) disimpan ke Riwayat & Buku Kas.`
       );
     } else {
       onAddFertilization({
@@ -526,7 +731,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         ...commonPayload,
       });
       setFertSavedNotice(
-        `Catatan pemupukan ${FERTILIZER_LABELS[fertType]} (${fertSacksNum} sak / ${fertTotalKg} kg) tersimpan ke Riwayat & Buku Kas.`
+        `Catatan pemupukan ${displayLabel} (${fertSacksNum} sak / ${fertTotalKg} kg) tersimpan ke Riwayat & Buku Kas.`
       );
     }
 
@@ -1012,9 +1217,14 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 </label>
                 <select
                   id="fert-type"
-                  value={fertType}
+                  value={isCustomFertType ? CUSTOM_OPTION_VALUE : fertType}
                   onChange={(e) => {
-                    setFertType(e.target.value as FertilizerType);
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setIsCustomFertType(true);
+                    } else {
+                      setIsCustomFertType(false);
+                      setFertType(e.target.value as FertilizerType);
+                    }
                     setRiskConfirmed(false);
                   }}
                   className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold"
@@ -1024,7 +1234,63 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       {label}
                     </option>
                   ))}
+                  <option value={CUSTOM_OPTION_VALUE}>
+                    Lainnya (Pupuk organik / merek / kemasan lain)...
+                  </option>
                 </select>
+                {isCustomFertType && (
+                  <div className="mt-2 rounded-xl border border-[#1C5D24]/25 dark:border-[#6EE07E]/25 bg-[#F4F3EE] dark:bg-[#131914] p-3 space-y-2">
+                    <div>
+                      <label htmlFor="fert-custom-name" className="block text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] mb-1">
+                        Nama Pupuk Aktual
+                      </label>
+                      <input
+                        id="fert-custom-name"
+                        type="text"
+                        maxLength={80}
+                        placeholder="Contoh: Pupuk Kandang Sapi / Petroganik / NPK 12-12-17"
+                        value={customFertName}
+                        onChange={(e) => setCustomFertName(e.target.value)}
+                        className="w-full min-h-[42px] px-3 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label htmlFor="fert-custom-sack" className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] mb-1">
+                          Berat per Sak/Kemasan (kg)
+                        </label>
+                        <input
+                          id="fert-custom-sack"
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          value={customSackKgStr}
+                          onChange={(e) =>
+                            setCustomSackKgStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                          }
+                          className="w-full min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="fert-custom-base" className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] mb-1">
+                          Acuan Kelompok Hara
+                        </label>
+                        <select
+                          id="fert-custom-base"
+                          value={fertType}
+                          onChange={(e) => setFertType(e.target.value as FertilizerType)}
+                          className="w-full min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                        >
+                          {Object.entries(FERTILIZER_LABELS).map(([k, label]) => (
+                            <option key={k} value={k}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -1112,8 +1378,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 </label>
                 <select
                   id="fert-phase"
-                  value={fertSplitPhase}
-                  onChange={(e) => setFertSplitPhase(e.target.value)}
+                  value={isCustomFertPhase ? CUSTOM_OPTION_VALUE : fertSplitPhase}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setIsCustomFertPhase(true);
+                    } else {
+                      setIsCustomFertPhase(false);
+                      setFertSplitPhase(e.target.value);
+                    }
+                  }}
                   className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm"
                 >
                   {plan.scheduleLabels.map((lbl) => (
@@ -1121,10 +1394,24 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       {lbl}
                     </option>
                   ))}
-                  {!plan.scheduleLabels.includes(fertSplitPhase) && fertSplitPhase && (
+                  {!plan.scheduleLabels.includes(fertSplitPhase) && fertSplitPhase && !isCustomFertPhase && (
                     <option value={fertSplitPhase}>{fertSplitPhase}</option>
                   )}
+                  <option value={CUSTOM_OPTION_VALUE}>
+                    Lainnya (Input tahap / HST manual)...
+                  </option>
                 </select>
+                {isCustomFertPhase && (
+                  <input
+                    id="fert-phase-custom"
+                    type="text"
+                    maxLength={100}
+                    placeholder="Contoh: Susulan III (50 HST) / Semprot daun 28 HST"
+                    value={customFertPhaseText}
+                    onChange={(e) => setCustomFertPhaseText(e.target.value)}
+                    className="mt-2 w-full min-h-[42px] px-3 rounded-lg border border-[#1C5D24]/30 dark:border-[#6EE07E]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                  />
+                )}
               </div>
             </div>
 
@@ -1499,8 +1786,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       </label>
                       <select
                         id="sub-source"
-                        value={subSourceId}
-                        onChange={(e) => handleChangeSubSource(e.target.value as SingleFertilizerOptionId)}
+                        value={subUseCustomSource ? CUSTOM_OPTION_VALUE : subSourceId}
+                        onChange={(e) => {
+                          if (e.target.value === CUSTOM_OPTION_VALUE) {
+                            setSubUseCustomSource(true);
+                          } else {
+                            setSubUseCustomSource(false);
+                            handleChangeSubSource(e.target.value as SingleFertilizerOptionId);
+                          }
+                        }}
                         className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                       >
                         {Object.values(SINGLE_FERTILIZER_OPTIONS).map((opt) => (
@@ -1508,7 +1802,31 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                             {opt.label}
                           </option>
                         ))}
+                        <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input kadar hara manual)...</option>
                       </select>
+                      {subUseCustomSource && (
+                        <div className="mt-2 grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914]">
+                          <input
+                            type="text"
+                            placeholder="Nama pupuk asal"
+                            value={subCustomSourceName}
+                            onChange={(e) => setSubCustomSourceName(e.target.value)}
+                            className="col-span-2 min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                          />
+                          <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] col-span-2">
+                            Kadar Hara Utama (%)
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={subCustomSourcePct}
+                              onChange={(e) =>
+                                setSubCustomSourcePct(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                              }
+                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                            />
+                          </label>
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label htmlFor="sub-target" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
@@ -1516,8 +1834,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       </label>
                       <select
                         id="sub-target"
-                        value={subTargetId}
-                        onChange={(e) => setSubTargetId(e.target.value as SingleFertilizerOptionId)}
+                        value={subUseCustomTarget ? CUSTOM_OPTION_VALUE : subTargetId}
+                        onChange={(e) => {
+                          if (e.target.value === CUSTOM_OPTION_VALUE) {
+                            setSubUseCustomTarget(true);
+                          } else {
+                            setSubUseCustomTarget(false);
+                            setSubTargetId(e.target.value as SingleFertilizerOptionId);
+                          }
+                        }}
                         className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                       >
                         {compatibleTargets.map((opt) => (
@@ -1525,7 +1850,43 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                             {opt.label}
                           </option>
                         ))}
+                        <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input kadar hara &amp; sak)...</option>
                       </select>
+                      {subUseCustomTarget && (
+                        <div className="mt-2 grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914]">
+                          <input
+                            type="text"
+                            placeholder="Nama pupuk pengganti"
+                            value={subCustomTargetName}
+                            onChange={(e) => setSubCustomTargetName(e.target.value)}
+                            className="col-span-2 min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                          />
+                          <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                            Hara (%)
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={subCustomTargetPct}
+                              onChange={(e) =>
+                                setSubCustomTargetPct(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                              }
+                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                            />
+                          </label>
+                          <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                            Berat/Sak (kg)
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={subCustomTargetSackKg}
+                              onChange={(e) =>
+                                setSubCustomTargetSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                              }
+                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                            />
+                          </label>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1601,8 +1962,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     </label>
                     <select
                       id="npk-formula"
-                      value={npkFormula}
-                      onChange={(e) => setNpkFormula(e.target.value as NpkFormulaCode)}
+                      value={npkUseCustom ? CUSTOM_OPTION_VALUE : npkFormula}
+                      onChange={(e) => {
+                        if (e.target.value === CUSTOM_OPTION_VALUE) {
+                          setNpkUseCustom(true);
+                        } else {
+                          setNpkUseCustom(false);
+                          setNpkFormula(e.target.value as NpkFormulaCode);
+                        }
+                      }}
                       className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                     >
                       {Object.values(COMPOUND_FORMULA_SPECS).map((cf) => (
@@ -1610,7 +1978,37 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                           {cf.label}
                         </option>
                       ))}
+                      <option value={CUSTOM_OPTION_VALUE}>
+                        Lainnya (Input komposisi N-P-K &amp; kemasan manual)...
+                      </option>
                     </select>
+                    {npkUseCustom && (
+                      <div className="mt-2 rounded-xl border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914] p-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <input
+                          type="text"
+                          placeholder="Nama NPK kios"
+                          value={npkCustomName}
+                          onChange={(e) => setNpkCustomName(e.target.value)}
+                          className="col-span-2 sm:col-span-5 min-h-[38px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                        />
+                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          N (%)
+                          <input type="text" inputMode="decimal" value={npkCustomN} onChange={(e) => setNpkCustomN(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          P₂O₅ (%)
+                          <input type="text" inputMode="decimal" value={npkCustomP} onChange={(e) => setNpkCustomP(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          K₂O (%)
+                          <input type="text" inputMode="decimal" value={npkCustomK} onChange={(e) => setNpkCustomK(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] col-span-2 sm:col-span-2">
+                          Berat / Sak (kg)
+                          <input type="text" inputMode="decimal" value={npkCustomSackKg} onChange={(e) => setNpkCustomSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -2013,14 +2411,38 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </label>
                   <select
                     id="nb-cohort"
-                    value={newCohort}
-                    onChange={(e) => setNewCohort(e.target.value as TreatmentCohort)}
+                    value={nbCustomCohort ? CUSTOM_OPTION_VALUE : newCohort}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setNbCustomCohort(true);
+                      } else {
+                        setNbCustomCohort(false);
+                        setNewCohort(e.target.value as TreatmentCohort);
+                      }
+                    }}
                     className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                   >
                     <option value="PERLAKUAN_BUDIDAYA_TERPADU">{COHORT_LABELS.PERLAKUAN_BUDIDAYA_TERPADU}</option>
                     <option value="DEMPLOT_PENDAMPINGAN">{COHORT_LABELS.DEMPLOT_PENDAMPINGAN}</option>
                     <option value="BLOK_KONTROL_SWADAYA">{COHORT_LABELS.BLOK_KONTROL_SWADAYA}</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input program manual)...</option>
                   </select>
+                  {nbCustomCohort && (
+                    <CustomEnumNoteField<TreatmentCohort>
+                      idPrefix="nb-cohort"
+                      label="Program Pendampingan Aktual"
+                      placeholder="Contoh: Kemitraan Koperasi / Sekolah Lapang"
+                      customText={nbCustomCohortNote}
+                      onCustomTextChange={setNbCustomCohortNote}
+                      baselineValue={newCohort}
+                      onBaselineChange={setNewCohort}
+                      baselineOptions={[
+                        { value: 'PERLAKUAN_BUDIDAYA_TERPADU', label: COHORT_LABELS.PERLAKUAN_BUDIDAYA_TERPADU },
+                        { value: 'DEMPLOT_PENDAMPINGAN', label: COHORT_LABELS.DEMPLOT_PENDAMPINGAN },
+                        { value: 'BLOK_KONTROL_SWADAYA', label: COHORT_LABELS.BLOK_KONTROL_SWADAYA },
+                      ]}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -2062,6 +2484,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 idPrefix="nb"
                 varietyType={newVarietyType}
                 varietyCode={newVarietyCode}
+                varietyName={newVarietyName}
                 compact
                 onChange={(next) => {
                   setNewVarietyType(next.varietyType);
@@ -2090,8 +2513,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </label>
                   <select
                     id="nb-spacing"
-                    value={newSpacing}
-                    onChange={(e) => setNewSpacing(e.target.value as PlantingSpacingId)}
+                    value={nbCustomSpacing ? CUSTOM_OPTION_VALUE : newSpacing}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setNbCustomSpacing(true);
+                      } else {
+                        setNbCustomSpacing(false);
+                        setNewSpacing(e.target.value as PlantingSpacingId);
+                      }
+                    }}
                     className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
                   >
                     {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
@@ -2099,7 +2529,20 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         {sp.label}
                       </option>
                     ))}
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input jarak cm &amp; biji/lubang)...</option>
                   </select>
+                  {nbCustomSpacing && (
+                    <CustomSpacingFields
+                      idPrefix="nb"
+                      areaHa={parseNumericInput(newAreaHa)}
+                      rowCm={nbCustomRowCm}
+                      colCm={nbCustomColCm}
+                      seedsPerHole={nbCustomSeeds}
+                      onRowCmChange={setNbCustomRowCm}
+                      onColCmChange={setNbCustomColCm}
+                      onSeedsPerHoleChange={setNbCustomSeeds}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -2110,15 +2553,40 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </label>
                   <select
                     id="nb-soil"
-                    value={newSoilType}
-                    onChange={(e) => setNewSoilType(e.target.value as SoilType)}
+                    value={nbCustomSoil ? CUSTOM_OPTION_VALUE : newSoilType}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setNbCustomSoil(true);
+                      } else {
+                        setNbCustomSoil(false);
+                        setNewSoilType(e.target.value as SoilType);
+                      }
+                    }}
                     className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
                   >
                     <option value="mineral_fertile">Mineral Subur</option>
                     <option value="pmk">Lahan Kering Masam (PMK)</option>
                     <option value="sandy">Berpasir</option>
                     <option value="tidal_swamp">Pasang Surut / Rawa</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input manual)...</option>
                   </select>
+                  {nbCustomSoil && (
+                    <CustomEnumNoteField<SoilType>
+                      idPrefix="nb-soil"
+                      label="Jenis Tanah Aktual"
+                      placeholder="Mis. Gambut tipis / aluvial"
+                      customText={nbCustomSoilNote}
+                      onCustomTextChange={setNbCustomSoilNote}
+                      baselineValue={newSoilType}
+                      onBaselineChange={setNewSoilType}
+                      baselineOptions={[
+                        { value: 'mineral_fertile', label: 'Mineral Subur' },
+                        { value: 'pmk', label: 'Lahan Kering Masam (PMK)' },
+                        { value: 'sandy', label: 'Berpasir' },
+                        { value: 'tidal_swamp', label: 'Pasang Surut / Rawa' },
+                      ]}
+                    />
+                  )}
                 </div>
                 <div>
                   <label htmlFor="nb-topo" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
@@ -2126,14 +2594,38 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </label>
                   <select
                     id="nb-topo"
-                    value={newTopography}
-                    onChange={(e) => setNewTopography(e.target.value as Topography)}
+                    value={nbCustomTopo ? CUSTOM_OPTION_VALUE : newTopography}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setNbCustomTopo(true);
+                      } else {
+                        setNbCustomTopo(false);
+                        setNewTopography(e.target.value as Topography);
+                      }
+                    }}
                     className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
                   >
                     <option value="flat">Datar (&lt;8%)</option>
                     <option value="undulating">Bergelombang (8–15%)</option>
                     <option value="hilly">Berbukit (&gt;15%)</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input manual)...</option>
                   </select>
+                  {nbCustomTopo && (
+                    <CustomEnumNoteField<Topography>
+                      idPrefix="nb-topo"
+                      label="Topografi Aktual"
+                      placeholder="Mis. Terasering miring 25%"
+                      customText={nbCustomTopoNote}
+                      onCustomTextChange={setNbCustomTopoNote}
+                      baselineValue={newTopography}
+                      onBaselineChange={setNewTopography}
+                      baselineOptions={[
+                        { value: 'flat', label: 'Datar (<8%)' },
+                        { value: 'undulating', label: 'Bergelombang (8–15%)' },
+                        { value: 'hilly', label: 'Berbukit (>15%)' },
+                      ]}
+                    />
+                  )}
                 </div>
                 <div>
                   <label htmlFor="nb-seed" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
@@ -2141,13 +2633,36 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </label>
                   <select
                     id="nb-seed"
-                    value={newSeedStatus}
-                    onChange={(e) => setNewSeedStatus(e.target.value as SeedStatus)}
+                    value={nbCustomSeed ? CUSTOM_OPTION_VALUE : newSeedStatus}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setNbCustomSeed(true);
+                      } else {
+                        setNbCustomSeed(false);
+                        setNewSeedStatus(e.target.value as SeedStatus);
+                      }
+                    }}
                     className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
                   >
                     <option value="certified">Benih Unggul Bersertifikat</option>
                     <option value="non_certified">Turunan / Non-Sertifikat (75%)</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input manual)...</option>
                   </select>
+                  {nbCustomSeed && (
+                    <CustomEnumNoteField<SeedStatus>
+                      idPrefix="nb-seed"
+                      label="Status Benih Aktual"
+                      placeholder="Mis. Benih F2 sortir sendiri"
+                      customText={nbCustomSeedNote}
+                      onCustomTextChange={setNbCustomSeedNote}
+                      baselineValue={newSeedStatus}
+                      onBaselineChange={setNewSeedStatus}
+                      baselineOptions={[
+                        { value: 'certified', label: 'Setara Bersertifikat (100%)' },
+                        { value: 'non_certified', label: 'Setara Non-Sertifikat (75%)' },
+                      ]}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -2157,7 +2672,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   setNewLat(picked?.lat ?? null);
                   setNewLng(picked?.lng ?? null);
                 }}
-                helperText="Pilih titik petak jagung melalui GPS, Google Maps, atau masukkan koordinat lahan langsung."
+                helperText="Pilih titik petak jagung melalui GPS, peta satelit gratis, atau masukkan koordinat lahan langsung."
               />
 
               {blockError && (

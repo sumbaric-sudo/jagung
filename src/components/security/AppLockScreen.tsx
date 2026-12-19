@@ -126,7 +126,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   };
 
   const handleBiometricUnlock = async () => {
-    if (!config.biometricCredentialId || verifying) return;
+    if (!config.biometricCredentialId || verifying || lockoutSeconds > 0) return;
     setVerifying(true);
     setErrorMsg('');
     try {
@@ -196,7 +196,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             <button
               type="button"
               onClick={() => void handleBiometricUnlock()}
-              disabled={verifying}
+              disabled={verifying || lockoutSeconds > 0}
               className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2.5 transition-colors"
             >
               {biometricMethod === 'face_id' ? (

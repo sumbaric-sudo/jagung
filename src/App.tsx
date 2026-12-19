@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Archive, CheckCircle2, Lock, RefreshCw, X } from 'lucide-react';
 import { HeaderBar, SidebarRail } from './components/HeaderBar';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -27,9 +27,6 @@ import {
 } from './utils/appLock';
 import type { ActiveTab, HarvestLog, UserRole } from './types/agronomy';
 
-const GMP_QUOTA_DOCS_URL =
-  'https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors';
-
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const {
@@ -51,7 +48,9 @@ export default function App() {
     initialCloudLoaded,
     cloudSyncError,
     cloudDataTruncated,
+    storageWarning,
     clearCloudSyncError,
+    clearStorageWarning,
     completeLocationOnboarding,
     resetLocationOnboarding,
     refreshFromCloud,
@@ -95,18 +94,11 @@ export default function App() {
   // Server-issued Bearer token held strictly in React memory (never localStorage/sessionStorage)
   const [researcherToken, setResearcherToken] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   // Per-account App Lock (4-digit PIN / Fingerprint / Face ID)
   const [appLockConfig, setAppLockConfig] = useState<StoredAppLockConfig | null>(null);
   const [isSessionUnlocked, setIsSessionUnlocked] = useState(true);
-  const [lastActiveAtMs, setLastActiveAtMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const handler = () => setMapsQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handler);
-    return () => window.removeEventListener('gmp-quota-exceeded', handler);
-  }, []);
+  const lastActiveAtMsRef = useRef<number>(Date.now());
 
   useEffect(() => {
     if (!user?.uid) {
@@ -117,13 +109,15 @@ export default function App() {
     const stored = readAppLockConfig(user.uid);
     setAppLockConfig(stored);
     setIsSessionUnlocked(!(stored && stored.enabled));
-    setLastActiveAtMs(Date.now());
+    lastActiveAtMsRef.current = Date.now();
   }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid || !appLockConfig?.enabled || !isSessionUnlocked) return;
     const autoMinutes = appLockConfig.autoLockMinutes;
-    const touchActivity = () => setLastActiveAtMs(Date.now());
+    const touchActivity = () => {
+      lastActiveAtMsRef.current = Date.now();
+    };
     const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart'];
     events.forEach((ev) => window.addEventListener(ev, touchActivity, { passive: true }));
 
@@ -131,9 +125,15 @@ export default function App() {
     const handleVisibility = () => {
       if (document.hidden) {
         hiddenSinceMs = Date.now();
-      } else if (hiddenSinceMs !== null && autoMinutes > 0) {
-        if (shouldAutoLock(hiddenSinceMs, autoMinutes, Date.now())) {
+      } else if (autoMinutes > 0) {
+        const now = Date.now();
+        const hiddenExpired =
+          hiddenSinceMs !== null && shouldAutoLock(hiddenSinceMs, autoMinutes, now);
+        const idleExpired = shouldAutoLock(lastActiveAtMsRef.current, autoMinutes, now);
+        if (hiddenExpired || idleExpired) {
           setIsSessionUnlocked(false);
+        } else {
+          lastActiveAtMsRef.current = now;
         }
         hiddenSinceMs = null;
       }
@@ -143,7 +143,7 @@ export default function App() {
     const intervalId =
       autoMinutes > 0
         ? window.setInterval(() => {
-            if (shouldAutoLock(lastActiveAtMs, autoMinutes, Date.now())) {
+            if (shouldAutoLock(lastActiveAtMsRef.current, autoMinutes, Date.now())) {
               setIsSessionUnlocked(false);
             }
           }, 15_000)
@@ -154,7 +154,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', handleVisibility);
       if (intervalId !== null) window.clearInterval(intervalId);
     };
-  }, [user?.uid, appLockConfig?.enabled, appLockConfig?.autoLockMinutes, isSessionUnlocked, lastActiveAtMs]);
+  }, [user?.uid, appLockConfig?.enabled, appLockConfig?.autoLockMinutes, isSessionUnlocked]);
 
   const isResearcherAuthenticated = isFirebaseAdmin && Boolean(researcherToken);
   const effectiveRole: UserRole =
@@ -328,7 +328,7 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onUnlocked={(updatedConfig) => {
           if (updatedConfig) setAppLockConfig(updatedConfig);
-          setLastActiveAtMs(Date.now());
+          lastActiveAtMsRef.current = Date.now();
           setIsSessionUnlocked(true);
         }}
         onSignOutAndResetLock={() => {
@@ -347,41 +347,9 @@ export default function App() {
     !initialCloudLoaded ||
     (!isResearcherAuthenticated && (!locationConfigured || allAccessibleBlocks.length === 0));
 
-  const mapsQuotaBanner = mapsQuotaExceeded ? (
-    <div
-      role="alert"
-      className="sticky top-0 z-50 bg-amber-50 dark:bg-[#2B200B] border-b border-amber-300 dark:border-[#785315] px-3 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 text-xs sm:text-sm text-amber-900 dark:text-[#FCD34D] flex flex-wrap items-center justify-between gap-2"
-    >
-      <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
-        <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-[#FBBF24] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-        <span className="break-words">
-          Kuota gratis Google Maps tercapai atau kunci peta terkendala. Silakan gunakan input koordinat/GPS atau cek{' '}
-          <a
-            href={GMP_QUOTA_DOCS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold underline text-amber-950 dark:text-amber-200"
-          >
-            panduan kuota Google Maps Platform
-          </a>
-          .
-        </span>
-      </div>
-      <button
-        type="button"
-        onClick={() => setMapsQuotaExceeded(false)}
-        aria-label="Tutup pemberitahuan kuota Google Maps"
-        className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg hover:bg-amber-200/70 dark:hover:bg-amber-900/50 shrink-0"
-      >
-        <X className="w-4 h-4" aria-hidden="true" />
-      </button>
-    </div>
-  ) : null;
-
   if (needsOnboarding) {
     return (
       <>
-        {mapsQuotaBanner}
         <OnboardingSetupView
           initialCloudLoaded={initialCloudLoaded}
           locationConfigured={locationConfigured}
@@ -467,7 +435,6 @@ export default function App() {
       <SidebarRail {...navProps} />
 
       <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
-        {mapsQuotaBanner}
         <HeaderBar {...navProps} />
         <OfflineBanner
           isOfflineMode={state.isOffline}
@@ -482,6 +449,28 @@ export default function App() {
               className="rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] px-4 py-3 text-xs sm:text-sm font-semibold text-[#78350F] dark:text-[#FCD34D]"
             >
               Sebagian koleksi cloud mencapai batas pemuatan halaman maksimum. Gunakan filter atau ekspor per periode agar hasil analitik tetap akurat.
+            </div>
+          </div>
+        )}
+
+        {storageWarning && (
+          <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
+            <div
+              role="alert"
+              className="rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#78350F] dark:text-[#FCD34D]"
+            >
+              <div className="flex items-start sm:items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+                <span className="break-words whitespace-normal">{storageWarning}</span>
+              </div>
+              <button
+                type="button"
+                onClick={clearStorageWarning}
+                aria-label="Tutup peringatan penyimpanan perangkat"
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-amber-200/70 dark:hover:bg-amber-900/50 shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
         )}
@@ -782,7 +771,7 @@ export default function App() {
         appLockConfig={appLockConfig}
         onAppLockChanged={(next) => {
           setAppLockConfig(next);
-          setLastActiveAtMs(Date.now());
+          lastActiveAtMsRef.current = Date.now();
           setIsSessionUnlocked(true);
         }}
         onLockAppNow={handleLockAppNow}

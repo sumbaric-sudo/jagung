@@ -1,16 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  APILoadingStatus,
-  AdvancedMarker,
-  Map as GoogleMap,
-  Pin,
-  useApiLoadingStatus,
-  useMap,
-} from '@vis.gl/react-google-maps';
 import { ChevronDown, ChevronUp, Map as MapIcon, MapPin, Minus, Plus, Satellite } from 'lucide-react';
 import type { ResearchBlockRow } from '../../utils/farmMetrics';
 import { paginateItems } from '../../utils/researchAnalyticsEngine';
 import {
+  getOverlayTileUrl,
   getTileUrl,
   getVisibleTiles,
   latLngToViewportOffset,
@@ -20,7 +13,6 @@ import {
   TILE_SIZE,
   worldPixelToLatLng,
 } from '../../utils/mapTileMath';
-import { useGoogleMapsConfig } from '../GoogleMapsProvider';
 
 interface PlotRadarMapCardProps {
   rows: ResearchBlockRow[];
@@ -32,15 +24,15 @@ const RADAR_CHIP_PAGE_SIZE = 40;
 
 function getHealthPinColors(status: 'HIJAU' | 'KUNING' | 'MERAH') {
   if (status === 'MERAH') {
-    return { background: '#9B2226', borderColor: '#7F1D1D', glyphColor: '#FFFFFF' };
+    return { background: '#9B2226', borderColor: '#7F1D1D' };
   }
   if (status === 'KUNING') {
-    return { background: '#B45309', borderColor: '#78350F', glyphColor: '#FFFFFF' };
+    return { background: '#B45309', borderColor: '#78350F' };
   }
-  return { background: '#1C5D24', borderColor: '#1E3414', glyphColor: '#FFFFFF' };
+  return { background: '#1C5D24', borderColor: '#1E3414' };
 }
 
-const FallbackRadarMap: React.FC<{
+const FreeRadarMap: React.FC<{
   geoRows: ResearchBlockRow[];
   selectedRow: ResearchBlockRow | null;
   mapTypeId: 'hybrid' | 'roadmap';
@@ -57,6 +49,9 @@ const FallbackRadarMap: React.FC<{
 
   const [viewCenter, setViewCenter] = useState(initialCenter);
   const [zoom, setZoom] = useState(geoRows.length === 1 ? 13 : 8);
+  const [failedTiles, setFailedTiles] = useState<Record<string, true>>({});
+  const [failedOverlayTiles, setFailedOverlayTiles] = useState<Record<string, true>>({});
+  const [loadedTiles, setLoadedTiles] = useState<Record<string, true>>({});
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -87,6 +82,23 @@ const FallbackRadarMap: React.FC<{
     }
   }, [selLat, selLng]);
 
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && Math.abs(e.deltaY) < 4) return;
+      e.preventDefault();
+      setZoom((z) => {
+        if (e.deltaY < 0) return Math.min(MAX_MAP_ZOOM, z + 1);
+        return Math.max(MIN_MAP_ZOOM, z - 1);
+      });
+    };
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel);
+    };
+  }, []);
+
   const tiles = useMemo(
     () => getVisibleTiles(viewCenter, zoom, size.width, size.height),
     [viewCenter, zoom, size.width, size.height]
@@ -95,6 +107,8 @@ const FallbackRadarMap: React.FC<{
   return (
     <div
       ref={containerRef}
+      role="application"
+      aria-label="Peta satelit sebaran petak penelitian"
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('button')) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -122,24 +136,75 @@ const FallbackRadarMap: React.FC<{
       className="relative h-[230px] sm:h-[300px] w-full rounded-xl overflow-hidden border border-[#D6D2C5] dark:border-[#344438] bg-[#DCE5D5] dark:bg-[#19221A] select-none touch-none cursor-grab active:cursor-grabbing"
     >
       <div className="absolute inset-0 pointer-events-none">
-        {tiles.map((t) => (
-          <img
-            key={`${mapTypeId}-${t.z}-${t.x}-${t.y}`}
-            src={getTileUrl(t.x, t.y, t.z, mapTypeId)}
-            alt=""
-            loading="lazy"
-            draggable={false}
-            style={{
-              position: 'absolute',
-              left: `${t.offsetX}px`,
-              top: `${t.offsetY}px`,
-              width: `${TILE_SIZE}px`,
-              height: `${TILE_SIZE}px`,
-            }}
-            className="max-w-none"
-          />
-        ))}
+        {tiles.map((t) => {
+          const tileKey = `${mapTypeId}-${t.z}-${t.x}-${t.y}`;
+          if (failedTiles[tileKey]) return null;
+          return (
+            <img
+              key={tileKey}
+              src={getTileUrl(t.x, t.y, t.z, mapTypeId)}
+              alt=""
+              loading="lazy"
+              draggable={false}
+              onLoad={() => {
+                setLoadedTiles((prev) => (prev[tileKey] ? prev : { ...prev, [tileKey]: true }));
+              }}
+              onError={() => {
+                setFailedTiles((prev) => (prev[tileKey] ? prev : { ...prev, [tileKey]: true }));
+              }}
+              style={{
+                position: 'absolute',
+                left: `${t.offsetX}px`,
+                top: `${t.offsetY}px`,
+                width: `${TILE_SIZE}px`,
+                height: `${TILE_SIZE}px`,
+              }}
+              className="max-w-none"
+            />
+          );
+        })}
       </div>
+
+      {mapTypeId === 'hybrid' && (
+        <div className="absolute inset-0 pointer-events-none">
+          {tiles.map((t) => {
+            const overlayUrl = getOverlayTileUrl(t.x, t.y, t.z, mapTypeId);
+            if (!overlayUrl) return null;
+            const overlayKey = `ov-${t.z}-${t.x}-${t.y}`;
+            if (failedOverlayTiles[overlayKey]) return null;
+            return (
+              <img
+                key={overlayKey}
+                src={overlayUrl}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                onError={() => {
+                  setFailedOverlayTiles((prev) =>
+                    prev[overlayKey] ? prev : { ...prev, [overlayKey]: true }
+                  );
+                }}
+                style={{
+                  position: 'absolute',
+                  left: `${t.offsetX}px`,
+                  top: `${t.offsetY}px`,
+                  width: `${TILE_SIZE}px`,
+                  height: `${TILE_SIZE}px`,
+                }}
+                className="max-w-none"
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {tiles.length > 0 &&
+        tiles.every((t) => Boolean(failedTiles[`${mapTypeId}-${t.z}-${t.x}-${t.y}`])) &&
+        !tiles.some((t) => Boolean(loadedTiles[`${mapTypeId}-${t.z}-${t.x}-${t.y}`])) && (
+          <div className="absolute inset-x-3 top-3 z-20 pointer-events-none rounded-lg bg-[#FEF3C7]/95 dark:bg-[#2B200B]/95 border border-[#B45309]/40 dark:border-[#785315] px-2.5 py-1.5 text-[11px] font-semibold text-[#78350F] dark:text-[#FCD34D]">
+            Peta dasar offline atau tidak terjangkau. Pin petak tetap dapat diketuk.
+          </div>
+        )}
 
       {geoRows.map((row) => {
         const lat = row.block.center_lat;
@@ -163,6 +228,7 @@ const FallbackRadarMap: React.FC<{
             type="button"
             onClick={() => onSelect(row.block.id)}
             title={`${row.block.farmer_name} — ${row.block.block_name}`}
+            aria-label={`Pilih petak ${row.block.farmer_name} ${row.block.block_name}`}
             style={{
               left: `${pos.left}px`,
               top: `${pos.top}px`,
@@ -196,90 +262,10 @@ const FallbackRadarMap: React.FC<{
           <Minus className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
-    </div>
-  );
-};
 
-const RadarCameraSync: React.FC<{ lat: number | null; lng: number | null }> = ({ lat, lng }) => {
-  const map = useMap();
-
-  useEffect(() => {
-    if (!map || lat === null || lng === null) return;
-    map.panTo({ lat, lng });
-  }, [map, lat, lng]);
-
-  return null;
-};
-
-const InnerRadarMap: React.FC<{
-  geoRows: ResearchBlockRow[];
-  selectedRow: ResearchBlockRow | null;
-  mapTypeId: 'hybrid' | 'roadmap';
-  onSelect: (id: string) => void;
-}> = ({ geoRows, selectedRow, mapTypeId, onSelect }) => {
-  const status = useApiLoadingStatus();
-
-  const center = useMemo(() => {
-    if (geoRows.length === 0) return DEFAULT_CENTER;
-    const sumLat = geoRows.reduce((s, r) => s + (r.block.center_lat ?? 0), 0);
-    const sumLng = geoRows.reduce((s, r) => s + (r.block.center_lng ?? 0), 0);
-    return {
-      lat: sumLat / geoRows.length,
-      lng: sumLng / geoRows.length,
-    };
-  }, [geoRows]);
-
-  if (status === APILoadingStatus.FAILED || status === APILoadingStatus.AUTH_FAILURE) {
-    return (
-      <FallbackRadarMap
-        geoRows={geoRows}
-        selectedRow={selectedRow}
-        mapTypeId={mapTypeId}
-        onSelect={onSelect}
-      />
-    );
-  }
-
-  return (
-    <div className="h-[230px] sm:h-[310px] w-full rounded-xl overflow-hidden border border-[#D6D2C5] dark:border-[#344438]">
-      <GoogleMap
-        defaultCenter={center}
-        defaultZoom={geoRows.length === 1 ? 14 : 10}
-        mapId="DEMO_MAP_ID"
-        mapTypeId={mapTypeId}
-        gestureHandling="cooperative"
-        streetViewControl={false}
-        mapTypeControl={false}
-        fullscreenControl={true}
-        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-      >
-        <RadarCameraSync
-          lat={selectedRow?.block.center_lat ?? null}
-          lng={selectedRow?.block.center_lng ?? null}
-        />
-        {geoRows.map((row) => {
-          const lat = row.block.center_lat;
-          const lng = row.block.center_lng;
-          if (lat === null || lng === null) return null;
-          const colors = getHealthPinColors(row.metrics.healthStatus);
-          const isSelected = selectedRow?.block.id === row.block.id;
-          return (
-            <AdvancedMarker
-              key={row.block.id}
-              position={{ lat, lng }}
-              title={`${row.block.farmer_name} — ${row.block.block_name}`}
-              onClick={() => onSelect(row.block.id)}
-            >
-              <Pin
-                background={colors.background}
-                borderColor={isSelected ? '#FFFFFF' : colors.borderColor}
-                glyphColor={colors.glyphColor}
-                scale={isSelected ? 1.25 : 1.0}
-              />
-            </AdvancedMarker>
-          );
-        })}
-      </GoogleMap>
+      <div className="absolute right-2.5 bottom-2 z-20 px-2 py-0.5 rounded bg-white/85 dark:bg-[#131914]/85 text-[10px] font-medium text-[#57534E] dark:text-[#A4B2A6] pointer-events-none">
+        {mapTypeId === 'hybrid' ? '© Esri Satelit' : '© Esri Peta Jalan'}
+      </div>
     </div>
   );
 };
@@ -288,7 +274,6 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
   rows,
   onInspectBlock,
 }) => {
-  const { hasGoogleMapsKey } = useGoogleMapsConfig();
   const [expanded, setExpanded] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
@@ -401,21 +386,12 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                     </button>
                   </div>
                 </div>
-                {hasGoogleMapsKey ? (
-                  <InnerRadarMap
-                    geoRows={chipPaged.items}
-                    selectedRow={selectedRow}
-                    mapTypeId={mapTypeId}
-                    onSelect={(id) => setSelectedId(id)}
-                  />
-                ) : (
-                  <FallbackRadarMap
-                    geoRows={chipPaged.items}
-                    selectedRow={selectedRow}
-                    mapTypeId={mapTypeId}
-                    onSelect={(id) => setSelectedId(id)}
-                  />
-                )}
+                <FreeRadarMap
+                  geoRows={chipPaged.items}
+                  selectedRow={selectedRow}
+                  mapTypeId={mapTypeId}
+                  onSelect={(id) => setSelectedId(id)}
+                />
               </div>
 
               {/* Selected Plot Detail Strip */}

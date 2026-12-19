@@ -137,10 +137,10 @@ export function classifyGeolocationFailure(
     lower.includes('permissions policy') ||
     lower.includes('disabled in this document')
   ) {
-    return 'Akses GPS otomatis tidak aktif di browser/preview ini. Silakan ketuk langsung lokasi lahan di peta Google Maps di bawah atau masukkan koordinat lahan.';
+    return 'Akses GPS otomatis tidak aktif di browser/preview ini. Silakan cari nama desa atau ketuk langsung lokasi lahan di peta satelit di bawah, atau masukkan koordinat lahan.';
   }
   if (code === 3 || lower.includes('timeout')) {
-    return 'Sinyal GPS terlalu lama merespons. Silakan ketuk langsung lokasi lahan di peta Google Maps atau masukkan koordinat lahan.';
+    return 'Sinyal GPS terlalu lama merespons. Silakan cari nama desa atau ketuk langsung lokasi lahan di peta satelit, atau masukkan koordinat lahan.';
   }
-  return 'Posisi GPS perangkat belum terbaca. Silakan pilih titik lahan langsung di peta Google Maps atau masukkan koordinat lahan.';
+  return 'Posisi GPS perangkat belum terbaca. Silakan pilih titik lahan langsung di peta satelit, cari nama desa, atau masukkan koordinat lahan.';
 }

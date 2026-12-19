@@ -213,6 +213,21 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isBlockOwnerExisting(data) {
+      return ('ownerUid' in data) && data.ownerUid == request.auth.uid;
+    }
+
+    function hasOnlyMutableBlockKeys(nextData, prevData) {
+      return nextData.diff(prevData).affectedKeys().hasOnly([
+        'farmer_name', 'village_name', 'farmer_group_code', 'treatment_cohort',
+        'block_name', 'area_ha', 'planting_date', 'planting_spacing', 'variety_type',
+        'variety_code', 'variety_name',
+        'total_plants', 'soil_type', 'topography', 'seed_status', 'center_lat', 'center_lng',
+        'lab_correction', 'active_season', 'season_archives', 'last_weather',
+        'archived', 'archived_at', 'updatedAt'
+      ]);
+    }
+
     function isValidHarvest(data) {
       return data.keys().hasAll([
           'id', 'block_id', 'ownerUid', 'date', 'gross_weight_kg', 'moisture_pct',
@@ -420,7 +435,7 @@ service cloud.firestore {
       allow update: if isVerifiedUser()
         && isValidId(blockId)
         && isValidBlock(incoming())
-        && (isAdmin() || (('ownerUid' in existing()) && existing().ownerUid == request.auth.uid))
+        && (isBlockOwnerExisting(existing()) || isAdmin())
         && incoming().id == blockId
         && (!('id' in existing()) || !isValidId(existing().id) || existing().id != blockId || incoming().id == existing().id)
         && (!('ownerUid' in existing()) || !isValidId(existing().ownerUid) || incoming().ownerUid == existing().ownerUid)
@@ -432,22 +447,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           !isValidExistingBlockSchema(existing(), blockId) ||
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'farmer_name', 'village_name', 'farmer_group_code', 'treatment_cohort',
-            'block_name', 'area_ha', 'planting_date', 'planting_spacing', 'variety_type',
-            'variety_code', 'variety_name',
-            'total_plants', 'soil_type', 'topography', 'seed_status', 'center_lat', 'center_lng',
-            'lab_correction', 'active_season', 'season_archives', 'last_weather',
-            'archived', 'archived_at', 'updatedAt'
-          ])) ||
-          (('ownerUid' in existing()) && existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
-            'farmer_name', 'village_name', 'farmer_group_code', 'treatment_cohort',
-            'block_name', 'area_ha', 'planting_date', 'planting_spacing', 'variety_type',
-            'variety_code', 'variety_name',
-            'total_plants', 'soil_type', 'topography', 'seed_status', 'center_lat', 'center_lng',
-            'lab_correction', 'active_season', 'season_archives', 'last_weather',
-            'archived', 'archived_at', 'updatedAt'
-          ]))
+          hasOnlyMutableBlockKeys(incoming(), existing())
         );
       allow delete: if isVerifiedUser()
         && isValidId(blockId)

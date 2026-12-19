@@ -36,7 +36,14 @@ import {
   calculateSimpleCornRecommendation,
 } from '../../utils/dualModeFertilizerEngine';
 import { CornVarietySelector } from './CornVarietySelector';
-import { parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
+import { CustomSpacingFields } from '../common/CustomSpacingFields';
+import { CustomEnumNoteField } from '../common/CustomEnumNoteField';
+import { parseNumericInput, parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
+import {
+  calculateCustomSpacingPopulation,
+  clampCustomNutrientPct,
+  CUSTOM_OPTION_VALUE,
+} from '../../utils/customOptions';
 
 export interface FertilizationPrefill {
   fertilizerType: FertilizerType;
@@ -124,12 +131,25 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
   // Mode Sederhana State
   const [simpleVariety, setSimpleVariety] = useState<SeedVarietyType>(block.variety_type);
   const [simpleVarietyCode, setSimpleVarietyCode] = useState<string>(initial.varietyCode);
+  const [simpleVarietyName, setSimpleVarietyName] = useState<string>(block.variety_name || '');
   const [simpleSoil, setSimpleSoil] = useState<SimpleSoilKind>(initial.simpleSoil);
+  const [simpleCustomSoil, setSimpleCustomSoil] = useState(false);
+  const [simpleCustomSoilNote, setSimpleCustomSoilNote] = useState('');
   const [simpleSpacing, setSimpleSpacing] = useState<PlantingSpacingId>(block.planting_spacing);
+  const [simpleCustomSpacing, setSimpleCustomSpacing] = useState(false);
+  const [simpleRowCm, setSimpleRowCm] = useState('80');
+  const [simpleColCm, setSimpleColCm] = useState('20');
+  const [simpleSeedsHole, setSimpleSeedsHole] = useState('1');
   const [simpleAreaHa, setSimpleAreaHa] = useState<string>(String(block.area_ha));
   const [simpleScheme, setSimpleScheme] = useState<FertilizerScheme>('tunggal');
   const [simpleCompoundFormula, setSimpleCompoundFormula] =
     useState<CompoundFormulaOption>('NPK_PHONSKA_15_10_12');
+  const [simpleCustomNpk, setSimpleCustomNpk] = useState(false);
+  const [simpleCustomNpkName, setSimpleCustomNpkName] = useState('NPK Kios Lokal');
+  const [simpleCustomN, setSimpleCustomN] = useState('15');
+  const [simpleCustomP, setSimpleCustomP] = useState('15');
+  const [simpleCustomK, setSimpleCustomK] = useState('15');
+  const [simpleCustomSackKg, setSimpleCustomSackKg] = useState('50');
   const [simpleHasManure, setSimpleHasManure] = useState(false);
   const [simpleManureTon, setSimpleManureTon] = useState('2');
   const [showSimpleDoseTable, setShowSimpleDoseTable] = useState(false);
@@ -140,15 +160,27 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
   const [pilotCode, setPilotCode] = useState('');
   const [expertVariety, setExpertVariety] = useState<SeedVarietyType>(block.variety_type);
   const [expertVarietyCode, setExpertVarietyCode] = useState<string>(initial.varietyCode);
+  const [expertVarietyName, setExpertVarietyName] = useState<string>(block.variety_name || '');
   const [expertSlopeKind, setExpertSlopeKind] = useState<ExpertSlopeKind>(initial.slopeKind);
+  const [exCustomSlope, setExCustomSlope] = useState(false);
+  const [exCustomSlopeNote, setExCustomSlopeNote] = useState('');
   const [expertSpacing, setExpertSpacing] = useState<PlantingSpacingId>(block.planting_spacing);
   const [expertAreaHa, setExpertAreaHa] = useState<string>(String(block.area_ha));
   const [expertSeedStatus, setExpertSeedStatus] = useState<SeedStatus>(block.seed_status);
+  const [exCustomSeed, setExCustomSeed] = useState(false);
+  const [exCustomSeedNote, setExCustomSeedNote] = useState('');
   const [expertPhosphate, setExpertPhosphate] = useState<'SP36' | 'TSP'>('SP36');
+  const [exCustomP, setExCustomP] = useState(false);
+  const [exCustomPName, setExCustomPName] = useState('Fosfat Lokal');
+  const [exCustomPPct, setExCustomPPct] = useState('28');
   const [expertBwd, setExpertBwd] = useState<number>(initial.bwdScore);
   const [expertPh, setExpertPh] = useState<number>(initial.soilPh);
   const [expertPutkP, setExpertPutkP] = useState<PutkStatus>('sedang');
+  const [exCustomPutkP, setExCustomPutkP] = useState(false);
+  const [exCustomPutkPNote, setExCustomPutkPNote] = useState('');
   const [expertPutkK, setExpertPutkK] = useState<PutkStatus>('sedang');
+  const [exCustomPutkK, setExCustomPutkK] = useState(false);
+  const [exCustomPutkKNote, setExCustomPutkKNote] = useState('');
   const [expertManure, setExpertManure] = useState(false);
   const [expertManureTon, setExpertManureTon] = useState('2.5');
   const [weatherGuard, setWeatherGuard] = useState(true);
@@ -159,14 +191,16 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
   useEffect(() => {
     const d = deriveDefaultsFromBlock(block);
     setSimpleVariety(block.variety_type);
-    setSimpleVarietyCode(d.varietyCode);
+    setSimpleVarietyCode(block.variety_code === 'CUSTOM' ? 'CUSTOM' : d.varietyCode);
+    setSimpleVarietyName(block.variety_name || '');
     setSimpleSoil(d.simpleSoil);
     setSimpleSpacing(block.planting_spacing);
     setSimpleAreaHa(String(block.area_ha));
 
     setPilotCode('');
     setExpertVariety(block.variety_type);
-    setExpertVarietyCode(d.varietyCode);
+    setExpertVarietyCode(block.variety_code === 'CUSTOM' ? 'CUSTOM' : d.varietyCode);
+    setExpertVarietyName(block.variety_name || '');
     setExpertSlopeKind(d.slopeKind);
     setExpertSpacing(block.planting_spacing);
     setExpertAreaHa(String(block.area_ha));
@@ -348,9 +382,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               idPrefix="dm"
               varietyType={simpleVariety}
               varietyCode={simpleVarietyCode}
+              varietyName={simpleVarietyName}
               onChange={(next) => {
                 setSimpleVariety(next.varietyType);
                 setSimpleVarietyCode(next.varietyCode);
+                setSimpleVarietyName(next.varietyName);
               }}
             />
 
@@ -361,15 +397,40 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 </label>
                 <select
                   id="dm-soil"
-                  value={simpleSoil}
-                  onChange={(e) => setSimpleSoil(e.target.value as SimpleSoilKind)}
+                  value={simpleCustomSoil ? CUSTOM_OPTION_VALUE : simpleSoil}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setSimpleCustomSoil(true);
+                    } else {
+                      setSimpleCustomSoil(false);
+                      setSimpleSoil(e.target.value as SimpleSoilKind);
+                    }
+                  }}
                   className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                 >
                   <option value="mineral_subur">Mineral Subur / Irigasi (S1)</option>
                   <option value="kering_masam">Lahan Kering Masam / PMK (S2)</option>
                   <option value="berpasir_lereng">Berpasir / Lereng (S3)</option>
                   <option value="pasang_surut">Pasang Surut / Rawa</option>
+                  <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input tipe lahan manual)...</option>
                 </select>
+                {simpleCustomSoil && (
+                  <CustomEnumNoteField<SimpleSoilKind>
+                    idPrefix="dm-soil"
+                    label="Tipe Lahan Aktual"
+                    placeholder="Contoh: Tanah gambut tipis / sawah bekas tebu"
+                    customText={simpleCustomSoilNote}
+                    onCustomTextChange={setSimpleCustomSoilNote}
+                    baselineValue={simpleSoil}
+                    onBaselineChange={setSimpleSoil}
+                    baselineOptions={[
+                      { value: 'mineral_subur', label: 'Mineral Subur / Irigasi (S1)' },
+                      { value: 'kering_masam', label: 'Lahan Kering Masam / PMK (S2)' },
+                      { value: 'berpasir_lereng', label: 'Berpasir / Lereng (S3)' },
+                      { value: 'pasang_surut', label: 'Pasang Surut / Rawa' },
+                    ]}
+                  />
+                )}
               </div>
 
               <div>
@@ -378,8 +439,15 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 </label>
                 <select
                   id="dm-spacing"
-                  value={simpleSpacing}
-                  onChange={(e) => setSimpleSpacing(e.target.value as PlantingSpacingId)}
+                  value={simpleCustomSpacing ? CUSTOM_OPTION_VALUE : simpleSpacing}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setSimpleCustomSpacing(true);
+                    } else {
+                      setSimpleCustomSpacing(false);
+                      setSimpleSpacing(e.target.value as PlantingSpacingId);
+                    }
+                  }}
                   className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                 >
                   {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
@@ -387,7 +455,47 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       {sp.label}
                     </option>
                   ))}
+                  <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input jarak cm manual)...</option>
                 </select>
+                {simpleCustomSpacing && (
+                  <CustomSpacingFields
+                    idPrefix="dm"
+                    areaHa={parseNumericInput(simpleAreaHa)}
+                    rowCm={simpleRowCm}
+                    colCm={simpleColCm}
+                    seedsPerHole={simpleSeedsHole}
+                    onRowCmChange={(v) => {
+                      setSimpleRowCm(v);
+                      const res = calculateCustomSpacingPopulation(
+                        parseNumericOr(simpleAreaHa, 1),
+                        parseNumericInput(v),
+                        parseNumericInput(simpleColCm),
+                        Math.round(parseNumericInput(simpleSeedsHole)) || 1
+                      );
+                      if (res) setSimpleSpacing(res.nearestEnum);
+                    }}
+                    onColCmChange={(v) => {
+                      setSimpleColCm(v);
+                      const res = calculateCustomSpacingPopulation(
+                        parseNumericOr(simpleAreaHa, 1),
+                        parseNumericInput(simpleRowCm),
+                        parseNumericInput(v),
+                        Math.round(parseNumericInput(simpleSeedsHole)) || 1
+                      );
+                      if (res) setSimpleSpacing(res.nearestEnum);
+                    }}
+                    onSeedsPerHoleChange={(v) => {
+                      setSimpleSeedsHole(v);
+                      const res = calculateCustomSpacingPopulation(
+                        parseNumericOr(simpleAreaHa, 1),
+                        parseNumericInput(simpleRowCm),
+                        parseNumericInput(simpleColCm),
+                        Math.round(parseNumericInput(v)) || 1
+                      );
+                      if (res) setSimpleSpacing(res.nearestEnum);
+                    }}
+                  />
+                )}
               </div>
 
               <div>
@@ -440,8 +548,15 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 {simpleScheme === 'majemuk' && (
                   <div className="space-y-2">
                     <select
-                      value={simpleCompoundFormula}
-                      onChange={(e) => setSimpleCompoundFormula(e.target.value as CompoundFormulaOption)}
+                      value={simpleCustomNpk ? CUSTOM_OPTION_VALUE : simpleCompoundFormula}
+                      onChange={(e) => {
+                        if (e.target.value === CUSTOM_OPTION_VALUE) {
+                          setSimpleCustomNpk(true);
+                        } else {
+                          setSimpleCustomNpk(false);
+                          setSimpleCompoundFormula(e.target.value as CompoundFormulaOption);
+                        }
+                      }}
                       aria-label="Pilih formula NPK majemuk"
                       className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                     >
@@ -450,7 +565,38 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                           {cf.label}
                         </option>
                       ))}
+                      <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input komposisi NPK manual)...</option>
                     </select>
+                    {simpleCustomNpk && (
+                      <div className="rounded-lg border border-[#1C5D24]/25 bg-white dark:bg-[#161D17] p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
+                        <input
+                          type="text"
+                          placeholder="Nama NPK kios (mis. NPK 12-12-17)"
+                          value={simpleCustomNpkName}
+                          onChange={(e) => setSimpleCustomNpkName(e.target.value)}
+                          className="col-span-2 sm:col-span-4 min-h-[36px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                        />
+                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          N (%)
+                          <input type="text" inputMode="decimal" value={simpleCustomN} onChange={(e) => setSimpleCustomN(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          P₂O₅ (%)
+                          <input type="text" inputMode="decimal" value={simpleCustomP} onChange={(e) => setSimpleCustomP(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          K₂O (%)
+                          <input type="text" inputMode="decimal" value={simpleCustomK} onChange={(e) => setSimpleCustomK(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          Sak (kg)
+                          <input type="text" inputMode="decimal" value={simpleCustomSackKg} onChange={(e) => setSimpleCustomSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                        </label>
+                        <p className="col-span-2 sm:col-span-4 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                          Tercatat: <strong>{simpleCustomNpkName || 'NPK Kustom'}</strong> ({clampCustomNutrientPct(parseNumericOr(simpleCustomN, 0))}-{clampCustomNutrientPct(parseNumericOr(simpleCustomP, 0))}-{clampCustomNutrientPct(parseNumericOr(simpleCustomK, 0))}, {parseNumericOr(simpleCustomSackKg, 50)} kg/sak). Untuk hitung konversi sak akurat gunakan tab <strong>Konversi Kios</strong>.
+                        </p>
+                      </div>
+                    )}
 
                     <div
                       className={`p-3 rounded-lg border text-xs space-y-1 ${
@@ -759,9 +905,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               idPrefix="ex"
               varietyType={expertVariety}
               varietyCode={expertVarietyCode}
+              varietyName={expertVarietyName}
               onChange={(next) => {
                 setExpertVariety(next.varietyType);
                 setExpertVarietyCode(next.varietyCode);
+                setExpertVarietyName(next.varietyName);
               }}
             />
 
@@ -772,15 +920,40 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 </label>
                 <select
                   id="ex-slope"
-                  value={expertSlopeKind}
-                  onChange={(e) => setExpertSlopeKind(e.target.value as ExpertSlopeKind)}
+                  value={exCustomSlope ? CUSTOM_OPTION_VALUE : expertSlopeKind}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setExCustomSlope(true);
+                    } else {
+                      setExCustomSlope(false);
+                      setExpertSlopeKind(e.target.value as ExpertSlopeKind);
+                    }
+                  }}
                   className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                 >
                   <option value="datar_irigasi">Datar Irigasi (S1)</option>
                   <option value="kering_tadah_hujan">Kering Tadah Hujan / PMK (S2)</option>
                   <option value="berpasir_lereng">Berpasir / Lereng (S3)</option>
                   <option value="pasang_surut">Pasang Surut / Rawa</option>
+                  <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input tipologi manual)...</option>
                 </select>
+                {exCustomSlope && (
+                  <CustomEnumNoteField<ExpertSlopeKind>
+                    idPrefix="ex-slope"
+                    label="Tipologi Lahan Aktual"
+                    placeholder="Contoh: Tanah vulkanik lereng 18%"
+                    customText={exCustomSlopeNote}
+                    onCustomTextChange={setExCustomSlopeNote}
+                    baselineValue={expertSlopeKind}
+                    onBaselineChange={setExpertSlopeKind}
+                    baselineOptions={[
+                      { value: 'datar_irigasi', label: 'Datar Irigasi (S1)' },
+                      { value: 'kering_tadah_hujan', label: 'Kering Tadah Hujan / PMK (S2)' },
+                      { value: 'berpasir_lereng', label: 'Berpasir / Lereng (S3)' },
+                      { value: 'pasang_surut', label: 'Pasang Surut / Rawa' },
+                    ]}
+                  />
+                )}
               </div>
               <div>
                 <label htmlFor="ex-p-src" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
@@ -788,13 +961,42 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 </label>
                 <select
                   id="ex-p-src"
-                  value={expertPhosphate}
-                  onChange={(e) => setExpertPhosphate(e.target.value as 'SP36' | 'TSP')}
+                  value={exCustomP ? CUSTOM_OPTION_VALUE : expertPhosphate}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setExCustomP(true);
+                    } else {
+                      setExCustomP(false);
+                      setExpertPhosphate(e.target.value as 'SP36' | 'TSP');
+                    }
+                  }}
                   className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                 >
                   <option value="SP36">SP-36 (36% P₂O₅)</option>
                   <option value="TSP">TSP (46% P₂O₅)</option>
+                  <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input pupuk P manual)...</option>
                 </select>
+                {exCustomP && (
+                  <div className="mt-2 rounded-xl border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914] p-2.5 grid grid-cols-2 gap-2 text-[10px]">
+                    <input
+                      type="text"
+                      placeholder="Nama pupuk fosfat (mis. RP / SP-26)"
+                      value={exCustomPName}
+                      onChange={(e) => setExCustomPName(e.target.value)}
+                      className="col-span-2 min-h-[36px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                    />
+                    <label className="col-span-2 font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                      Kadar P₂O₅ (%)
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={exCustomPPct}
+                        onChange={(e) => setExCustomPPct(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
+                        className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                      />
+                    </label>
+                  </div>
+                )}
               </div>
               <div>
                 <label htmlFor="ex-area" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
@@ -814,15 +1016,38 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                     className="w-24 min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
                   />
                   <select
-                    value={expertSeedStatus}
-                    onChange={(e) => setExpertSeedStatus(e.target.value as SeedStatus)}
+                    value={exCustomSeed ? CUSTOM_OPTION_VALUE : expertSeedStatus}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setExCustomSeed(true);
+                      } else {
+                        setExCustomSeed(false);
+                        setExpertSeedStatus(e.target.value as SeedStatus);
+                      }
+                    }}
                     aria-label="Status benih"
                     className="flex-1 min-w-0 min-h-[48px] px-2.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
                   >
                     <option value="certified">Benih Sertifikat</option>
                     <option value="non_certified">Turunan (75%)</option>
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya...</option>
                   </select>
                 </div>
+                {exCustomSeed && (
+                  <CustomEnumNoteField<SeedStatus>
+                    idPrefix="ex-seed"
+                    label="Mutu / Asal Benih Aktual"
+                    placeholder="Mis. Benih lokal seleksi sendiri"
+                    customText={exCustomSeedNote}
+                    onCustomTextChange={setExCustomSeedNote}
+                    baselineValue={expertSeedStatus}
+                    onBaselineChange={setExpertSeedStatus}
+                    baselineOptions={[
+                      { value: 'certified', label: 'Setara Sertifikat (100%)' },
+                      { value: 'non_certified', label: 'Setara Turunan (75%)' },
+                    ]}
+                  />
+                )}
               </div>
             </div>
 
@@ -878,14 +1103,38 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 </label>
                 <select
                   id="ex-putk-p"
-                  value={expertPutkP}
-                  onChange={(e) => setExpertPutkP(e.target.value as PutkStatus)}
+                  value={exCustomPutkP ? CUSTOM_OPTION_VALUE : expertPutkP}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setExCustomPutkP(true);
+                    } else {
+                      setExCustomPutkP(false);
+                      setExpertPutkP(e.target.value as PutkStatus);
+                    }
+                  }}
                   className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                 >
                   <option value="rendah">Rendah (+20% P)</option>
                   <option value="sedang">Sedang (Standar)</option>
                   <option value="tinggi">Tinggi (Hemat -35% P)</option>
+                  <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input hasil lab P)...</option>
                 </select>
+                {exCustomPutkP && (
+                  <CustomEnumNoteField<PutkStatus>
+                    idPrefix="ex-putk-p"
+                    label="Nilai Lab / Catatan P Tanah"
+                    placeholder="Contoh: 18 ppm P-Olsen"
+                    customText={exCustomPutkPNote}
+                    onCustomTextChange={setExCustomPutkPNote}
+                    baselineValue={expertPutkP}
+                    onBaselineChange={setExpertPutkP}
+                    baselineOptions={[
+                      { value: 'rendah', label: 'Rendah (+20% P)' },
+                      { value: 'sedang', label: 'Sedang (Standar)' },
+                      { value: 'tinggi', label: 'Tinggi (Hemat -35% P)' },
+                    ]}
+                  />
+                )}
               </div>
 
               <div>
@@ -894,14 +1143,38 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 </label>
                 <select
                   id="ex-putk-k"
-                  value={expertPutkK}
-                  onChange={(e) => setExpertPutkK(e.target.value as PutkStatus)}
+                  value={exCustomPutkK ? CUSTOM_OPTION_VALUE : expertPutkK}
+                  onChange={(e) => {
+                    if (e.target.value === CUSTOM_OPTION_VALUE) {
+                      setExCustomPutkK(true);
+                    } else {
+                      setExCustomPutkK(false);
+                      setExpertPutkK(e.target.value as PutkStatus);
+                    }
+                  }}
                   className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                 >
                   <option value="rendah">Rendah (+25% K)</option>
                   <option value="sedang">Sedang (Standar)</option>
                   <option value="tinggi">Tinggi (Hemat -40% K)</option>
+                  <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input hasil lab K)...</option>
                 </select>
+                {exCustomPutkK && (
+                  <CustomEnumNoteField<PutkStatus>
+                    idPrefix="ex-putk-k"
+                    label="Nilai Lab / Catatan K Tanah"
+                    placeholder="Contoh: 0,4 me/100g K-dd"
+                    customText={exCustomPutkKNote}
+                    onCustomTextChange={setExCustomPutkKNote}
+                    baselineValue={expertPutkK}
+                    onBaselineChange={setExpertPutkK}
+                    baselineOptions={[
+                      { value: 'rendah', label: 'Rendah (+25% K)' },
+                      { value: 'sedang', label: 'Sedang (Standar)' },
+                      { value: 'tinggi', label: 'Tinggi (Hemat -40% K)' },
+                    ]}
+                  />
+                )}
               </div>
             </div>
 

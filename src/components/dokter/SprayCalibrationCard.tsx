@@ -10,7 +10,8 @@ import {
 } from '../../utils/sprayCalibrationEngine';
 import type { SprayPresetPayload } from './ChemicalOptionList';
 import type { ScreeningMode } from '../../utils/diagnosticEngine';
-import { parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
+import { parseNumericInput, parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
+import { CUSTOM_OPTION_VALUE } from '../../utils/customOptions';
 
 interface SprayCalibrationCardProps {
   block: BlockProfile;
@@ -32,10 +33,15 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
 
   const [expanded, setExpanded] = useState(false);
   const [tankVolumeL, setTankVolumeL] = useState<number>(16);
+  const [isCustomTank, setIsCustomTank] = useState(false);
+  const [customTankStr, setCustomTankStr] = useState('18');
   const [sprayVolStr, setSprayVolStr] = useState<string>(() => String(recVolume.volumeLHa));
   const [doseMode, setDoseMode] = useState<SprayDoseMode>('per_liter');
+  const [isPerTankMode, setIsPerTankMode] = useState(false);
   const [doseValueStr, setDoseValueStr] = useState<string>('1.5');
   const [unit, setUnit] = useState<SprayUnitKind>('ml');
+  const [isCustomUnit, setIsCustomUnit] = useState(false);
+  const [customUnitLabel, setCustomUnitLabel] = useState('tutup');
   const [activePresetLabel, setActivePresetLabel] = useState<string>('');
 
   useEffect(() => {
@@ -46,8 +52,10 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
     if (!preset) return;
     setExpanded(true);
     setDoseMode(preset.doseMode);
+    setIsPerTankMode(false);
     setDoseValueStr(String(preset.doseValue));
     setUnit(preset.unit);
+    setIsCustomUnit(false);
     setActivePresetLabel(preset.label);
     const el = document.getElementById('spray-calibration-card');
     if (el) {
@@ -55,20 +63,31 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
     }
   }, [preset]);
 
+  const effectiveTankL = isCustomTank
+    ? Math.min(2000, Math.max(1, parseNumericInput(customTankStr) || 16))
+    : tankVolumeL;
+  const rawDoseVal = parseNumericOr(doseValueStr, 0);
+  const effectiveDoseMode: SprayDoseMode = isPerTankMode ? 'per_liter' : doseMode;
+  const effectiveDoseValue = isPerTankMode ? rawDoseVal / effectiveTankL : rawDoseVal;
+
   const result = useMemo(
     () =>
       calculateSprayCalibration({
         areaHa: block.area_ha,
-        tankVolumeL,
+        tankVolumeL: effectiveTankL,
         sprayVolumePerHaL: parseNumericOr(sprayVolStr, recVolume.volumeLHa),
-        doseMode,
-        doseValue: parseNumericOr(doseValueStr, 0),
+        doseMode: effectiveDoseMode,
+        doseValue: effectiveDoseValue,
         unit,
       }),
-    [block.area_ha, tankVolumeL, sprayVolStr, recVolume.volumeLHa, doseMode, doseValueStr, unit]
+    [block.area_ha, effectiveTankL, sprayVolStr, recVolume.volumeLHa, effectiveDoseMode, effectiveDoseValue, unit]
   );
 
-  const unitShort = unit === 'ml' ? 'ml' : 'g';
+  const unitShort = isCustomUnit
+    ? customUnitLabel.trim() || 'satuan'
+    : unit === 'ml'
+      ? 'ml'
+      : 'g';
 
   return (
     <section
@@ -135,14 +154,36 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
               </label>
               <select
                 id="spray-tank-size"
-                value={tankVolumeL}
-                onChange={(e) => setTankVolumeL(Number(e.target.value))}
+                value={isCustomTank ? CUSTOM_OPTION_VALUE : String(tankVolumeL)}
+                onChange={(e) => {
+                  if (e.target.value === CUSTOM_OPTION_VALUE) {
+                    setIsCustomTank(true);
+                  } else {
+                    setIsCustomTank(false);
+                    setTankVolumeL(Number(e.target.value));
+                  }
+                }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-semibold bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
               >
-                <option value={14}>14 Liter (Tangki kecil)</option>
-                <option value={16}>16 Liter (Tangki standar petani)</option>
-                <option value={20}>20 Liter (Tangki besar)</option>
+                <option value="14">14 Liter (Tangki kecil)</option>
+                <option value="16">16 Liter (Tangki standar petani)</option>
+                <option value="20">20 Liter (Tangki besar)</option>
+                <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input liter manual)...</option>
               </select>
+              {isCustomTank && (
+                <input
+                  id="spray-tank-custom"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Contoh: 25 atau 200"
+                  value={customTankStr}
+                  onChange={(e) =>
+                    setCustomTankStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                  }
+                  aria-label="Kapasitas tangki kustom dalam liter"
+                  className="mt-1.5 w-full min-h-[38px] px-2.5 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                />
+              )}
             </div>
 
             <div>
@@ -166,23 +207,36 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
               </label>
               <select
                 id="spray-dose-mode"
-                value={doseMode}
+                value={isPerTankMode ? CUSTOM_OPTION_VALUE : doseMode}
                 onChange={(e) => {
-                  const next = e.target.value as SprayDoseMode;
-                  setDoseMode(next);
-                  setDoseValueStr(next === 'per_liter' ? '1.5' : '500');
+                  if (e.target.value === CUSTOM_OPTION_VALUE) {
+                    setIsPerTankMode(true);
+                    setDoseValueStr('25');
+                  } else {
+                    const next = e.target.value as SprayDoseMode;
+                    setIsPerTankMode(false);
+                    setDoseMode(next);
+                    setDoseValueStr(next === 'per_liter' ? '1.5' : '500');
+                  }
                   setActivePresetLabel('');
                 }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
               >
                 <option value="per_liter">Takaran per 1 Liter Air</option>
                 <option value="per_ha">Takaran per 1 Hektare</option>
+                <option value={CUSTOM_OPTION_VALUE}>Lainnya: Takaran per 1 Tangki</option>
               </select>
             </div>
 
             <div>
               <label htmlFor="spray-dose-val" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
-                {isExpert ? 'Nilai Dosis' : 'Angka Takaran'} ({doseMode === 'per_liter' ? `${unitShort}/L` : `${unitShort}/ha`})
+                {isExpert ? 'Nilai Dosis' : 'Angka Takaran'} (
+                {isPerTankMode
+                  ? `${unitShort}/tangki`
+                  : doseMode === 'per_liter'
+                    ? `${unitShort}/L`
+                    : `${unitShort}/ha`}
+                )
               </label>
               <input
                 id="spray-dose-val"
@@ -204,16 +258,34 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
               </label>
               <select
                 id="spray-unit"
-                value={unit}
+                value={isCustomUnit ? CUSTOM_OPTION_VALUE : unit}
                 onChange={(e) => {
-                  setUnit(e.target.value as SprayUnitKind);
+                  if (e.target.value === CUSTOM_OPTION_VALUE) {
+                    setIsCustomUnit(true);
+                  } else {
+                    setIsCustomUnit(false);
+                    setUnit(e.target.value as SprayUnitKind);
+                  }
                   setActivePresetLabel('');
                 }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
               >
                 <option value="ml">Cair (ml)</option>
                 <option value="gram">Bubuk / Butiran (gram)</option>
+                <option value={CUSTOM_OPTION_VALUE}>Lainnya (Satuan manual)...</option>
               </select>
+              {isCustomUnit && (
+                <input
+                  id="spray-unit-custom"
+                  type="text"
+                  maxLength={24}
+                  placeholder="Mis. tutup / sachet / sendok"
+                  value={customUnitLabel}
+                  onChange={(e) => setCustomUnitLabel(e.target.value)}
+                  aria-label="Label satuan kustom"
+                  className="mt-1.5 w-full min-h-[38px] px-2.5 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                />
+              )}
             </div>
           </div>
 

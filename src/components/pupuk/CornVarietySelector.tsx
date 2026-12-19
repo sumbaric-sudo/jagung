@@ -7,11 +7,13 @@ import {
   type CornVarietyCatalogItem,
 } from '../../data/fertilizerKnowledge';
 import type { SeedVarietyType } from '../../types/agronomy';
+import { CUSTOM_OPTION_VALUE } from '../../utils/customOptions';
 
 interface CornVarietySelectorProps {
   idPrefix: string;
   varietyType: SeedVarietyType;
   varietyCode?: string;
+  varietyName?: string;
   onChange: (next: {
     varietyType: SeedVarietyType;
     varietyCode: string;
@@ -32,13 +34,15 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
   idPrefix,
   varietyType,
   varietyCode,
+  varietyName,
   onChange,
   compact = false,
   defaultShowDetails = false,
 }) => {
+  const isCustomVariety = varietyCode === 'CUSTOM';
   const activeVariety: CornVarietyCatalogItem = useMemo(
-    () => getVarietyCatalogItem(varietyCode, varietyType),
-    [varietyCode, varietyType]
+    () => getVarietyCatalogItem(isCustomVariety ? undefined : varietyCode, varietyType),
+    [isCustomVariety, varietyCode, varietyType]
   );
 
   const [detailsOpen, setDetailsOpen] = useState(defaultShowDetails);
@@ -49,6 +53,14 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
   );
 
   const handleSelectCategory = (nextCat: SeedVarietyType) => {
+    if (isCustomVariety) {
+      onChange({
+        varietyType: nextCat,
+        varietyCode: 'CUSTOM',
+        varietyName: varietyName || '',
+      });
+      return;
+    }
     const firstInCat =
       CORN_VARIETY_CATALOG.find((item) => item.category === nextCat) ?? CORN_VARIETY_CATALOG[0];
     onChange({
@@ -59,6 +71,14 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
   };
 
   const handleSelectVarietyCode = (code: string) => {
+    if (code === CUSTOM_OPTION_VALUE) {
+      onChange({
+        varietyType,
+        varietyCode: 'CUSTOM',
+        varietyName: isCustomVariety ? varietyName || '' : '',
+      });
+      return;
+    }
     const found = CORN_VARIETY_CATALOG.find((item) => item.code === code);
     if (!found) return;
     onChange({
@@ -113,7 +133,7 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
 
         <select
           id={`${idPrefix}-variety-select`}
-          value={activeVariety.code}
+          value={isCustomVariety ? CUSTOM_OPTION_VALUE : activeVariety.code}
           onChange={(e) => handleSelectVarietyCode(e.target.value)}
           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
         >
@@ -122,7 +142,40 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
               {item.name} — {item.harvestDaysRange} ({item.potentialTonHa.toFixed(1)} t/ha)
             </option>
           ))}
+          <option value={CUSTOM_OPTION_VALUE}>
+            Lainnya (Input nama varietas / lokal manual)...
+          </option>
         </select>
+
+        {isCustomVariety && (
+          <div className="mt-2 rounded-xl border border-[#1C5D24]/25 dark:border-[#6EE07E]/25 bg-[#F4F3EE] dark:bg-[#131914] p-3 space-y-1.5">
+            <label
+              htmlFor={`${idPrefix}-variety-custom-name`}
+              className="block text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E]"
+            >
+              Nama Varietas / Benih Lokal Aktual
+            </label>
+            <input
+              id={`${idPrefix}-variety-custom-name`}
+              type="text"
+              maxLength={120}
+              placeholder="Contoh: Jagung Lokal NTT / Pionir P-36 / Syngenta Baru"
+              value={varietyName || ''}
+              onChange={(e) =>
+                onChange({
+                  varietyType,
+                  varietyCode: 'CUSTOM',
+                  varietyName: e.target.value,
+                })
+              }
+              className="w-full min-h-[44px] px-3 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+            />
+            <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] leading-snug">
+              Nama varietas ini disimpan utuh pada data petak. Acuan dosis pupuk sementara mengikuti kelompok{' '}
+              <strong>{VARIETY_CATEGORY_LABELS[varietyType]}</strong>.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Researched Variety Agronomic Profile (Strengths & Weaknesses) */}
@@ -130,7 +183,11 @@ export const CornVarietySelector: React.FC<CornVarietySelectorProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] min-w-0">
             <Sprout className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{activeVariety.name}</span>
+            <span className="truncate">
+              {isCustomVariety
+                ? varietyName?.trim() || 'Varietas Kustom (Input Manual)'
+                : activeVariety.name}
+            </span>
           </div>
 
           <button

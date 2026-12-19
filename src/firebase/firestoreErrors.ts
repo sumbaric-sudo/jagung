@@ -13,6 +13,7 @@ export interface FirestoreErrorInfo {
   error: string;
   operationType: OperationType;
   path: string | null;
+  diagnostic?: Record<string, unknown>;
   authInfo: {
     userId?: string | null;
     email?: string | null;
@@ -36,10 +37,12 @@ export {
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
-  path: string | null
+  path: string | null,
+  diagnostic?: Record<string, unknown>
 ): never {
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
+    ...(diagnostic ? { diagnostic } : {}),
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,

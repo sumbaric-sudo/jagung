@@ -1,5 +1,5 @@
 export type AppLockMethod = 'pin' | 'fingerprint' | 'face_id';
-export type AutoLockMinutes = 0 | 1 | 5 | 15;
+export type AutoLockMinutes = number;
 
 export interface StoredAppLockConfig {
   version: 1;
@@ -19,7 +19,6 @@ const APP_LOCK_STORAGE_PREFIX = 'jagung_pintar_app_lock_v1';
 const PBKDF2_ITERATIONS = 100_000;
 const PIN_REGEX = /^\d{4}$/;
 const HEX_REGEX = /^[0-9a-f]+$/i;
-const VALID_AUTO_LOCK_MINUTES: AutoLockMinutes[] = [0, 1, 5, 15];
 
 export const MAX_PIN_ATTEMPTS_BEFORE_LOCKOUT = 5;
 export const LOCKOUT_BASE_SECONDS = 30;
@@ -38,8 +37,10 @@ export function sanitizePinInput(value: string): string {
 }
 
 export function normalizeAutoLockMinutes(val: unknown): AutoLockMinutes {
-  if (typeof val === 'number' && VALID_AUTO_LOCK_MINUTES.includes(val as AutoLockMinutes)) {
-    return val as AutoLockMinutes;
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    if (val === 0) return 0;
+    const rounded = Math.round(val);
+    if (rounded >= 1 && rounded <= 120) return rounded;
   }
   return 5;
 }

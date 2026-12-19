@@ -86,11 +86,6 @@ function reconcileCollection<T extends { id: string }>(
   pendingDeleteIds: Set<string>,
   dropCloudPredicate?: (item: T) => boolean
 ): T[] {
-  const localById = new Map<string, T>();
-  for (const item of localItems) {
-    localById.set(item.id, item);
-  }
-
   const merged = new Map<string, T>();
 
   // 1. Pending local creates/updates take precedence (placed first to preserve recency).

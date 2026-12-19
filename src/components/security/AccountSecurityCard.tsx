@@ -14,9 +14,13 @@ import {
 import {
   clearAppLockConfig,
   detectBiometricSupport,
+  getLockoutRemainingSeconds,
   hashPinWithSalt,
   isValidFourDigitPin,
+  MAX_PIN_ATTEMPTS_BEFORE_LOCKOUT,
   registerBiometricCredential,
+  registerFailureAttempt,
+  resetFailureAttempts,
   sanitizePinInput,
   verifyBiometricCredential,
   verifyPinHash,
@@ -26,6 +30,8 @@ import {
   type BiometricSupportInfo,
   type StoredAppLockConfig,
 } from '../../utils/appLock';
+import { clampCustomAutoLockMinutes, CUSTOM_OPTION_VALUE } from '../../utils/customOptions';
+import { parseNumericInput, sanitizeNumericInput } from '../../utils/numericInput';
 
 interface AccountSecurityCardProps {
   uid: string;
@@ -80,8 +86,12 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
   const [selectedMethod, setSelectedMethod] = useState<AppLockMethod>(
     currentConfig?.preferredMethod ?? 'pin'
   );
-  const [autoLockMinutes, setAutoLockMinutes] = useState<AutoLockMinutes>(
-    currentConfig?.autoLockMinutes ?? 5
+  const presetValues = [0, 1, 5, 15];
+  const initialLock = currentConfig?.autoLockMinutes ?? 5;
+  const [autoLockMinutes, setAutoLockMinutes] = useState<AutoLockMinutes>(initialLock);
+  const [isCustomLock, setIsCustomLock] = useState(!presetValues.includes(initialLock));
+  const [customLockStr, setCustomLockStr] = useState(
+    !presetValues.includes(initialLock) ? String(initialLock) : '30'
   );
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
@@ -94,6 +104,21 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
   const [disablePin, setDisablePin] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [lockoutSeconds, setLockoutSeconds] = useState(() =>
+    getLockoutRemainingSeconds(currentConfig)
+  );
+
+  useEffect(() => {
+    setLockoutSeconds(getLockoutRemainingSeconds(currentConfig));
+  }, [currentConfig]);
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setLockoutSeconds((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockoutSeconds]);
 
   useEffect(() => {
     let active = true;
@@ -106,8 +131,12 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
   }, []);
 
   useEffect(() => {
+    const savedLock = currentConfig?.autoLockMinutes ?? 5;
     setSelectedMethod(currentConfig?.preferredMethod ?? 'pin');
-    setAutoLockMinutes(currentConfig?.autoLockMinutes ?? 5);
+    setAutoLockMinutes(savedLock);
+    const savedIsCustom = ![0, 1, 5, 15].includes(savedLock);
+    setIsCustomLock(savedIsCustom);
+    if (savedIsCustom) setCustomLockStr(String(savedLock));
     setCurrentPin('');
     setNewPin('');
     setConfirmPin('');
@@ -122,6 +151,16 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
     setErrorMsg('');
     setSuccessMsg('');
 
+    const remainingLock = getLockoutRemainingSeconds(currentConfig);
+    if (remainingLock > 0 || lockoutSeconds > 0) {
+      const wait = Math.max(remainingLock, lockoutSeconds);
+      setLockoutSeconds(wait);
+      setErrorMsg(
+        `Terlalu banyak percobaan PIN salah. Tunggu ${wait} detik sebelum mengubah pengaturan keamanan.`
+      );
+      return;
+    }
+
     const targetMethod: AppLockMethod = forcePinOnlyFallback ? 'pin' : selectedMethod;
     const isChangingPin = newPin.length > 0 || confirmPin.length > 0 || !isEnabled;
 
@@ -132,9 +171,22 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
       }
       const curValid = await verifyPinHash(currentPin, currentConfig!.pinSalt, currentConfig!.pinHash);
       if (!curValid) {
-        setErrorMsg('PIN saat ini tidak cocok.');
+        const failRes = registerFailureAttempt(uid);
+        setCurrentPin('');
+        if (failRes.config) onConfigUpdated(failRes.config);
+        if (failRes.lockedSecondsRemaining > 0) {
+          setLockoutSeconds(failRes.lockedSecondsRemaining);
+          setErrorMsg(
+            `Terlalu banyak percobaan PIN salah. Tunggu ${failRes.lockedSecondsRemaining} detik sebelum mencoba lagi.`
+          );
+        } else {
+          const used = failRes.config?.failedAttempts ?? 1;
+          const remaining = Math.max(1, MAX_PIN_ATTEMPTS_BEFORE_LOCKOUT - used);
+          setErrorMsg(`PIN saat ini tidak cocok. Sisa ${remaining} percobaan sebelum jeda pengaman.`);
+        }
         return;
       }
+      resetFailureAttempts(uid);
     }
 
     if (isChangingPin) {
@@ -219,10 +271,23 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
     if (!currentConfig) return;
     setErrorMsg('');
     setSuccessMsg('');
+
+    const remainingLock = getLockoutRemainingSeconds(currentConfig);
+    if (remainingLock > 0 || lockoutSeconds > 0) {
+      const wait = Math.max(remainingLock, lockoutSeconds);
+      setLockoutSeconds(wait);
+      setErrorMsg(
+        `Terlalu banyak percobaan PIN salah. Tunggu ${wait} detik sebelum mencoba lagi.`
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       let authorized = false;
+      let usedPinAttempt = false;
       if (isValidFourDigitPin(disablePin)) {
+        usedPinAttempt = true;
         authorized = await verifyPinHash(disablePin, currentConfig.pinSalt, currentConfig.pinHash);
       } else if (
         currentConfig.biometricCredentialId &&
@@ -236,6 +301,22 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
       }
 
       if (!authorized) {
+        setDisablePin('');
+        if (usedPinAttempt) {
+          const failRes = registerFailureAttempt(uid);
+          if (failRes.config) onConfigUpdated(failRes.config);
+          if (failRes.lockedSecondsRemaining > 0) {
+            setLockoutSeconds(failRes.lockedSecondsRemaining);
+            setErrorMsg(
+              `Terlalu banyak percobaan PIN salah. Tunggu ${failRes.lockedSecondsRemaining} detik sebelum mencoba lagi.`
+            );
+            return;
+          }
+          const used = failRes.config?.failedAttempts ?? 1;
+          const remaining = Math.max(1, MAX_PIN_ATTEMPTS_BEFORE_LOCKOUT - used);
+          setErrorMsg(`PIN 4 digit salah. Sisa ${remaining} percobaan sebelum jeda pengaman.`);
+          return;
+        }
         setErrorMsg('Masukkan PIN 4 digit yang benar untuk menonaktifkan kunci aplikasi.');
         return;
       }
@@ -244,6 +325,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
       onConfigUpdated(null);
       setConfirmDisable(false);
       setDisablePin('');
+      setLockoutSeconds(0);
       setSuccessMsg('Kunci keamanan aplikasi telah dinonaktifkan pada perangkat ini.');
     } finally {
       setSaving(false);
@@ -439,8 +521,16 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
             </label>
             <select
               id="sec-autolock"
-              value={autoLockMinutes}
-              onChange={(e) => setAutoLockMinutes(Number(e.target.value) as AutoLockMinutes)}
+              value={isCustomLock ? CUSTOM_OPTION_VALUE : String(autoLockMinutes)}
+              onChange={(e) => {
+                if (e.target.value === CUSTOM_OPTION_VALUE) {
+                  setIsCustomLock(true);
+                  setAutoLockMinutes(clampCustomAutoLockMinutes(parseNumericInput(customLockStr)));
+                } else {
+                  setIsCustomLock(false);
+                  setAutoLockMinutes(Number(e.target.value) as AutoLockMinutes);
+                }
+              }}
               className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
             >
               {AUTO_LOCK_OPTIONS.map((opt) => (
@@ -448,20 +538,54 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                   {opt.label}
                 </option>
               ))}
+              <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input menit manual 1–120)...</option>
             </select>
+            {isCustomLock && (
+              <div className="mt-2 flex items-center gap-2">
+                <label
+                  htmlFor="sec-autolock-custom"
+                  className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]"
+                >
+                  Durasi (menit):
+                </label>
+                <input
+                  id="sec-autolock-custom"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  value={customLockStr}
+                  onChange={(e) => {
+                    const cleaned = sanitizeNumericInput(e.target.value, { allowDecimal: false });
+                    setCustomLockStr(cleaned);
+                    const n = parseNumericInput(cleaned);
+                    if (Number.isFinite(n) && n > 0) {
+                      setAutoLockMinutes(clampCustomAutoLockMinutes(n));
+                    }
+                  }}
+                  className="w-24 min-h-[38px] px-2.5 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                />
+                <span className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                  (aktif: {autoLockMinutes} menit)
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
-        {errorMsg && (
+        {(errorMsg || lockoutSeconds > 0) && (
           <div
             role="alert"
             className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5] space-y-2"
           >
             <div className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{errorMsg}</span>
+              <span>
+                {lockoutSeconds > 0
+                  ? `Kunci ditahan sementara demi keamanan. Coba lagi dalam ${lockoutSeconds} detik.`
+                  : errorMsg}
+              </span>
             </div>
-            {(selectedMethod === 'fingerprint' || selectedMethod === 'face_id') && (
+            {(selectedMethod === 'fingerprint' || selectedMethod === 'face_id') && lockoutSeconds <= 0 && (
               <button
                 type="button"
                 disabled={saving}
@@ -501,7 +625,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
 
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || lockoutSeconds > 0}
             className="ml-auto min-h-[46px] px-5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors"
           >
             <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -555,9 +679,9 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
             </button>
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || lockoutSeconds > 0}
               onClick={() => void handleDisableSecurity()}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white font-bold"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] disabled:opacity-50 text-white font-bold"
             >
               Ya, Matikan Kunci
             </button>

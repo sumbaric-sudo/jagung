@@ -503,7 +503,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </div>
         </div>
 
-        {/* Collapsible Interactive Google Maps + Coordinate Picker directly inside Weather Gatekeeper */}
+        {/* Collapsible Interactive Satellite + Coordinate Picker directly inside Weather Gatekeeper */}
         {showLocationPicker && onSyncLocationAndWeather && (
           <div className="pt-2.5 border-t border-current/15 text-[#141815] dark:text-[#F1F5F1]">
             <GardenLocationPicker
@@ -512,7 +512,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               onChangeCoords={setPickerCoords}
               onCoordsCommitted={handleWeatherLocationCommitted}
               title={`Atur Lokasi Lahan — ${block.block_name}`}
-              helperText="Gunakan GPS sekarang, ketuk titik lahan di peta Google Maps, atau masukkan koordinat lahan. Weather Gatekeeper langsung menyinkronkan curah hujan & prakiraan 5 hari."
+              helperText="Gunakan GPS sekarang, cari nama desa atau ketuk titik lahan di peta satelit gratis, atau masukkan koordinat lahan. Weather Gatekeeper langsung menyinkronkan curah hujan & prakiraan 5 hari."
               defaultOpenOption="map"
               syncingWeather={refreshingWeather}
               weatherSyncNotice={weatherFeedback}

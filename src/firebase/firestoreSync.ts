@@ -28,15 +28,19 @@ import {
   OperationType,
 } from './firestoreErrors';
 import {
+  BLOCK_ALLOWED_KEYS,
   buildFirestoreBlockPayload,
   buildFirestoreCashbookPayload,
   buildFirestoreDiagnosticPayload,
   buildFirestoreFertilizationPayload,
   buildFirestoreHarvestPayload,
+  listBlockRuleFailures,
   sanitizeDocId,
   sanitizeLabCorrection,
   sanitizeSeasonArchives,
   sanitizeWeatherSnapshot,
+  summarizeBlockSchemaForDiag,
+  summarizeBlockUpdateDiag,
 } from './blueprintValidation';
 import type {
   BlockProfile,
@@ -354,56 +358,93 @@ function isMissingDocOrRuleRejectError(err: unknown): boolean {
   );
 }
 
-const ALLOWED_BLOCK_KEYS = new Set([
-  'id',
-  'ownerUid',
-  'farmer_name',
-  'village_name',
-  'farmer_group_code',
-  'treatment_cohort',
-  'block_name',
-  'area_ha',
-  'planting_date',
-  'planting_spacing',
-  'variety_type',
-  'variety_code',
-  'variety_name',
-  'total_plants',
-  'soil_type',
-  'topography',
-  'seed_status',
-  'center_lat',
-  'center_lng',
-  'lab_correction',
-  'active_season',
-  'season_archives',
-  'last_weather',
-  'archived',
-  'archived_at',
-  'created_at',
-  'createdAt',
-  'updatedAt',
-]);
+const ALLOWED_BLOCK_KEYS = new Set<string>(BLOCK_ALLOWED_KEYS);
+
+function extractFirestoreCode(err: unknown): string {
+  return err && typeof err === 'object' && 'code' in err
+    ? String((err as { code?: unknown }).code ?? '')
+    : '';
+}
+
+async function readAuthTokenDiag(): Promise<{
+  tokenEmailVerified: boolean;
+  tokenHasEmail: boolean;
+  emailMatchesAdminList: boolean;
+  hasAdminDoc: boolean;
+}> {
+  const current = auth.currentUser;
+  if (!current) {
+    return {
+      tokenEmailVerified: false,
+      tokenHasEmail: false,
+      emailMatchesAdminList: false,
+      hasAdminDoc: false,
+    };
+  }
+  let hasAdminDoc = false;
+  try {
+    const adminSnap = await getDoc(doc(db, 'admins', current.uid));
+    hasAdminDoc = adminSnap.exists();
+  } catch {
+    hasAdminDoc = false;
+  }
+  try {
+    const tokenRes = await current.getIdTokenResult(false);
+    const emailClaim = typeof tokenRes.claims.email === 'string' ? tokenRes.claims.email.toLowerCase() : '';
+    return {
+      tokenEmailVerified: tokenRes.claims.email_verified === true,
+      tokenHasEmail: emailClaim.length > 0,
+      emailMatchesAdminList: BOOTSTRAPPED_ADMIN_EMAILS.includes(emailClaim),
+      hasAdminDoc,
+    };
+  } catch {
+    return {
+      tokenEmailVerified: false,
+      tokenHasEmail: false,
+      emailMatchesAdminList: false,
+      hasAdminDoc,
+    };
+  }
+}
 
 async function upsertOrRepairBlockDoc(
   blockRef: ReturnType<typeof doc>,
   block: BlockProfile,
-  fallbackOwnerUid: string
+  fallbackOwnerUid: string,
+  stage: string,
+  initialErrCode?: string
 ): Promise<void> {
   let snap;
+  let fromCache = false;
   try {
     snap = await getDocFromServer(blockRef);
+    fromCache = Boolean(snap.metadata?.fromCache);
   } catch {
     snap = await getDoc(blockRef);
+    fromCache = true;
   }
   if (!snap.exists()) {
     const createOwner = auth.currentUser?.uid || fallbackOwnerUid;
-    await setDoc(blockRef, {
-      ...buildFirestoreBlockPayload(block, createOwner),
-      id: sanitizeDocId(blockRef.id),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    try {
+      await setDoc(blockRef, {
+        ...buildFirestoreBlockPayload(block, createOwner),
+        id: sanitizeDocId(blockRef.id),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (writeErr) {
+      throw Object.assign(
+        writeErr instanceof Error ? writeErr : new Error(String(writeErr)),
+        {
+          __bpjDiag: {
+            stage,
+            repairMethod: 'setCreate',
+            errCode: extractFirestoreCode(writeErr),
+            existingSchema: summarizeBlockSchemaForDiag(blockRef.id, auth.currentUser?.uid, null),
+          },
+        }
+      );
+    }
     return;
   }
 
@@ -425,6 +466,32 @@ async function upsertOrRepairBlockDoc(
   );
 
   if (hasTimestampCreatedAt) {
+    // Preserve valid existing lab_correction / season_archives / coords if caller's fallback snapshot omitted them
+    const effectiveLab =
+      basePayload.lab_correction !== null
+        ? basePayload.lab_correction
+        : ex.lab_correction && typeof ex.lab_correction === 'object'
+          ? sanitizeLabCorrection(ex.lab_correction as LabCorrection)
+          : null;
+    const effectiveArchives =
+      basePayload.season_archives !== null
+        ? basePayload.season_archives
+        : Array.isArray(ex.season_archives) && ex.season_archives.length > 0
+          ? sanitizeSeasonArchives(ex.season_archives as BlockProfile['season_archives'])
+          : null;
+    const effectiveLat =
+      basePayload.center_lat !== null
+        ? basePayload.center_lat
+        : typeof ex.center_lat === 'number' && Number.isFinite(ex.center_lat)
+          ? Math.min(90, Math.max(-90, ex.center_lat))
+          : null;
+    const effectiveLng =
+      basePayload.center_lng !== null
+        ? basePayload.center_lng
+        : typeof ex.center_lng === 'number' && Number.isFinite(ex.center_lng)
+          ? Math.min(180, Math.max(-180, ex.center_lng))
+          : null;
+
     const updatePayload: Record<string, unknown> = {
       farmer_name: basePayload.farmer_name,
       village_name: basePayload.village_name,
@@ -441,11 +508,11 @@ async function upsertOrRepairBlockDoc(
       soil_type: basePayload.soil_type,
       topography: basePayload.topography,
       seed_status: basePayload.seed_status,
-      center_lat: basePayload.center_lat,
-      center_lng: basePayload.center_lng,
-      lab_correction: basePayload.lab_correction,
+      center_lat: effectiveLat,
+      center_lng: effectiveLng,
+      lab_correction: effectiveLab,
       active_season: basePayload.active_season,
-      season_archives: basePayload.season_archives,
+      season_archives: effectiveArchives,
       last_weather: basePayload.last_weather,
       archived: basePayload.archived,
       archived_at: basePayload.archived_at,
@@ -465,18 +532,79 @@ async function upsertOrRepairBlockDoc(
         updatePayload[key] = deleteField();
       }
     }
-    await updateDoc(blockRef, updatePayload);
+    try {
+      await updateDoc(blockRef, updatePayload);
+    } catch (writeErr) {
+      const mergedIncoming: Record<string, unknown> = {
+        ...ex,
+        ...updatePayload,
+      };
+      const authTokenDiag = await readAuthTokenDiag();
+      const updateDiag = summarizeBlockUpdateDiag(blockRef.id, ex, updatePayload, mergedIncoming);
+      throw Object.assign(
+        writeErr instanceof Error ? writeErr : new Error(String(writeErr)),
+        {
+          __bpjDiag: {
+            stage,
+            repairMethod: 'updateRepair',
+            errCode: extractFirestoreCode(writeErr),
+            ...(initialErrCode ? { initialErrCode } : {}),
+            fromCache,
+            authTokenDiag,
+            existingSchema: summarizeBlockSchemaForDiag(blockRef.id, auth.currentUser?.uid, ex),
+            existingRuleFailures: listBlockRuleFailures(ex, blockRef.id, auth.currentUser?.uid, {
+              requireTimestamps: true,
+            }),
+            incomingRuleFailures: listBlockRuleFailures(mergedIncoming, blockRef.id, auth.currentUser?.uid, {
+              requireTimestamps: false,
+            }),
+            changedKeys: updateDiag.changedKeys,
+            immutability: updateDiag.immutability,
+            nestedDiag: updateDiag.nestedDiag,
+            updateKeys: Object.keys(updatePayload),
+          },
+        }
+      );
+    }
     return;
   }
 
-  await setDoc(blockRef, {
-    ...basePayload,
-    id: preservedId,
-    ownerUid: existingOwner ?? basePayload.ownerUid,
-    created_at: preservedCreatedAtStr,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  try {
+    await setDoc(blockRef, {
+      ...basePayload,
+      id: preservedId,
+      ownerUid: existingOwner ?? basePayload.ownerUid,
+      created_at: preservedCreatedAtStr,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (writeErr) {
+    throw Object.assign(
+      writeErr instanceof Error ? writeErr : new Error(String(writeErr)),
+      {
+        __bpjDiag: {
+          stage,
+          repairMethod: 'setRepair',
+          errCode: extractFirestoreCode(writeErr),
+          existingSchema: summarizeBlockSchemaForDiag(blockRef.id, auth.currentUser?.uid, ex),
+        },
+      }
+    );
+  }
+}
+
+function readAttachedDiag(err: unknown, fallbackStage: string): Record<string, unknown> {
+  if (err && typeof err === 'object' && '__bpjDiag' in err) {
+    const diag = (err as { __bpjDiag?: unknown }).__bpjDiag;
+    if (diag && typeof diag === 'object') {
+      return diag as Record<string, unknown>;
+    }
+  }
+  return {
+    stage: fallbackStage,
+    repairMethod: 'none',
+    errCode: extractFirestoreCode(err),
+  };
 }
 
 export async function saveBlockToFirestore(block: BlockProfile, ownerUid: string): Promise<void> {
@@ -497,15 +625,22 @@ export async function saveBlockToFirestore(block: BlockProfile, ownerUid: string
           await upsertOrRepairBlockDoc(
             blockRef,
             block,
-            block.ownerUid || ownerUid || auth.currentUser?.uid || ''
+            block.ownerUid || ownerUid || auth.currentUser?.uid || '',
+            'saveBlock',
+            extractFirestoreCode(err)
           );
           return;
         }
       } catch (repairErr) {
-        handleFirestoreError(repairErr, OperationType.CREATE, path);
+        handleFirestoreError(
+          repairErr,
+          OperationType.CREATE,
+          path,
+          readAttachedDiag(repairErr, 'saveBlock')
+        );
       }
     }
-    handleFirestoreError(err, OperationType.CREATE, path);
+    handleFirestoreError(err, OperationType.CREATE, path, readAttachedDiag(err, 'saveBlock'));
   }
 }
 
@@ -530,14 +665,26 @@ export async function updateBlockLabInFirestore(
         await upsertOrRepairBlockDoc(
           blockRef,
           { ...fallbackBlock, lab_correction: lab },
-          resolvedOwner
+          resolvedOwner,
+          'updateBlockLab',
+          extractFirestoreCode(err)
         );
         return;
       } catch (upsertErr) {
-        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+        handleFirestoreError(
+          upsertErr,
+          OperationType.UPDATE,
+          path,
+          readAttachedDiag(upsertErr, 'updateBlockLab')
+        );
       }
     }
-    handleFirestoreError(err, OperationType.UPDATE, path);
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      path,
+      readAttachedDiag(err, 'updateBlockLab')
+    );
   }
 }
 
@@ -549,43 +696,73 @@ export async function updateBlockProfileInFirestore(
   const path = `blocks/${bid}`;
   const blockRef = doc(db, 'blocks', bid);
   const payload = buildFirestoreBlockPayload(block, ownerUid);
+  const directUpdatePayload = {
+    farmer_name: payload.farmer_name,
+    village_name: payload.village_name,
+    farmer_group_code: payload.farmer_group_code,
+    treatment_cohort: payload.treatment_cohort,
+    block_name: payload.block_name,
+    area_ha: payload.area_ha,
+    planting_date: payload.planting_date,
+    planting_spacing: payload.planting_spacing,
+    variety_type: payload.variety_type,
+    variety_code: payload.variety_code,
+    variety_name: payload.variety_name,
+    total_plants: payload.total_plants,
+    soil_type: payload.soil_type,
+    topography: payload.topography,
+    seed_status: payload.seed_status,
+    center_lat: payload.center_lat,
+    center_lng: payload.center_lng,
+    active_season: payload.active_season,
+    season_archives: sanitizeSeasonArchives(block.season_archives),
+    last_weather: sanitizeWeatherSnapshot(block.last_weather),
+    archived: payload.archived,
+    archived_at: payload.archived_at,
+    updatedAt: serverTimestamp(),
+  };
   try {
-    await updateDoc(blockRef, {
-      farmer_name: payload.farmer_name,
-      village_name: payload.village_name,
-      farmer_group_code: payload.farmer_group_code,
-      treatment_cohort: payload.treatment_cohort,
-      block_name: payload.block_name,
-      area_ha: payload.area_ha,
-      planting_date: payload.planting_date,
-      planting_spacing: payload.planting_spacing,
-      variety_type: payload.variety_type,
-      variety_code: payload.variety_code,
-      variety_name: payload.variety_name,
-      total_plants: payload.total_plants,
-      soil_type: payload.soil_type,
-      topography: payload.topography,
-      seed_status: payload.seed_status,
-      center_lat: payload.center_lat,
-      center_lng: payload.center_lng,
-      active_season: payload.active_season,
-      season_archives: sanitizeSeasonArchives(block.season_archives),
-      last_weather: sanitizeWeatherSnapshot(block.last_weather),
-      archived: payload.archived,
-      archived_at: payload.archived_at,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(blockRef, directUpdatePayload);
   } catch (err) {
+    const initialErrCode = extractFirestoreCode(err);
+    if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
+      try {
+        const tokenBefore = await auth.currentUser.getIdTokenResult(false);
+        if (tokenBefore.claims.email_verified !== true) {
+          await auth.currentUser.getIdToken(true);
+          await updateDoc(blockRef, directUpdatePayload);
+          return;
+        }
+      } catch {
+        // Fall through to repair path below
+      }
+    }
     if (isMissingDocOrRuleRejectError(err)) {
       const resolvedOwner = block.ownerUid || ownerUid || auth.currentUser?.uid || '';
       try {
-        await upsertOrRepairBlockDoc(blockRef, block, resolvedOwner);
+        await upsertOrRepairBlockDoc(
+          blockRef,
+          block,
+          resolvedOwner,
+          'updateBlockProfile',
+          initialErrCode
+        );
         return;
       } catch (upsertErr) {
-        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+        handleFirestoreError(
+          upsertErr,
+          OperationType.UPDATE,
+          path,
+          readAttachedDiag(upsertErr, 'updateBlockProfile')
+        );
       }
     }
-    handleFirestoreError(err, OperationType.UPDATE, path);
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      path,
+      readAttachedDiag(err, 'updateBlockProfile')
+    );
   }
 }
 
@@ -616,14 +793,26 @@ export async function updateBlockArchiveInFirestore(
             archived,
             archived_at: archived && archivedAt ? archivedAt : undefined,
           },
-          resolvedOwner
+          resolvedOwner,
+          'updateBlockArchive',
+          extractFirestoreCode(err)
         );
         return;
       } catch (upsertErr) {
-        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+        handleFirestoreError(
+          upsertErr,
+          OperationType.UPDATE,
+          path,
+          readAttachedDiag(upsertErr, 'updateBlockArchive')
+        );
       }
     }
-    handleFirestoreError(err, OperationType.UPDATE, path);
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      path,
+      readAttachedDiag(err, 'updateBlockArchive')
+    );
   }
 }
 
@@ -671,23 +860,47 @@ export async function deleteBlockInFirestore(blockId: string): Promise<void> {
   }
 }
 
+export interface WeatherCloudSyncResult {
+  synced: boolean;
+  errorCode?: string;
+}
+
 export async function updateBlockWeatherInFirestore(
   blockId: string,
   weather: BlockWeatherSnapshot,
   fallbackBlock?: BlockProfile,
   ownerUid?: string
-): Promise<void> {
+): Promise<WeatherCloudSyncResult> {
   const bid = sanitizeDocId(blockId);
   const path = `blocks/${bid}`;
   const blockRef = doc(db, 'blocks', bid);
+  const sanitizedWeather = sanitizeWeatherSnapshot(weather);
   try {
     await updateDoc(blockRef, {
-      last_weather: sanitizeWeatherSnapshot(weather),
+      last_weather: sanitizedWeather,
       updatedAt: serverTimestamp(),
     });
+    return { synced: true };
   } catch (err) {
     if (isFirestoreOfflineError(err)) {
-      return;
+      return { synced: false, errorCode: 'offline' };
+    }
+    const initialErrCode = extractFirestoreCode(err);
+    // If the ID token is stale (missing email_verified claim while user is verified), refresh once and retry
+    if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
+      try {
+        const tokenBefore = await auth.currentUser.getIdTokenResult(false);
+        if (tokenBefore.claims.email_verified !== true) {
+          await auth.currentUser.getIdToken(true);
+          await updateDoc(blockRef, {
+            last_weather: sanitizedWeather,
+            updatedAt: serverTimestamp(),
+          });
+          return { synced: true };
+        }
+      } catch {
+        // Fall through to repair path below
+      }
     }
     const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
     if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
@@ -695,15 +908,27 @@ export async function updateBlockWeatherInFirestore(
         await upsertOrRepairBlockDoc(
           blockRef,
           { ...fallbackBlock, last_weather: weather },
-          resolvedOwner
+          resolvedOwner,
+          'updateBlockWeather',
+          initialErrCode
         );
-        return;
+        return { synced: true };
       } catch (upsertErr) {
-        if (isFirestoreOfflineError(upsertErr)) return;
-        handleFirestoreError(upsertErr, OperationType.UPDATE, path);
+        if (isFirestoreOfflineError(upsertErr)) {
+          return { synced: false, errorCode: 'offline' };
+        }
+        const diag = readAttachedDiag(upsertErr, 'updateBlockWeather');
+        console.warn('Weather cache cloud sync skipped (kept locally):', path, diag);
+        return { synced: false, errorCode: extractFirestoreCode(upsertErr) || initialErrCode || 'unknown' };
       }
     }
-    handleFirestoreError(err, OperationType.UPDATE, path);
+    const diag = {
+      ...readAttachedDiag(err, 'updateBlockWeather'),
+      ...(initialErrCode ? { initialErrCode } : {}),
+      authTokenDiag: await readAuthTokenDiag(),
+    };
+    console.warn('Weather cache cloud sync skipped (kept locally):', path, diag);
+    return { synced: false, errorCode: initialErrCode || 'unknown' };
   }
 }
 
@@ -1091,50 +1316,91 @@ export interface AdminDirectoryResult {
   truncated: boolean;
 }
 
-export async function fetchAdminDirectoryUsers(): Promise<AdminDirectoryResult> {
+const privateEmailCache = new Map<string, string>();
+
+export async function fetchUserPrivateEmailsBatch(
+  uids: string[]
+): Promise<Record<string, string>> {
+  const uniqueMissing: string[] = [];
+  const resolved: Record<string, string> = {};
+  for (const rawUid of uids) {
+    const uid = sanitizeDocId(rawUid);
+    if (!uid) continue;
+    if (privateEmailCache.has(uid)) {
+      resolved[uid] = privateEmailCache.get(uid) ?? '';
+    } else if (!uniqueMissing.includes(uid)) {
+      uniqueMissing.push(uid);
+    }
+  }
+
+  const CONCURRENCY = 10;
+  for (let start = 0; start < uniqueMissing.length; start += CONCURRENCY) {
+    const chunk = uniqueMissing.slice(start, start + CONCURRENCY);
+    await Promise.all(
+      chunk.map(async (uid) => {
+        let email = '';
+        try {
+          const privSnap = await getDoc(doc(db, 'users', uid, 'private', 'info'));
+          if (privSnap.exists()) {
+            email = String(privSnap.data().email ?? '');
+          }
+        } catch {
+          // Non-fatal if private info doc hasn't been written yet
+        }
+        privateEmailCache.set(uid, email);
+        resolved[uid] = email;
+      })
+    );
+  }
+
+  return resolved;
+}
+
+export async function fetchAdminDirectoryUsers(options?: {
+  resolveEmails?: boolean;
+}): Promise<AdminDirectoryResult> {
+  const resolveEmails = options?.resolveEmails ?? false;
   try {
     const [usersRes, adminsRes] = await Promise.all([
       fetchAllDocsPaginated(collection(db, 'users'), [], DEFAULT_PAGE_SIZE, DEFAULT_MAX_PAGES),
       fetchAllDocsPaginated(collection(db, 'admins'), [], DEFAULT_PAGE_SIZE, DEFAULT_MAX_PAGES),
     ]);
-    const adminMap = new Set(adminsRes.docs.map((d) => d.id));
+    const adminEmailMap = new Map<string, string>();
+    for (const d of adminsRes.docs) {
+      const em = String(d.data()?.email ?? '');
+      adminEmailMap.set(d.id, em);
+      if (em) privateEmailCache.set(d.id, em);
+    }
     const truncated = usersRes.truncated || adminsRes.truncated;
 
-    const results: AdminDirectoryUser[] = [];
-    const CONCURRENCY = 20;
-    for (let start = 0; start < usersRes.docs.length; start += CONCURRENCY) {
-      const chunk = usersRes.docs.slice(start, start + CONCURRENCY);
-      const chunkUsers = await Promise.all(
-        chunk.map(async (uDoc) => {
-          const uData = uDoc.data();
-          const uid = String(uData.uid ?? uDoc.id);
-          let email = '';
-          try {
-            const privSnap = await getDoc(doc(db, 'users', uid, 'private', 'info'));
-            if (privSnap.exists()) {
-              email = String(privSnap.data().email ?? '');
-            }
-          } catch {
-            // Non-fatal if private info doc hasn't been written yet
-          }
-          const emailLower = email.toLowerCase();
-          const isBootstrapped = Boolean(
-            emailLower && BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower)
-          );
-          return {
-            uid,
-            displayName: String(uData.displayName ?? email ?? uid),
-            email,
-            role: (uData.role === 'researcher' ? 'researcher' : 'farmer') as
-              | 'farmer'
-              | 'researcher',
-            isAdmin: isBootstrapped || adminMap.has(uid),
-            isBootstrapped,
-          };
-        })
+    const uidsToResolve = resolveEmails
+      ? usersRes.docs.map((uDoc) => String(uDoc.data().uid ?? uDoc.id))
+      : [];
+    const prefetchedEmails =
+      resolveEmails && uidsToResolve.length > 0
+        ? await fetchUserPrivateEmailsBatch(uidsToResolve)
+        : {};
+
+    const results: AdminDirectoryUser[] = usersRes.docs.map((uDoc) => {
+      const uData = uDoc.data();
+      const uid = String(uData.uid ?? uDoc.id);
+      const email =
+        prefetchedEmails[uid] || adminEmailMap.get(uid) || privateEmailCache.get(uid) || '';
+      const emailLower = email.toLowerCase();
+      const isBootstrapped = Boolean(
+        emailLower && BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower)
       );
-      results.push(...chunkUsers);
-    }
+      return {
+        uid,
+        displayName: String(uData.displayName ?? email ?? uid),
+        email,
+        role: (uData.role === 'researcher' ? 'researcher' : 'farmer') as
+          | 'farmer'
+          | 'researcher',
+        isAdmin: isBootstrapped || adminEmailMap.has(uid),
+        isBootstrapped,
+      };
+    });
 
     results.sort((a, b) => {
       if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;

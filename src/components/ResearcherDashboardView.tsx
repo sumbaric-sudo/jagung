@@ -31,6 +31,7 @@ import { getVarietyCatalogItem } from '../data/fertilizerKnowledge';
 import { BrandEmblem } from './BrandLogo';
 import {
   fetchAdminDirectoryUsers,
+  fetchUserPrivateEmailsBatch,
   grantCoAdminInFirestore,
   revokeCoAdminInFirestore,
   type AdminDirectoryUser,
@@ -58,6 +59,7 @@ import { PlotRadarMapCard } from './peneliti/PlotRadarMapCard';
 import { downloadResearchReportPdf } from '../utils/pdfReportGenerator';
 
 const PLOT_PAGE_SIZE = 20;
+const DIRECTORY_PAGE_SIZE = 25;
 const PRINT_MAX_ROWS = 150;
 type ResearcherSubTab = 'ringkasan' | 'analitik' | 'petani';
 
@@ -207,6 +209,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   const [directoryUsers, setDirectoryUsers] = useState<AdminDirectoryUser[]>([]);
   const [directoryTruncated, setDirectoryTruncated] = useState(false);
   const [directorySearch, setDirectorySearch] = useState('');
+  const [directoryPage, setDirectoryPage] = useState(1);
+  const [directoryEmailMap, setDirectoryEmailMap] = useState<Record<string, string>>({});
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
   const [adminMutatingUid, setAdminMutatingUid] = useState<string | null>(null);
@@ -295,7 +299,15 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
     setDirectoryError('');
     try {
       if (grant) {
-        await grantCoAdminInFirestore(target.uid, target.email, currentUserUid || 'owner');
+        let resolvedEmail = target.email || directoryEmailMap[target.uid] || '';
+        if (!resolvedEmail) {
+          const fetched = await fetchUserPrivateEmailsBatch([target.uid]);
+          resolvedEmail = fetched[target.uid] || '';
+          if (resolvedEmail) {
+            setDirectoryEmailMap((prev) => ({ ...prev, [target.uid]: resolvedEmail }));
+          }
+        }
+        await grantCoAdminInFirestore(target.uid, resolvedEmail, currentUserUid || 'owner');
         onNotify?.(`Akses Co-Admin diberikan kepada ${target.displayName}.`);
       } else {
         await revokeCoAdminInFirestore(target.uid);
@@ -317,13 +329,45 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   const filteredDirectoryUsers = useMemo(() => {
     const q = directorySearch.trim().toLowerCase();
     if (!q) return directoryUsers;
-    return directoryUsers.filter(
-      (u) =>
+    return directoryUsers.filter((u) => {
+      const resolvedEmail = (directoryEmailMap[u.uid] || u.email || '').toLowerCase();
+      return (
         u.displayName.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
+        resolvedEmail.includes(q) ||
         u.uid.toLowerCase().includes(q)
-    );
-  }, [directoryUsers, directorySearch]);
+      );
+    });
+  }, [directoryUsers, directorySearch, directoryEmailMap]);
+
+  useEffect(() => {
+    setDirectoryPage(1);
+  }, [directorySearch, directoryUsers.length]);
+
+  const pagedDirectoryUsers = useMemo(
+    () => paginateItems(filteredDirectoryUsers, directoryPage, DIRECTORY_PAGE_SIZE),
+    [filteredDirectoryUsers, directoryPage]
+  );
+
+  useEffect(() => {
+    if (!showSecurityPanel || !isFirebaseAdmin) return;
+    const missingUids = pagedDirectoryUsers.items
+      .filter((u) => !u.email && !(u.uid in directoryEmailMap))
+      .map((u) => u.uid);
+    if (missingUids.length === 0) return;
+
+    let cancelled = false;
+    void fetchUserPrivateEmailsBatch(missingUids)
+      .then((batch) => {
+        if (cancelled) return;
+        setDirectoryEmailMap((prev) => ({ ...prev, ...batch }));
+      })
+      .catch(() => {
+        // Non-fatal: UID stays visible as fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showSecurityPanel, isFirebaseAdmin, pagedDirectoryUsers.items, directoryEmailMap]);
 
   const archivedCount = useMemo(
     () => blocks.filter((b) => Boolean(b.archived)).length,
@@ -1666,8 +1710,8 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                       aria-label="Cari akun Co-Admin atau petani"
                       className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-xs bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
                     />
-                    <span className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6] shrink-0">
-                      Menampilkan {filteredDirectoryUsers.length} dari {directoryUsers.length} akun
+                    <span className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6] shrink-0 tabular-nums">
+                      {pagedDirectoryUsers.items.length} / {filteredDirectoryUsers.length} akun
                     </span>
                   </div>
                   {directoryTruncated && (
@@ -1676,14 +1720,15 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                     </div>
                   )}
                   <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] border border-[#E5E2D9] dark:border-[#27332A] rounded-xl max-h-72 overflow-y-auto">
-                    {filteredDirectoryUsers.length === 0 ? (
+                    {pagedDirectoryUsers.items.length === 0 ? (
                       <div className="p-4 text-xs text-[#57534E] dark:text-[#A4B2A6] text-center">
                         Tidak ada akun yang cocok dengan pencarian &ldquo;{directorySearch}&rdquo;.
                       </div>
                     ) : (
-                      filteredDirectoryUsers.map((u) => {
+                      pagedDirectoryUsers.items.map((u) => {
                         const isSelf = Boolean(currentUserUid && u.uid === currentUserUid);
                         const lockedAdmin = u.isBootstrapped || isSelf;
+                        const resolvedEmail = directoryEmailMap[u.uid] || u.email || '';
                         return (
                           <div
                             key={u.uid}
@@ -1702,7 +1747,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                                 )}
                               </div>
                               <div className="text-[#57534E] dark:text-[#A4B2A6] font-mono text-[11px] truncate">
-                                {u.email || u.uid}
+                                {resolvedEmail || u.uid}
                               </div>
                             </div>
 
@@ -1740,6 +1785,35 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                       })
                     )}
                   </div>
+                  {pagedDirectoryUsers.totalPages > 1 && (
+                    <div className="flex items-center justify-between text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                      <span className="tabular-nums">
+                        Halaman {pagedDirectoryUsers.page}/{pagedDirectoryUsers.totalPages}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={pagedDirectoryUsers.page <= 1}
+                          onClick={() => setDirectoryPage((p) => Math.max(1, p - 1))}
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] disabled:opacity-40 font-bold text-[#141815] dark:text-[#F1F5F1]"
+                        >
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pagedDirectoryUsers.page >= pagedDirectoryUsers.totalPages}
+                          onClick={() =>
+                            setDirectoryPage((p) =>
+                              Math.min(pagedDirectoryUsers.totalPages, p + 1)
+                            )
+                          }
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] disabled:opacity-40 font-bold text-[#141815] dark:text-[#F1F5F1]"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

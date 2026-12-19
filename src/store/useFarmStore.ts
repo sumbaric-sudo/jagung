@@ -49,7 +49,15 @@ import {
   buildSimulatedForecast,
   fetchOpenMeteoWeather,
   isWeatherSnapshotStale,
+  mergeNewerWeatherSnapshot,
+  readLocalWeatherCache,
+  writeLocalWeatherCache,
 } from '../utils/weatherService';
+import {
+  filterStateForLocalStorage,
+  isQuotaExceededError,
+  pruneOutboxItems,
+} from '../utils/storagePersistence';
 
 const STORAGE_KEY_PREFIX = 'buku_pintar_jagung_dss_v1';
 const LOCATION_FLAG_PREFIX = 'bpj_location_configured_v1';
@@ -217,6 +225,7 @@ export function useFarmStore() {
   const [initialCloudLoaded, setInitialCloudLoaded] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState<Error | null>(null);
   const [cloudDataTruncated, setCloudDataTruncated] = useState(false);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -243,17 +252,23 @@ export function useFarmStore() {
     const key = getStorageKeyForUid(activeUid);
     if (!key) return;
     try {
-      const persistedSafe: AppPersistedState = {
-        ...state,
-        role: 'farmer_binaan',
-        activeTab: state.activeTab === 'peneliti' ? 'beranda' : state.activeTab,
-        selectedBlockId: state.ownedBlockIds.includes(state.selectedBlockId)
-          ? state.selectedBlockId
-          : (state.ownedBlockIds[0] ?? state.blocks[0]?.id ?? ''),
-      };
+      const persistedSafe = filterStateForLocalStorage(state, activeUid);
       window.localStorage.setItem(key, JSON.stringify(persistedSafe));
-    } catch {
-      // Ignore quota errors
+      setStorageWarning((prev) => (prev ? null : prev));
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        try {
+          const leanSafe = filterStateForLocalStorage(state, activeUid, 0);
+          window.localStorage.setItem(key, JSON.stringify(leanSafe));
+          setStorageWarning(
+            'Penyimpanan browser hampir penuh. Riwayat antrean lama dibersihkan otomatis; data Anda tetap aman di cloud.'
+          );
+        } catch {
+          setStorageWarning(
+            'Penyimpanan browser penuh sehingga cadangan lokal tidak dapat diperbarui. Pastikan koneksi internet aktif agar perubahan langsung tersimpan di cloud.'
+          );
+        }
+      }
     }
   }, [state, activeUid]);
 
@@ -269,7 +284,14 @@ export function useFarmStore() {
 
       setState((prev) => {
         const reconciled = reconcileCloudSnapshot(prev, snapshot, uid);
-        const selectedBlk = reconciled.blocks.find((b) => b.id === reconciled.selectedBlockId);
+        const hydratedBlocks = reconciled.blocks.map((b) => {
+          const mergedWeather = mergeNewerWeatherSnapshot(
+            b.last_weather,
+            readLocalWeatherCache(b.id)
+          );
+          return mergedWeather ? { ...b, last_weather: mergedWeather } : b;
+        });
+        const selectedBlk = hydratedBlocks.find((b) => b.id === reconciled.selectedBlockId);
         const nextWeather: WeatherState = selectedBlk?.last_weather
           ? {
               status: selectedBlk.last_weather.status,
@@ -287,7 +309,7 @@ export function useFarmStore() {
 
         return {
           ...prev,
-          blocks: reconciled.blocks,
+          blocks: hydratedBlocks,
           harvests: reconciled.harvests,
           fertilizations: reconciled.fertilizations,
           cashbook: reconciled.cashbook,
@@ -337,8 +359,10 @@ export function useFarmStore() {
     setState((prev) => ({
       ...prev,
       lastSyncedAt: new Date().toISOString(),
-      outbox: prev.outbox.map((item) =>
-        syncedIds.has(item.id) ? { ...item, status: 'synced' } : item
+      outbox: pruneOutboxItems(
+        prev.outbox.map((item) =>
+          syncedIds.has(item.id) ? { ...item, status: 'synced' as const } : item
+        )
       ),
     }));
   }, []);
@@ -692,30 +716,44 @@ export function useFarmStore() {
         };
       });
 
+      if (targetId) {
+        writeLocalWeatherCache(targetId, weatherSnap);
+      }
+
       const targetBlock = snapshotBefore.blocks.find((b) => b.id === targetId);
       const browserOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+      const cloudBlockedUntil = targetId ? weatherCloudBlockedUntilRef.current[targetId] ?? 0 : 0;
       if (
         !snapshotBefore.isOffline &&
         browserOnline &&
         user &&
         user.emailVerified &&
         targetId &&
-        cloudBlockIdsRef.current.has(targetId)
+        cloudBlockIdsRef.current.has(targetId) &&
+        Date.now() >= cloudBlockedUntil
       ) {
         void updateBlockWeatherInFirestore(
           targetId,
           weatherSnap,
           targetBlock,
           targetBlock?.ownerUid ?? user.uid
-        ).catch(() => {
-          // Non-blocking weather snapshot sync
-        });
+        )
+          .then((res) => {
+            if (!res.synced && res.errorCode === 'permission-denied') {
+              // Back off background cloud cache writes for 30 min; local weather remains active
+              weatherCloudBlockedUntilRef.current[targetId] = Date.now() + 30 * 60 * 1000;
+            }
+          })
+          .catch(() => {
+            // Non-blocking weather snapshot sync
+          });
       }
     },
     [user]
   );
 
   const lastWeatherAttemptRef = useRef<Record<string, number>>({});
+  const weatherCloudBlockedUntilRef = useRef<Record<string, number>>({});
 
   const refreshWeatherNow = useCallback(
     async (
@@ -2180,6 +2218,10 @@ export function useFarmStore() {
     setCloudSyncError(null);
   }, []);
 
+  const clearStorageWarning = useCallback(() => {
+    setStorageWarning(null);
+  }, []);
+
   const pendingOutboxCount = state.outbox.filter((o) => o.status === 'pending').length;
 
   return {
@@ -2191,7 +2233,9 @@ export function useFarmStore() {
     initialCloudLoaded,
     cloudSyncError,
     cloudDataTruncated,
+    storageWarning,
     clearCloudSyncError,
+    clearStorageWarning,
     completeLocationOnboarding,
     resetLocationOnboarding,
     refreshFromCloud,

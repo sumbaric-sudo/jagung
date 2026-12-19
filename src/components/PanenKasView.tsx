@@ -39,6 +39,7 @@ import { EconomicsBreakEvenCard } from './panen/EconomicsBreakEvenCard';
 import { SeasonComparisonCard } from './panen/SeasonComparisonCard';
 import { SeasonReportActions } from './panen/SeasonReportActions';
 import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
+import { CUSTOM_OPTION_VALUE, formatCustomCashDescription } from '../utils/customOptions';
 
 interface PanenKasViewProps {
   block: BlockProfile;
@@ -214,11 +215,16 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
     };
   }, [blockCash, metrics.seasonalDryGrainKg]);
 
+  const [isCustomExpCat, setIsCustomExpCat] = useState(false);
+  const [customExpCatLabel, setCustomExpCatLabel] = useState('');
+
   const openNewExpenseForm = () => {
     setEditingCashId(null);
     setCashType('expense');
     setExpDate(new Date().toISOString().slice(0, 10));
     setExpCategory('harvest_labor');
+    setIsCustomExpCat(false);
+    setCustomExpCatLabel('');
     setExpDesc('');
     setExpAmount('');
     setExpError('');
@@ -232,6 +238,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
     setCashType(entry.type);
     setExpDate(entry.date);
     setExpCategory(entry.category);
+    setIsCustomExpCat(false);
+    setCustomExpCatLabel('');
     setExpDesc(entry.description);
     setExpAmount(String(entry.amount_idr));
     setExpError('');
@@ -256,12 +264,22 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       return;
     }
 
+    if (cashType === 'expense' && isCustomExpCat && !customExpCatLabel.trim()) {
+      setExpError('Isi nama kategori pengeluaran manual Anda.');
+      return;
+    }
+
     const finalCategory: CashbookCategory =
       cashType === 'income'
         ? 'harvest'
-        : expCategory === 'harvest'
+        : isCustomExpCat || expCategory === 'harvest'
           ? 'maintenance'
           : expCategory;
+
+    const finalDesc =
+      cashType === 'expense' && isCustomExpCat
+        ? formatCustomCashDescription(customExpCatLabel, expDesc, 240)
+        : expDesc.trim().slice(0, 240);
 
     const finalAmount = Math.round(amountNum * 100) / 100;
     if (editingCashId && onUpdateCashEntry) {
@@ -269,7 +287,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
         date: expDate,
         type: cashType,
         category: finalCategory,
-        description: expDesc.trim(),
+        description: finalDesc,
         amount_idr: finalAmount,
       });
     } else {
@@ -279,11 +297,13 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
         date: expDate,
         type: cashType,
         category: finalCategory,
-        description: expDesc.trim(),
+        description: finalDesc,
         amount_idr: finalAmount,
       });
     }
     setEditingCashId(null);
+    setIsCustomExpCat(false);
+    setCustomExpCatLabel('');
     setExpDesc('');
     setExpAmount('');
     setExpError('');
@@ -633,20 +653,39 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-medium bg-[#F4F3EE] dark:bg-[#131914] text-[#57534E] dark:text-[#A4B2A6]"
                 />
               ) : (
-                <select
-                  id="exp-category"
-                  value={expCategory === 'harvest' ? 'maintenance' : expCategory}
-                  onChange={(e) =>
-                    setExpCategory(e.target.value as Exclude<CashbookCategory, 'harvest'>)
-                  }
-                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-medium bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
-                >
-                  {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <select
+                    id="exp-category"
+                    value={isCustomExpCat ? CUSTOM_OPTION_VALUE : expCategory === 'harvest' ? 'maintenance' : expCategory}
+                    onChange={(e) => {
+                      if (e.target.value === CUSTOM_OPTION_VALUE) {
+                        setIsCustomExpCat(true);
+                      } else {
+                        setIsCustomExpCat(false);
+                        setExpCategory(e.target.value as Exclude<CashbookCategory, 'harvest'>);
+                      }
+                    }}
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-medium bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
+                  >
+                    {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input kategori manual)...</option>
+                  </select>
+                  {isCustomExpCat && (
+                    <input
+                      id="exp-category-custom"
+                      type="text"
+                      maxLength={60}
+                      placeholder="Contoh: Sewa lahan / BBM pompa / Karung"
+                      value={customExpCatLabel}
+                      onChange={(e) => setCustomExpCatLabel(e.target.value)}
+                      className="mt-2 w-full min-h-[40px] px-3 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                    />
+                  )}
+                </>
               )}
             </div>
             <div>

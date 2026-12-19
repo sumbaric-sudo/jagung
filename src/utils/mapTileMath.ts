@@ -144,7 +144,85 @@ export function getTileUrl(
   if (layer === 'hybrid') {
     return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
   }
-  return `https://tile.openstreetmap.org/${z}/${y}/${x}.png`;
+  return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
+}
+
+/**
+ * Free transparent place-name & boundary overlay tiles paired with Esri World Imagery
+ * so farmers can recognize village, district, and road names on top of satellite imagery.
+ */
+export function getOverlayTileUrl(
+  x: number,
+  y: number,
+  z: number,
+  layer: 'roadmap' | 'hybrid'
+): string | null {
+  if (layer !== 'hybrid') return null;
+  return `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/${z}/${y}/${x}`;
+}
+
+export interface PlaceSearchResult {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+}
+
+/**
+ * Builds a CORS-enabled, zero-API-key Photon geocoding URL biased to Indonesia.
+ */
+export function buildPlaceSearchUrl(query: string): string {
+  const params = new URLSearchParams({
+    q: query.trim(),
+    limit: '5',
+    bbox: '95,-11,141,6',
+  });
+  return `https://photon.komoot.io/api/?${params.toString()}`;
+}
+
+export function parsePlaceSearchResults(payload: unknown): PlaceSearchResult[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const features = (payload as { features?: unknown }).features;
+  if (!Array.isArray(features)) return [];
+  const results: PlaceSearchResult[] = [];
+  for (const feat of features) {
+    if (!feat || typeof feat !== 'object') continue;
+    const raw = feat as {
+      properties?: Record<string, unknown>;
+      geometry?: { coordinates?: unknown };
+    };
+    const coords = raw.geometry?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) continue;
+    const lng = Number(coords[0]);
+    const lat = Number(coords[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+
+    const props = raw.properties ?? {};
+    const parts = [
+      props.name,
+      props.city,
+      props.county,
+      props.state,
+      props.country,
+    ]
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .map((v) => v.trim());
+    const uniqueParts = parts.filter(
+      (part, idx) => parts.findIndex((p) => p.toLowerCase() === part.toLowerCase()) === idx
+    );
+    const label = uniqueParts.join(', ');
+    if (!label) continue;
+
+    const rawId = props.osm_id ?? `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    results.push({
+      id: `${String(props.osm_type ?? 'p')}-${String(rawId)}`,
+      label,
+      lat: roundMapCoord(lat),
+      lng: roundMapCoord(lng),
+    });
+  }
+  return results;
 }
 
 export interface IndonesiaMaizePreset {

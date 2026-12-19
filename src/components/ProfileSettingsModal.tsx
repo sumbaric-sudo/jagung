@@ -42,7 +42,13 @@ import { formatIdr, getActiveSeasonNumber } from '../utils/farmMetrics';
 import { GardenLocationPicker, type LocationPickSource } from './GardenLocationPicker';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
+import { CustomSpacingFields } from './common/CustomSpacingFields';
+import { CustomEnumNoteField } from './common/CustomEnumNoteField';
 import { AccountSecurityCard } from './security/AccountSecurityCard';
+import {
+  calculateCustomSpacingPopulation,
+  CUSTOM_OPTION_VALUE,
+} from '../utils/customOptions';
 import type { StoredAppLockConfig } from '../utils/appLock';
 import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
 
@@ -151,6 +157,19 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const [nextSeasonVarietyName, setNextSeasonVarietyName] = useState<string>('BISI-18 (Hibrida)');
   const [nextSeasonNote, setNextSeasonNote] = useState('');
 
+  const [isCustomSpacing, setIsCustomSpacing] = useState(false);
+  const [customRowCm, setCustomRowCm] = useState('80');
+  const [customColCm, setCustomColCm] = useState('20');
+  const [customSeedsPerHole, setCustomSeedsPerHole] = useState('1');
+  const [isCustomSoil, setIsCustomSoil] = useState(false);
+  const [customSoilNote, setCustomSoilNote] = useState('');
+  const [isCustomTopo, setIsCustomTopo] = useState(false);
+  const [customTopoNote, setCustomTopoNote] = useState('');
+  const [isCustomSeed, setIsCustomSeed] = useState(false);
+  const [customSeedNote, setCustomSeedNote] = useState('');
+  const [isCustomCohort, setIsCustomCohort] = useState(false);
+  const [customCohortNote, setCustomCohortNote] = useState('');
+
   const [detectingLoc, setDetectingLoc] = useState(false);
   const [locNotice, setLocNotice] = useState('');
   const [locError, setLocError] = useState('');
@@ -199,14 +218,20 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     setCohort(selectedBlock.treatment_cohort);
     setAreaHa(String(selectedBlock.area_ha));
     setPlantingDate(selectedBlock.planting_date);
+    const isExistingCustom = selectedBlock.variety_code === 'CUSTOM';
     setVarietyType(selectedBlock.variety_type);
-    setVarietyCode(resolvedVariety.code);
+    setVarietyCode(isExistingCustom ? 'CUSTOM' : resolvedVariety.code);
     setVarietyName(selectedBlock.variety_name || resolvedVariety.name);
     setPlantingSpacing(selectedBlock.planting_spacing);
     setTotalPlants(String(selectedBlock.total_plants));
     setSoilType(selectedBlock.soil_type);
     setTopography(selectedBlock.topography);
     setSeedStatus(selectedBlock.seed_status);
+    setIsCustomSpacing(false);
+    setIsCustomSoil(false);
+    setIsCustomTopo(false);
+    setIsCustomSeed(false);
+    setIsCustomCohort(false);
     setCoords(
       selectedBlock.center_lat !== null && selectedBlock.center_lng !== null
         ? { lat: selectedBlock.center_lat, lng: selectedBlock.center_lng }
@@ -214,7 +239,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     );
     setNextSeasonDate(new Date().toISOString().slice(0, 10));
     setNextSeasonVarietyType(selectedBlock.variety_type);
-    setNextSeasonVarietyCode(resolvedVariety.code);
+    setNextSeasonVarietyCode(isExistingCustom ? 'CUSTOM' : resolvedVariety.code);
     setNextSeasonVarietyName(selectedBlock.variety_name || resolvedVariety.name);
     setNextSeasonNote('');
     setShowNewSeasonPanel(false);
@@ -301,6 +326,10 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(plantingDate)) {
       setFormError('Tanggal tanam wajib diisi (YYYY-MM-DD).');
+      return;
+    }
+    if (varietyCode === 'CUSTOM' && !varietyName.trim()) {
+      setFormError('Isi nama varietas / benih lokal aktual Anda.');
       return;
     }
     if (!Number.isFinite(plantsNum) || plantsNum < 1 || plantsNum > 10000000) {
@@ -494,6 +523,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                           idPrefix="prof"
                           varietyType={varietyType}
                           varietyCode={varietyCode}
+                          varietyName={varietyName}
                           compact
                           onChange={(next) => {
                             setVarietyType(next.varietyType);
@@ -541,8 +571,35 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                         </label>
                         <select
                           id="prof-spacing"
-                          value={plantingSpacing}
-                          onChange={(e) => setPlantingSpacing(e.target.value as PlantingSpacingId)}
+                          value={isCustomSpacing ? CUSTOM_OPTION_VALUE : plantingSpacing}
+                          onChange={(e) => {
+                            if (e.target.value === CUSTOM_OPTION_VALUE) {
+                              setIsCustomSpacing(true);
+                              const areaNum = parseNumericInput(areaHa);
+                              const res = calculateCustomSpacingPopulation(
+                                Number.isFinite(areaNum) && areaNum > 0 ? areaNum : 1,
+                                parseNumericInput(customRowCm),
+                                parseNumericInput(customColCm),
+                                Math.round(parseNumericInput(customSeedsPerHole)) || 1
+                              );
+                              if (res) {
+                                setPlantingSpacing(res.nearestEnum);
+                                if (Number.isFinite(areaNum) && areaNum > 0) {
+                                  setTotalPlants(String(res.totalPlants));
+                                }
+                              }
+                            } else {
+                              const next = e.target.value as PlantingSpacingId;
+                              setIsCustomSpacing(false);
+                              setPlantingSpacing(next);
+                              const areaNum = parseNumericInput(areaHa);
+                              if (Number.isFinite(areaNum) && areaNum > 0) {
+                                setTotalPlants(
+                                  String(Math.round(areaNum * PLANTING_SPACING_PRESETS[next].plantsPerHa))
+                                );
+                              }
+                            }
+                          }}
                           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                         >
                           {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
@@ -550,7 +607,58 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                               {sp.label}
                             </option>
                           ))}
+                          <option value={CUSTOM_OPTION_VALUE}>
+                            Lainnya (Input jarak cm &amp; biji/lubang)...
+                          </option>
                         </select>
+                        {isCustomSpacing && (
+                          <CustomSpacingFields
+                            idPrefix="prof"
+                            areaHa={parseNumericInput(areaHa)}
+                            rowCm={customRowCm}
+                            colCm={customColCm}
+                            seedsPerHole={customSeedsPerHole}
+                            onRowCmChange={(v) => {
+                              setCustomRowCm(v);
+                              const res = calculateCustomSpacingPopulation(
+                                parseNumericInput(areaHa),
+                                parseNumericInput(v),
+                                parseNumericInput(customColCm),
+                                Math.round(parseNumericInput(customSeedsPerHole)) || 1
+                              );
+                              if (res) {
+                                setPlantingSpacing(res.nearestEnum);
+                                setTotalPlants(String(res.totalPlants));
+                              }
+                            }}
+                            onColCmChange={(v) => {
+                              setCustomColCm(v);
+                              const res = calculateCustomSpacingPopulation(
+                                parseNumericInput(areaHa),
+                                parseNumericInput(customRowCm),
+                                parseNumericInput(v),
+                                Math.round(parseNumericInput(customSeedsPerHole)) || 1
+                              );
+                              if (res) {
+                                setPlantingSpacing(res.nearestEnum);
+                                setTotalPlants(String(res.totalPlants));
+                              }
+                            }}
+                            onSeedsPerHoleChange={(v) => {
+                              setCustomSeedsPerHole(v);
+                              const res = calculateCustomSpacingPopulation(
+                                parseNumericInput(areaHa),
+                                parseNumericInput(customRowCm),
+                                parseNumericInput(customColCm),
+                                Math.round(parseNumericInput(v)) || 1
+                              );
+                              if (res) {
+                                setPlantingSpacing(res.nearestEnum);
+                                setTotalPlants(String(res.totalPlants));
+                              }
+                            }}
+                          />
+                        )}
                       </div>
 
                       <div>
@@ -579,15 +687,40 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                         </label>
                         <select
                           id="prof-soil"
-                          value={soilType}
-                          onChange={(e) => setSoilType(e.target.value as SoilType)}
+                          value={isCustomSoil ? CUSTOM_OPTION_VALUE : soilType}
+                          onChange={(e) => {
+                            if (e.target.value === CUSTOM_OPTION_VALUE) {
+                              setIsCustomSoil(true);
+                            } else {
+                              setIsCustomSoil(false);
+                              setSoilType(e.target.value as SoilType);
+                            }
+                          }}
                           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                         >
                           <option value="mineral_fertile">Mineral Subur / Irigasi</option>
                           <option value="pmk">Lahan Kering Masam / PMK</option>
                           <option value="sandy">Tanah Berpasir</option>
                           <option value="tidal_swamp">Lahan Pasang Surut / Rawa Lebak</option>
+                          <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input jenis tanah manual)...</option>
                         </select>
+                        {isCustomSoil && (
+                          <CustomEnumNoteField<SoilType>
+                            idPrefix="prof-soil"
+                            label="Jenis Tanah Aktual"
+                            placeholder="Contoh: Tanah gambut tipis / lempung berbatu"
+                            customText={customSoilNote}
+                            onCustomTextChange={setCustomSoilNote}
+                            baselineValue={soilType}
+                            onBaselineChange={setSoilType}
+                            baselineOptions={[
+                              { value: 'mineral_fertile', label: 'Mineral Subur / Irigasi' },
+                              { value: 'pmk', label: 'Lahan Kering Masam / PMK' },
+                              { value: 'sandy', label: 'Tanah Berpasir' },
+                              { value: 'tidal_swamp', label: 'Pasang Surut / Rawa Lebak' },
+                            ]}
+                          />
+                        )}
                       </div>
 
                       <div>
@@ -596,14 +729,38 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                         </label>
                         <select
                           id="prof-topo"
-                          value={topography}
-                          onChange={(e) => setTopography(e.target.value as Topography)}
+                          value={isCustomTopo ? CUSTOM_OPTION_VALUE : topography}
+                          onChange={(e) => {
+                            if (e.target.value === CUSTOM_OPTION_VALUE) {
+                              setIsCustomTopo(true);
+                            } else {
+                              setIsCustomTopo(false);
+                              setTopography(e.target.value as Topography);
+                            }
+                          }}
                           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                         >
                           <option value="flat">Datar (&lt;8%)</option>
                           <option value="undulating">Bergelombang (8–15%)</option>
                           <option value="hilly">Berbukit / Teras (&gt;15%)</option>
+                          <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input kondisi lereng)...</option>
                         </select>
+                        {isCustomTopo && (
+                          <CustomEnumNoteField<Topography>
+                            idPrefix="prof-topo"
+                            label="Kemiringan / Bentuk Lahan Aktual"
+                            placeholder="Contoh: Lereng terasering 25%"
+                            customText={customTopoNote}
+                            onCustomTextChange={setCustomTopoNote}
+                            baselineValue={topography}
+                            onBaselineChange={setTopography}
+                            baselineOptions={[
+                              { value: 'flat', label: 'Datar (<8%)' },
+                              { value: 'undulating', label: 'Bergelombang (8–15%)' },
+                              { value: 'hilly', label: 'Berbukit / Teras (>15%)' },
+                            ]}
+                          />
+                        )}
                       </div>
 
                       <div className="sm:col-span-2">
@@ -612,13 +769,36 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                         </label>
                         <select
                           id="prof-seed"
-                          value={seedStatus}
-                          onChange={(e) => setSeedStatus(e.target.value as SeedStatus)}
+                          value={isCustomSeed ? CUSTOM_OPTION_VALUE : seedStatus}
+                          onChange={(e) => {
+                            if (e.target.value === CUSTOM_OPTION_VALUE) {
+                              setIsCustomSeed(true);
+                            } else {
+                              setIsCustomSeed(false);
+                              setSeedStatus(e.target.value as SeedStatus);
+                            }
+                          }}
                           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                         >
                           <option value="certified">Benih Unggul Bersertifikat</option>
                           <option value="non_certified">Benih Turunan / Non-Sertifikat (75%)</option>
+                          <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input asal / mutu benih)...</option>
                         </select>
+                        {isCustomSeed && (
+                          <CustomEnumNoteField<SeedStatus>
+                            idPrefix="prof-seed"
+                            label="Asal / Mutu Benih Aktual"
+                            placeholder="Contoh: Benih F2 sortir sendiri / bantuan dinas"
+                            customText={customSeedNote}
+                            onCustomTextChange={setCustomSeedNote}
+                            baselineValue={seedStatus}
+                            onBaselineChange={setSeedStatus}
+                            baselineOptions={[
+                              { value: 'certified', label: 'Setara Benih Unggul Bersertifikat (100%)' },
+                              { value: 'non_certified', label: 'Setara Benih Turunan / Non-Sertifikat (75%)' },
+                            ]}
+                          />
+                        )}
                       </div>
 
                       <div className="sm:col-span-2">
@@ -627,8 +807,15 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                         </label>
                         <select
                           id="prof-cohort"
-                          value={cohort}
-                          onChange={(e) => setCohort(e.target.value as TreatmentCohort)}
+                          value={isCustomCohort ? CUSTOM_OPTION_VALUE : cohort}
+                          onChange={(e) => {
+                            if (e.target.value === CUSTOM_OPTION_VALUE) {
+                              setIsCustomCohort(true);
+                            } else {
+                              setIsCustomCohort(false);
+                              setCohort(e.target.value as TreatmentCohort);
+                            }
+                          }}
                           className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
                         >
                           <option value="PERLAKUAN_BUDIDAYA_TERPADU">
@@ -636,29 +823,74 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                           </option>
                           <option value="DEMPLOT_PENDAMPINGAN">Demplot Pendampingan Kelompok</option>
                           <option value="BLOK_KONTROL_SWADAYA">Petak Kontrol Swadaya / Mandiri</option>
+                          <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input nama program manual)...</option>
                         </select>
+                        {isCustomCohort && (
+                          <CustomEnumNoteField<TreatmentCohort>
+                            idPrefix="prof-cohort"
+                            label="Nama Program Pendampingan Aktual"
+                            placeholder="Contoh: Kemitraan Koperasi / Sekolah Lapang"
+                            customText={customCohortNote}
+                            onCustomTextChange={setCustomCohortNote}
+                            baselineValue={cohort}
+                            onBaselineChange={setCohort}
+                            baselineOptions={[
+                              { value: 'PERLAKUAN_BUDIDAYA_TERPADU', label: 'Perlakuan Budidaya Terpadu' },
+                              { value: 'DEMPLOT_PENDAMPINGAN', label: 'Demplot Pendampingan Kelompok' },
+                              { value: 'BLOK_KONTROL_SWADAYA', label: 'Petak Kontrol Swadaya / Mandiri' },
+                            ]}
+                          />
+                        )}
                       </div>
                     </div>
 
                     <GardenLocationPicker
                       key={selectedBlock.id}
                       coords={coords}
-                      onChangeCoords={setCoords}
-                      onCoordsCommitted={handleWeatherTabCoordsCommitted}
+                      onChangeCoords={(picked) => {
+                        setCoords(picked);
+                        setLocNotice('');
+                        setLocError('');
+                      }}
                       syncingWeather={detectingLoc}
                       weatherSyncNotice={locNotice}
-                      helperText="Ubah titik lokasi petak jagung dengan GPS, klik langsung di peta interaktif, atau ketik koordinat lintang & bujur untuk menyinkronkan Weather Gatekeeper."
+                      helperText="Perubahan titik koordinat akan tersimpan saat Anda menekan Simpan Perubahan Lahan. Gunakan tombol di bawah jika ingin langsung mengecek cuaca titik ini."
                     />
 
                     {coords && (
-                      <div className="flex justify-end">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {onSyncLocationAndWeather ? (
+                          <button
+                            type="button"
+                            disabled={detectingLoc}
+                            onClick={() => void runWeatherLocationSync(coords)}
+                            className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] hover:underline disabled:opacity-50"
+                          >
+                            {detectingLoc ? 'Mengecek cuaca...' : 'Cek & sinkronkan cuaca titik ini'}
+                          </button>
+                        ) : (
+                          <span />
+                        )}
                         <button
                           type="button"
-                          onClick={() => setCoords(null)}
+                          onClick={() => {
+                            setCoords(null);
+                            setLocNotice('');
+                            setLocError('');
+                          }}
                           className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] hover:text-[#9B2226] dark:hover:text-[#FCA5A5] underline"
                         >
                           Kosongkan koordinat petak ini
                         </button>
+                      </div>
+                    )}
+
+                    {locError && (
+                      <div
+                        role="status"
+                        className="p-3 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] text-xs font-semibold text-[#78350F] dark:text-[#FCD34D]"
+                      >
+                        {locError}
                       </div>
                     )}
 
@@ -1110,7 +1342,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   onChangeCoords={(picked) => setCoords(picked)}
                   onCoordsCommitted={handleWeatherTabCoordsCommitted}
                   title="Atur Titik Lokasi & Sinkronisasi Weather Gatekeeper"
-                  helperText="Pilih lokasi lahan lewat GPS sekarang, ketuk langsung di peta Google Maps, atau masukkan koordinat lahan agar Weather Gatekeeper langsung menyesuaikan."
+                  helperText="Pilih lokasi lahan lewat GPS sekarang, cari desa atau ketuk langsung di peta satelit gratis, atau masukkan koordinat lahan agar Weather Gatekeeper langsung menyesuaikan."
                   defaultOpenOption="none"
                   syncingWeather={detectingLoc}
                   weatherSyncNotice={locNotice}
