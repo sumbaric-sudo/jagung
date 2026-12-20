@@ -60,8 +60,8 @@ const DEFAULT_MAIZE_BELT_CENTER: GardenCoordinates = { lat: -7.54, lng: 111.65 }
 /**
  * Free, zero-API-key interactive Web Mercator map powered by:
  * - Esri World Imagery + transparent place-name/boundary labels overlay (Satelit)
- * - OpenStreetMap standard tiles (Peta Jalan)
- * - OpenStreetMap Nominatim search for Indonesian villages/districts/cities
+ * - Esri World Street Map tiles (Peta Jalan)
+ * - Photon geocoding search for Indonesian villages/districts/cities
  */
 const InteractiveFreeMap: React.FC<{
   coords: GardenCoordinates | null;
@@ -79,7 +79,7 @@ const InteractiveFreeMap: React.FC<{
   const [failedOverlayTiles, setFailedOverlayTiles] = useState<Record<string, true>>({});
   const [loadedTiles, setLoadedTiles] = useState<Record<string, true>>({});
 
-  // Village / district search (Nominatim, zero key, explicit submit only)
+  // Village / district search (Photon, zero key, explicit submit only)
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
@@ -174,7 +174,11 @@ const InteractiveFreeMap: React.FC<{
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Some touch/embedded browsers reject pointer capture on synthetic pointers
+    }
     dragStateRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -200,6 +204,13 @@ const InteractiveFreeMap: React.FC<{
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragStateRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors on detached pointers
+    }
     dragStateRef.current = null;
     if (!drag.moved && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
@@ -255,7 +266,7 @@ const InteractiveFreeMap: React.FC<{
 
   return (
     <div className="space-y-2.5">
-      {/* Free Place Search (OpenStreetMap Nominatim) */}
+      {/* Free Place Search (Photon Geocoder) */}
       <form onSubmit={handleSearchPlace} className="space-y-1.5">
         <div className="flex gap-1.5">
           <div className="relative flex-1 min-w-0">

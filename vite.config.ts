@@ -143,6 +143,57 @@ export default defineConfig(() => {
         '@': path.resolve(ROOT_DIR, '.'),
       },
     },
+    build: {
+      chunkSizeWarningLimit: 550,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-firestore',
+                test: /node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)[\\/]/,
+                priority: 28,
+              },
+              {
+                name: 'vendor-firebase-auth',
+                test: /node_modules[\\/](@firebase[\\/]auth|firebase[\\/]auth)[\\/]/,
+                priority: 27,
+              },
+              {
+                name: 'vendor-firebase-core',
+                test: /node_modules[\\/](@?firebase)[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-jspdf',
+                test: /node_modules[\\/]jspdf[\\/]/,
+                priority: 22,
+              },
+              {
+                name: 'vendor-pdf-helpers',
+                test: /node_modules[\\/](html2canvas|canvg|dompurify|fflate|fast-png|iobuffer|pako|rgbcolor|svg-pathdata|stackblur-canvas)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-icons',
+                test: /node_modules[\\/]lucide-react[\\/]/,
+                priority: 15,
+              },
+              {
+                name: 'vendor-motion',
+                test: /node_modules[\\/](motion|framer-motion)[\\/]/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       host: '0.0.0.0',
       port: 3000,

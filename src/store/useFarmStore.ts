@@ -16,6 +16,7 @@ import {
   saveHarvestToFirestore,
   seedBlockSnapshotToFirestore,
   updateBlockArchiveInFirestore,
+  updateBlockCoordsInFirestore,
   updateBlockLabInFirestore,
   updateBlockProfileInFirestore,
   updateBlockWeatherInFirestore,
@@ -432,6 +433,16 @@ export function useFarmStore() {
         return 0;
       });
 
+      const blockUpdateGroups = new Map<string, string[]>();
+      for (const it of ordered) {
+        if (it.entity_type === 'block' && it.action === 'update') {
+          const list = blockUpdateGroups.get(it.payload_id) ?? [];
+          list.push(it.id);
+          blockUpdateGroups.set(it.payload_id, list);
+        }
+      }
+      const processedBlockUpdates = new Set<string>();
+
       let lastError: Error | null = null;
 
       for (const item of ordered) {
@@ -447,9 +458,14 @@ export function useFarmStore() {
               syncedIds.add(item.id);
             }
           } else if (item.entity_type === 'block' && item.action === 'update') {
+            if (processedBlockUpdates.has(item.payload_id)) {
+              continue;
+            }
+            const groupedIds = blockUpdateGroups.get(item.payload_id) ?? [item.id];
             const blk = snapshotState.blocks.find((b) => b.id === item.payload_id);
             if (!blk) {
-              syncedIds.add(item.id);
+              groupedIds.forEach((id) => syncedIds.add(id));
+              processedBlockUpdates.add(item.payload_id);
               continue;
             }
             const alreadyInCloud = knownCloud.has(blk.id);
@@ -457,16 +473,9 @@ export function useFarmStore() {
             if (ready) {
               if (alreadyInCloud) {
                 await updateBlockProfileInFirestore(blk, blk.ownerUid ?? user.uid);
-                if (blk.lab_correction) {
-                  await updateBlockLabInFirestore(
-                    blk.id,
-                    blk.lab_correction,
-                    blk,
-                    blk.ownerUid ?? user.uid
-                  );
-                }
               }
-              syncedIds.add(item.id);
+              groupedIds.forEach((id) => syncedIds.add(id));
+              processedBlockUpdates.add(item.payload_id);
             }
           } else if (item.entity_type === 'block' && item.action === 'delete') {
             if (knownCloud.has(item.payload_id)) {
@@ -1163,7 +1172,10 @@ export function useFarmStore() {
             );
             if (!ready) return;
             if (alreadyInCloud) {
-              await updateBlockProfileInFirestore(
+              await updateBlockCoordsInFirestore(
+                updatedBlock.id,
+                coords.lat,
+                coords.lng,
                 updatedBlock,
                 updatedBlock.ownerUid ?? user.uid
               );

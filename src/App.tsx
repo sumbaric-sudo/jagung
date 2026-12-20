@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Archive, CheckCircle2, Lock, RefreshCw, X } from 'lucide-react';
 import { HeaderBar, SidebarRail } from './components/HeaderBar';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -6,15 +6,28 @@ import { AuthGateView } from './components/AuthGateView';
 import { OnboardingSetupView } from './components/OnboardingSetupView';
 import { BottomNav } from './components/BottomNav';
 import { BerandaView } from './components/BerandaView';
-import { KebunPupukView } from './components/KebunPupukView';
-import { DokterJagungView } from './components/DokterJagungView';
-import { PanenKasView } from './components/PanenKasView';
-import { ResearcherDashboardView } from './components/ResearcherDashboardView';
 import { ResearcherAuthModal } from './components/ResearcherAuthModal';
 import { QuickActionModal, type QuickModalMode } from './components/QuickActionModal';
-import { ProfileSettingsModal } from './components/ProfileSettingsModal';
 import { AppLockScreen } from './components/security/AppLockScreen';
 import { BrandEmblem } from './components/BrandLogo';
+
+const KebunPupukView = lazy(() =>
+  import('./components/KebunPupukView').then((m) => ({ default: m.KebunPupukView }))
+);
+const DokterJagungView = lazy(() =>
+  import('./components/DokterJagungView').then((m) => ({ default: m.DokterJagungView }))
+);
+const PanenKasView = lazy(() =>
+  import('./components/PanenKasView').then((m) => ({ default: m.PanenKasView }))
+);
+const ResearcherDashboardView = lazy(() =>
+  import('./components/ResearcherDashboardView').then((m) => ({
+    default: m.ResearcherDashboardView,
+  }))
+);
+const ProfileSettingsModal = lazy(() =>
+  import('./components/ProfileSettingsModal').then((m) => ({ default: m.ProfileSettingsModal }))
+);
 import { useFirebase } from './firebase/FirebaseContext';
 import { formatUserFacingFirestoreError } from './firebase/firestoreErrors';
 import { useFarmStore } from './store/useFarmStore';
@@ -525,27 +538,35 @@ export default function App() {
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
         {state.activeTab === 'peneliti' && isFirebaseAdmin && (
           effectiveRole === 'researcher_admin' ? (
-            <ResearcherDashboardView
-              blocks={state.blocks}
-              harvests={state.harvests}
-              fertilizations={state.fertilizations}
-              cashbook={state.cashbook}
-              diagnostics={state.diagnostics}
-              refreshing={cloudSyncing}
-              researcherToken={researcherToken}
-              currentUserUid={user.uid}
-              isFirebaseAdmin={isFirebaseAdmin}
-              onRefreshData={() => {
-                void refreshFromCloud();
-              }}
-              onInspectBlock={(blockId) => {
-                setSelectedBlockId(blockId);
-                setActiveTab('beranda');
-              }}
-              onLockResearcher={lockResearcherSession}
-              onSignOut={handleSignOut}
-              onNotify={(msg) => setProfileSavedNotice(msg)}
-            />
+            <Suspense
+              fallback={
+                <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                  Memuat dasbor penelitian...
+                </div>
+              }
+            >
+              <ResearcherDashboardView
+                blocks={state.blocks}
+                harvests={state.harvests}
+                fertilizations={state.fertilizations}
+                cashbook={state.cashbook}
+                diagnostics={state.diagnostics}
+                refreshing={cloudSyncing}
+                researcherToken={researcherToken}
+                currentUserUid={user.uid}
+                isFirebaseAdmin={isFirebaseAdmin}
+                onRefreshData={() => {
+                  void refreshFromCloud();
+                }}
+                onInspectBlock={(blockId) => {
+                  setSelectedBlockId(blockId);
+                  setActiveTab('beranda');
+                }}
+                onLockResearcher={lockResearcherSession}
+                onSignOut={handleSignOut}
+                onNotify={(msg) => setProfileSavedNotice(msg)}
+              />
+            </Suspense>
           ) : (
             <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] flex items-center justify-center mx-auto">
@@ -640,55 +661,79 @@ export default function App() {
         )}
 
         {state.activeTab === 'kebun' && activeBlock && (
-          <KebunPupukView
-            block={activeBlock}
-            farmerMode={state.farmerMode}
-            weather={state.weather}
-            fertilizations={state.fertilizations}
-            onAddBlock={addBlock}
-            onOpenProfile={() => {
-              setProfileSavedNotice('');
-              setProfileModalOpen(true);
-            }}
-            onUpdateLab={updateBlockLabCorrection}
-            onAddFertilization={addFertilization}
-            onUpdateFertilization={updateFertilization}
-            onDeleteFertilization={deleteFertilization}
-          />
+          <Suspense
+            fallback={
+              <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                Memuat modul kebun &amp; pupuk...
+              </div>
+            }
+          >
+            <KebunPupukView
+              block={activeBlock}
+              farmerMode={state.farmerMode}
+              weather={state.weather}
+              fertilizations={state.fertilizations}
+              onAddBlock={addBlock}
+              onOpenProfile={() => {
+                setProfileSavedNotice('');
+                setProfileModalOpen(true);
+              }}
+              onUpdateLab={updateBlockLabCorrection}
+              onAddFertilization={addFertilization}
+              onUpdateFertilization={updateFertilization}
+              onDeleteFertilization={deleteFertilization}
+            />
+          </Suspense>
         )}
 
         {state.activeTab === 'dokter' && activeBlock && (
-          <DokterJagungView
-            block={activeBlock}
-            farmerMode={state.farmerMode}
-            fertilizations={state.fertilizations}
-            diagnostics={state.diagnostics}
-            onChangeFarmerMode={setFarmerMode}
-            onSaveDiagnosticReport={addDiagnosticReport}
-            onUpdateDiagnosticReport={updateDiagnosticReport}
-            onDeleteDiagnosticReport={deleteDiagnosticReport}
-          />
+          <Suspense
+            fallback={
+              <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                Memuat Dokter Jagung...
+              </div>
+            }
+          >
+            <DokterJagungView
+              block={activeBlock}
+              farmerMode={state.farmerMode}
+              fertilizations={state.fertilizations}
+              diagnostics={state.diagnostics}
+              onChangeFarmerMode={setFarmerMode}
+              onSaveDiagnosticReport={addDiagnosticReport}
+              onUpdateDiagnosticReport={updateDiagnosticReport}
+              onDeleteDiagnosticReport={deleteDiagnosticReport}
+            />
+          </Suspense>
         )}
 
         {state.activeTab === 'panen' && activeBlock && (
-          <PanenKasView
-            block={activeBlock}
-            role={effectiveRole}
-            farmerMode={state.farmerMode}
-            harvests={state.harvests}
-            fertilizations={state.fertilizations}
-            cashbook={state.cashbook}
-            diagnostics={state.diagnostics}
-            onOpenQuickHarvest={() => openQuickModal('harvest')}
-            onEditHarvest={openEditHarvestModal}
-            onDeleteHarvest={deleteHarvest}
-            onAddCashEntry={addCashbookEntry}
-            onUpdateCashEntry={updateCashbookEntry}
-            onDeleteCashEntry={deleteCashbookEntry}
-            onRequestResearcherAccess={
-              isFirebaseAdmin ? () => handleRequestRoleChange('researcher_admin') : undefined
+          <Suspense
+            fallback={
+              <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                Memuat modul panen &amp; kas...
+              </div>
             }
-          />
+          >
+            <PanenKasView
+              block={activeBlock}
+              role={effectiveRole}
+              farmerMode={state.farmerMode}
+              harvests={state.harvests}
+              fertilizations={state.fertilizations}
+              cashbook={state.cashbook}
+              diagnostics={state.diagnostics}
+              onOpenQuickHarvest={() => openQuickModal('harvest')}
+              onEditHarvest={openEditHarvestModal}
+              onDeleteHarvest={deleteHarvest}
+              onAddCashEntry={addCashbookEntry}
+              onUpdateCashEntry={updateCashbookEntry}
+              onDeleteCashEntry={deleteCashbookEntry}
+              onRequestResearcherAccess={
+                isFirebaseAdmin ? () => handleRequestRoleChange('researcher_admin') : undefined
+              }
+            />
+          </Suspense>
         )}
       </main>
 
@@ -755,65 +800,69 @@ export default function App() {
         onAuthenticated={handleAuthenticated}
       />
 
-      <ProfileSettingsModal
-        isOpen={profileModalOpen}
-        onClose={() => setProfileModalOpen(false)}
-        blocks={visibleBlocks.filter((b) => !b.archived)}
-        archivedBlocks={archivedBlocks}
-        recordCountsByBlock={recordCountsByBlock}
-        activeBlockId={activeBlock?.id ?? ''}
-        userDisplayName={user.displayName || ''}
-        userEmail={user.email || ''}
-        userUid={user.uid}
-        role={effectiveRole}
-        weather={state.weather}
-        userCoords={state.userCoords}
-        appLockConfig={appLockConfig}
-        onAppLockChanged={(next) => {
-          setAppLockConfig(next);
-          lastActiveAtMsRef.current = Date.now();
-          setIsSessionUnlocked(true);
-        }}
-        onLockAppNow={handleLockAppNow}
-        onSaveBlockProfile={(blockId, updates) => {
-          updateBlockProfile(blockId, updates);
-          setProfileSavedNotice(
-            `Profil & data lahan jagung "${updates.block_name}" (${updates.farmer_name}) berhasil diperbarui.`
-          );
-        }}
-        onStartNewSeason={(blockId, params) => {
-          const prevBlock = state.blocks.find((b) => b.id === blockId);
-          const nextMt = (prevBlock?.active_season ?? 1) + 1;
-          startNewPlantingSeason(blockId, params);
-          setProfileSavedNotice(
-            `Musim Tanam ke-${nextMt} berhasil dimulai untuk petak "${prevBlock?.block_name ?? blockId}". Siklus sebelumnya telah diarsipkan.`
-          );
-        }}
-        onArchiveBlock={(blockId) => {
-          const blk = state.blocks.find((b) => b.id === blockId);
-          archiveBlock(blockId);
-          setProfileSavedNotice(
-            `Petak "${blk?.block_name ?? blockId}" diarsipkan. Seluruh catatan aman dan dapat dipulihkan kapan saja.`
-          );
-        }}
-        onRestoreBlock={(blockId) => {
-          const blk = state.blocks.find((b) => b.id === blockId);
-          restoreBlock(blockId);
-          setProfileSavedNotice(
-            `Petak "${blk?.block_name ?? blockId}" berhasil dipulihkan ke daftar petak aktif.`
-          );
-        }}
-        onDeleteBlock={(blockId) => {
-          const blk = state.blocks.find((b) => b.id === blockId);
-          deleteBlock(blockId);
-          setProfileSavedNotice(
-            `Petak "${blk?.block_name ?? blockId}" beserta seluruh riwayat panen, pemupukan, kas, dan diagnosanya telah dihapus permanen.`
-          );
-        }}
-        onUpdateWeather={setWeatherCondition}
-        onSyncLocationAndWeather={syncBlockLocationAndWeather}
-        onResetLocationOnboarding={resetLocationOnboarding}
-      />
+      {profileModalOpen && (
+        <Suspense fallback={null}>
+          <ProfileSettingsModal
+            isOpen={profileModalOpen}
+            onClose={() => setProfileModalOpen(false)}
+            blocks={visibleBlocks.filter((b) => !b.archived)}
+            archivedBlocks={archivedBlocks}
+            recordCountsByBlock={recordCountsByBlock}
+            activeBlockId={activeBlock?.id ?? ''}
+            userDisplayName={user.displayName || ''}
+            userEmail={user.email || ''}
+            userUid={user.uid}
+            role={effectiveRole}
+            weather={state.weather}
+            userCoords={state.userCoords}
+            appLockConfig={appLockConfig}
+            onAppLockChanged={(next) => {
+              setAppLockConfig(next);
+              lastActiveAtMsRef.current = Date.now();
+              setIsSessionUnlocked(true);
+            }}
+            onLockAppNow={handleLockAppNow}
+            onSaveBlockProfile={(blockId, updates) => {
+              updateBlockProfile(blockId, updates);
+              setProfileSavedNotice(
+                `Profil & data lahan jagung "${updates.block_name}" (${updates.farmer_name}) berhasil diperbarui.`
+              );
+            }}
+            onStartNewSeason={(blockId, params) => {
+              const prevBlock = state.blocks.find((b) => b.id === blockId);
+              const nextMt = (prevBlock?.active_season ?? 1) + 1;
+              startNewPlantingSeason(blockId, params);
+              setProfileSavedNotice(
+                `Musim Tanam ke-${nextMt} berhasil dimulai untuk petak "${prevBlock?.block_name ?? blockId}". Siklus sebelumnya telah diarsipkan.`
+              );
+            }}
+            onArchiveBlock={(blockId) => {
+              const blk = state.blocks.find((b) => b.id === blockId);
+              archiveBlock(blockId);
+              setProfileSavedNotice(
+                `Petak "${blk?.block_name ?? blockId}" diarsipkan. Seluruh catatan aman dan dapat dipulihkan kapan saja.`
+              );
+            }}
+            onRestoreBlock={(blockId) => {
+              const blk = state.blocks.find((b) => b.id === blockId);
+              restoreBlock(blockId);
+              setProfileSavedNotice(
+                `Petak "${blk?.block_name ?? blockId}" berhasil dipulihkan ke daftar petak aktif.`
+              );
+            }}
+            onDeleteBlock={(blockId) => {
+              const blk = state.blocks.find((b) => b.id === blockId);
+              deleteBlock(blockId);
+              setProfileSavedNotice(
+                `Petak "${blk?.block_name ?? blockId}" beserta seluruh riwayat panen, pemupukan, kas, dan diagnosanya telah dihapus permanen.`
+              );
+            }}
+            onUpdateWeather={setWeatherCondition}
+            onSyncLocationAndWeather={syncBlockLocationAndWeather}
+            onResetLocationOnboarding={resetLocationOnboarding}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

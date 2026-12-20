@@ -714,6 +714,7 @@ export async function updateBlockProfileInFirestore(
     seed_status: payload.seed_status,
     center_lat: payload.center_lat,
     center_lng: payload.center_lng,
+    lab_correction: payload.lab_correction,
     active_season: payload.active_season,
     season_archives: sanitizeSeasonArchives(block.season_archives),
     last_weather: sanitizeWeatherSnapshot(block.last_weather),
@@ -762,6 +763,68 @@ export async function updateBlockProfileInFirestore(
       OperationType.UPDATE,
       path,
       readAttachedDiag(err, 'updateBlockProfile')
+    );
+  }
+}
+
+export async function updateBlockCoordsInFirestore(
+  blockId: string,
+  lat: number,
+  lng: number,
+  fallbackBlock?: BlockProfile,
+  ownerUid?: string
+): Promise<void> {
+  const bid = sanitizeDocId(blockId);
+  const path = `blocks/${bid}`;
+  const blockRef = doc(db, 'blocks', bid);
+  const clampedLat = Number.isFinite(lat) ? Math.min(90, Math.max(-90, lat)) : 0;
+  const clampedLng = Number.isFinite(lng) ? Math.min(180, Math.max(-180, lng)) : 0;
+  const payload = {
+    center_lat: clampedLat,
+    center_lng: clampedLng,
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    await updateDoc(blockRef, payload);
+  } catch (err) {
+    const initialErrCode = extractFirestoreCode(err);
+    if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
+      try {
+        const tokenBefore = await auth.currentUser.getIdTokenResult(false);
+        if (tokenBefore.claims.email_verified !== true) {
+          await auth.currentUser.getIdToken(true);
+          await updateDoc(blockRef, payload);
+          return;
+        }
+      } catch {
+        // Fall through to repair path below
+      }
+    }
+    const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
+    if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
+      try {
+        await upsertOrRepairBlockDoc(
+          blockRef,
+          { ...fallbackBlock, center_lat: clampedLat, center_lng: clampedLng },
+          resolvedOwner,
+          'updateBlockCoords',
+          initialErrCode
+        );
+        return;
+      } catch (upsertErr) {
+        handleFirestoreError(
+          upsertErr,
+          OperationType.UPDATE,
+          path,
+          readAttachedDiag(upsertErr, 'updateBlockCoords')
+        );
+      }
+    }
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      path,
+      readAttachedDiag(err, 'updateBlockCoords')
     );
   }
 }

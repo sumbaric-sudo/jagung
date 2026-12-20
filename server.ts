@@ -4,6 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type Request, type Response } from 'express';
+import { GoogleGenAI } from '@google/genai';
+import {
+  CORN_SCREENING_JSON_SCHEMA,
+  CORN_SCREENING_SYSTEM_INSTRUCTION,
+  normalizeAiScreeningResponse,
+} from './src/utils/aiPhotoScreening.ts';
 import {
   isAuthorizedOwnerEmail,
   parseMaxAgeSeconds,
@@ -268,6 +274,196 @@ async function startServer() {
     console.warn('Warning: failed to apply trust proxy setting; falling back to false.');
     app.set('trust proxy', false);
   }
+  // Mount photo screening route BEFORE the global 32kb JSON parser so base64 images are accepted safely
+  const aiScreenRateBuckets = new Map<string, number[]>();
+  const AI_RATE_WINDOW_MS = 10 * 60 * 1000;
+  const AI_RATE_MAX_PER_IP = 20;
+  const ALLOWED_AI_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+  let geminiClient: GoogleGenAI | null = null;
+  let geminiClientKey = '';
+
+  function getGeminiClient(): GoogleGenAI | null {
+    const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
+    if (!apiKey) return null;
+    if (!geminiClient || geminiClientKey !== apiKey) {
+      geminiClient = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { 'User-Agent': 'aistudio-build' },
+        },
+      });
+      geminiClientKey = apiKey;
+    }
+    return geminiClient;
+  }
+
+  app.post(
+    '/api/dokter/screen-photo',
+    express.json({ limit: '6mb' }),
+    async (req: Request, res: Response) => {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        res.status(401).json({
+          error: 'Silakan masuk dengan akun Google terlebih dahulu untuk memakai skrining AI.',
+        });
+        return;
+      }
+
+      if (!FIREBASE_PROJECT_ID) {
+        res.status(503).json({
+          error: 'Konfigurasi proyek Firebase server belum tersedia untuk verifikasi pengguna.',
+        });
+        return;
+      }
+
+      const idToken = authHeader.slice(7).trim();
+      try {
+        const certsByKid = await fetchGooglePublicCerts();
+        verifyFirebaseIdTokenWithCerts(idToken, {
+          projectId: FIREBASE_PROJECT_ID,
+          certsByKid,
+        });
+      } catch (err) {
+        res.status(401).json({
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Sesi Google tidak valid atau kedaluwarsa. Muat ulang aplikasi.',
+        });
+        return;
+      }
+
+      const now = Date.now();
+      const clientIp = getClientIp(req);
+      const history = (aiScreenRateBuckets.get(clientIp) ?? []).filter(
+        (ts) => now - ts < AI_RATE_WINDOW_MS
+      );
+      if (history.length >= AI_RATE_MAX_PER_IP) {
+        res.status(429).json({
+          error: 'Batas skrining foto AI sementara tercapai (20 foto per 10 menit). Coba beberapa saat lagi.',
+        });
+        return;
+      }
+      history.push(now);
+      aiScreenRateBuckets.set(clientIp, history);
+
+      const ai = getGeminiClient();
+      if (!ai) {
+        res.status(503).json({
+          error:
+            'Layanan skrining foto AI belum aktif karena kunci server GEMINI_API_KEY belum tersedia.',
+        });
+        return;
+      }
+
+      const mimeType =
+        typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+      const rawBase64 =
+        typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
+      const note =
+        typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
+      const plantPhase =
+        typeof req.body?.plantPhase === 'string' ? req.body.plantPhase.trim().slice(0, 80) : '';
+
+      if (!ALLOWED_AI_MIME_TYPES.has(mimeType)) {
+        res.status(400).json({
+          error: 'Format foto tidak didukung. Gunakan foto JPG, PNG, atau WebP.',
+        });
+        return;
+      }
+      if (!rawBase64 || !/^[A-Za-z0-9+/=\s]+$/.test(rawBase64)) {
+        res.status(400).json({
+          error: 'Data gambar tidak valid atau kosong.',
+        });
+        return;
+      }
+      const cleanBase64 = rawBase64.replace(/\s+/g, '');
+      const decodedBytes = Math.floor((cleanBase64.length * 3) / 4);
+      if (decodedBytes <= 0 || decodedBytes > MAX_IMAGE_BYTES) {
+        res.status(400).json({
+          error: 'Ukuran foto terlalu besar (maksimal 4 MB setelah kompresi).',
+        });
+        return;
+      }
+
+      const promptLines = [
+        'Lakukan skrining awal gejala tanaman jagung pada foto ini dan kembalikan JSON sesuai skema.',
+      ];
+      if (plantPhase) promptLines.push(`Fase pertumbuhan tanaman: ${plantPhase}.`);
+      if (note) promptLines.push(`Catatan tambahan petani: ${note}.`);
+
+      try {
+        const interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: CORN_SCREENING_SYSTEM_INSTRUCTION,
+          input: [
+            {
+              type: 'image',
+              mime_type: mimeType as 'image/jpeg' | 'image/png' | 'image/webp',
+              data: cleanBase64,
+            },
+            {
+              type: 'text',
+              text: promptLines.join('\n'),
+            },
+          ],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: CORN_SCREENING_JSON_SCHEMA as unknown as Record<string, unknown>,
+          },
+          store: false,
+        });
+
+        const outputText = interaction.output_text?.trim() || '';
+        if (!outputText) {
+          res.status(502).json({
+            error: 'Model AI tidak mengembalikan hasil analisis. Silakan coba foto yang lebih jelas.',
+          });
+          return;
+        }
+
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(outputText);
+        } catch {
+          res.status(502).json({
+            error: 'Format jawaban AI tidak dapat dibaca. Silakan ulangi analisis foto.',
+          });
+          return;
+        }
+
+        const result = normalizeAiScreeningResponse(parsed);
+        if (!result) {
+          res.status(502).json({
+            error: 'Hasil skrining AI tidak lengkap. Silakan ulangi analisis foto.',
+          });
+          return;
+        }
+
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ ok: true, result });
+      } catch (err) {
+        const status =
+          typeof (err as { status?: unknown })?.status === 'number'
+            ? (err as { status: number }).status
+            : 502;
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Terjadi gangguan saat menghubungi layanan AI.';
+        console.error('AI photo screening error:', message);
+        res.status(status >= 400 && status < 600 ? status : 502).json({
+          error:
+            status === 429
+              ? 'Kuota permintaan AI sedang sibuk. Tunggu sebentar lalu coba lagi.'
+              : `Gagal menganalisis foto: ${message}`,
+        });
+      }
+    }
+  );
+
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/public-config', (_req: Request, res: Response) => {

@@ -111,7 +111,11 @@ const FreeRadarMap: React.FC<{
       aria-label="Peta satelit sebaran petak penelitian"
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('button')) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Some browsers reject capture on synthetic pointers
+        }
         dragRef.current = {
           pointerId: e.pointerId,
           startX: e.clientX,
@@ -127,7 +131,14 @@ const FreeRadarMap: React.FC<{
         const { px, py } = latLngToWorldPixel(d.startCenter.lat, d.startCenter.lng, zoom);
         setViewCenter(worldPixelToLatLng(px - dx, py - dy, zoom));
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        try {
+          if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // Ignore release errors
+        }
         dragRef.current = null;
       }}
       onPointerCancel={() => {

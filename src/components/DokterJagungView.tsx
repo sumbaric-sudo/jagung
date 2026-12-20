@@ -30,7 +30,12 @@ import {
   getFieldPhoto,
   getStoredPhotoStats,
   isValidFieldPhotoUrl,
+  saveFieldPhotoWithStatus,
 } from '../utils/fieldPhotoStorage';
+import {
+  buildValidasiPatchFromAiResult,
+  type AiPhotoScreeningResult,
+} from '../utils/aiPhotoScreening';
 import {
   type CardCheckDraft,
   type DokterBlockDraft,
@@ -38,6 +43,10 @@ import {
   loadDokterDraftForBlock,
   saveDokterDraftForBlock,
 } from './dokter/dokterDraftStorage';
+import {
+  AiPhotoScreeningCard,
+  type AiScreeningState,
+} from './dokter/AiPhotoScreeningCard';
 import { DefisiensiHaraModule } from './dokter/DefisiensiHaraModule';
 import { HamaPenyakitModule } from './dokter/HamaPenyakitModule';
 import { ValidasiLapanganModule } from './dokter/ValidasiLapanganModule';
@@ -89,9 +98,16 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [logFilter, setLogFilter] = useState<'all' | 'active' | 'resolved' | 'hara' | 'hama'>('all');
   const [logSearch, setLogSearch] = useState('');
-  const [showFieldLog, setShowFieldLog] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
-  );
+  const [showFieldLog, setShowFieldLog] = useState(false);
+  const [aiScreening, setAiScreening] = useState<AiScreeningState>({
+    previewDataUrl: null,
+    thumbnailDataUrl: null,
+    mimeType: 'image/jpeg',
+    note: '',
+    loading: false,
+    error: '',
+    result: null,
+  });
 
   useEffect(() => {
     setSelectedSeason(activeSeason);
@@ -102,6 +118,15 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
     setEditingNotesId(null);
     setResolvingId(null);
     setConfirmDeleteId(null);
+    setAiScreening({
+      previewDataUrl: null,
+      thumbnailDataUrl: null,
+      mimeType: 'image/jpeg',
+      note: '',
+      loading: false,
+      error: '',
+      result: null,
+    });
   }, [block.id]);
 
   const updateDraft = (updater: (prev: DokterBlockDraft) => DokterBlockDraft) => {
@@ -252,6 +277,90 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
     });
   };
 
+  const handleJumpToHara = (nutrientId: HaraNutrientId) => {
+    if (aiScreening.thumbnailDataUrl) {
+      const saveRes = saveFieldPhotoWithStatus(
+        `draft-${block.id}-hara-${nutrientId}`,
+        aiScreening.thumbnailDataUrl
+      );
+      if (saveRes.ok) {
+        handleUpdateHaraCard(nutrientId, { hasPhoto: true });
+      }
+    }
+    updateDraft((prev) => ({
+      ...prev,
+      activeSubTab: 'hara',
+      haraExpanded: nutrientId,
+    }));
+  };
+
+  const handleJumpToOpt = (optId: OptConditionId) => {
+    if (aiScreening.thumbnailDataUrl) {
+      const saveRes = saveFieldPhotoWithStatus(
+        `draft-${block.id}-hama-${optId}`,
+        aiScreening.thumbnailDataUrl
+      );
+      if (saveRes.ok) {
+        handleUpdateHamaCard(optId, { hasPhoto: true });
+      }
+    }
+    updateDraft((prev) => ({
+      ...prev,
+      activeSubTab: 'hama',
+      hamaCategory: 'ALL',
+      hamaExpanded: optId,
+    }));
+  };
+
+  const handleProceedValidasiFromAi = (result: AiPhotoScreeningResult, note: string) => {
+    const patch = buildValidasiPatchFromAiResult(result, note);
+    let hasPhoto = draft.validasi.hasPhoto;
+    if (aiScreening.thumbnailDataUrl) {
+      const saveRes = saveFieldPhotoWithStatus(
+        `draft-${block.id}-validasi`,
+        aiScreening.thumbnailDataUrl
+      );
+      if (saveRes.ok) {
+        hasPhoto = true;
+      }
+    }
+    updateDraft((prev) => ({
+      ...prev,
+      activeSubTab: 'validasi',
+      validasi: {
+        ...prev.validasi,
+        zone: patch.zone,
+        symptom: patch.symptom,
+        notes: patch.notes,
+        hasPhoto,
+      },
+    }));
+  };
+
+  const plantPhaseLabel = block.planting_date ? `Tanam: ${block.planting_date}` : '';
+
+  const aiScreeningCardNode = (
+    <AiPhotoScreeningCard
+      state={aiScreening}
+      plantPhaseLabel={plantPhaseLabel}
+      onUpdateState={(patch) => setAiScreening((prev) => ({ ...prev, ...patch }))}
+      onClear={() =>
+        setAiScreening({
+          previewDataUrl: null,
+          thumbnailDataUrl: null,
+          mimeType: 'image/jpeg',
+          note: '',
+          loading: false,
+          error: '',
+          result: null,
+        })
+      }
+      onJumpToHara={handleJumpToHara}
+      onJumpToOpt={handleJumpToOpt}
+      onProceedValidasi={handleProceedValidasiFromAi}
+    />
+  );
+
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header & 3 Sub-Tabs Navigation */}
@@ -306,6 +415,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
             hasFertHistory12m={blockHasFertHistory}
             expandedNutrient={draft.haraExpanded}
             cardsDraft={draft.haraCards}
+            aiScreeningSlot={aiScreeningCardNode}
             onChangeExpanded={(next) => updateDraft((prev) => ({ ...prev, haraExpanded: next }))}
             onUpdateCardDraft={handleUpdateHaraCard}
             onChangeMode={handleChangeScreeningMode}
@@ -323,6 +433,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
             categoryFilter={draft.hamaCategory}
             expandedOpt={draft.hamaExpanded}
             cardsDraft={draft.hamaCards}
+            aiScreeningSlot={aiScreeningCardNode}
             onChangeCategoryFilter={(next) =>
               updateDraft((prev) => ({ ...prev, hamaCategory: next }))
             }
