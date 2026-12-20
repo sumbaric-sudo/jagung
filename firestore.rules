@@ -206,10 +206,12 @@ service cloud.firestore {
           'archived', 'archived_at',
           'created_at', 'createdAt', 'updatedAt'
         ])
-        && isValidId(data.id)
+        && ('id' in data)
         && data.id == blockId
-        && isValidId(data.ownerUid)
-        && isValidDateStr(data.created_at)
+        && ('ownerUid' in data)
+        && data.ownerUid == incoming().ownerUid
+        && ('created_at' in data)
+        && data.created_at == incoming().created_at
         && data.createdAt is timestamp;
     }
 
@@ -437,7 +439,7 @@ service cloud.firestore {
         && isValidBlock(incoming())
         && (isBlockOwnerExisting(existing()) || isAdmin())
         && incoming().id == blockId
-        && (!('id' in existing()) || !isValidId(existing().id) || existing().id != blockId || incoming().id == existing().id)
+        && (!('id' in existing()) || existing().id != blockId || incoming().id == existing().id)
         && (!('ownerUid' in existing()) || !isValidId(existing().ownerUid) || incoming().ownerUid == existing().ownerUid)
         && (!('created_at' in existing()) || !isValidDateStr(existing().created_at) || incoming().created_at == existing().created_at)
         && (

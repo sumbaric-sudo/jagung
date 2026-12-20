@@ -539,6 +539,11 @@ async function upsertOrRepairBlockDoc(
         ...ex,
         ...updatePayload,
       };
+      for (const key of Object.keys(ex)) {
+        if (!ALLOWED_BLOCK_KEYS.has(key)) {
+          delete mergedIncoming[key];
+        }
+      }
       const authTokenDiag = await readAuthTokenDiag();
       const updateDiag = summarizeBlockUpdateDiag(blockRef.id, ex, updatePayload, mergedIncoming);
       throw Object.assign(
@@ -728,12 +733,9 @@ export async function updateBlockProfileInFirestore(
     const initialErrCode = extractFirestoreCode(err);
     if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
       try {
-        const tokenBefore = await auth.currentUser.getIdTokenResult(false);
-        if (tokenBefore.claims.email_verified !== true) {
-          await auth.currentUser.getIdToken(true);
-          await updateDoc(blockRef, directUpdatePayload);
-          return;
-        }
+        await auth.currentUser.getIdToken(true);
+        await updateDoc(blockRef, directUpdatePayload);
+        return;
       } catch {
         // Fall through to repair path below
       }
