@@ -699,6 +699,40 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Ensure any unknown /api/* route returns JSON instead of falling through to SPA index.html
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
+  });
+
+  // Ensure Express body-parser (400/413) and unexpected /api/* errors always return JSON
+  app.use(
+    (
+      err: { status?: number; type?: string; message?: string },
+      req: Request,
+      res: Response,
+      next: express.NextFunction
+    ) => {
+      if (!req.path.startsWith('/api/')) {
+        next(err);
+        return;
+      }
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        res.status(413).json({
+          error: 'Ukuran foto terlalu besar untuk diproses server. Coba pilih foto lain.',
+        });
+        return;
+      }
+      if (err?.type === 'entity.parse.failed' || err?.status === 400) {
+        res.status(400).json({ error: 'Format data permintaan JSON tidak valid.' });
+        return;
+      }
+      console.error('Unhandled /api error:', err?.message || err);
+      res.status(typeof err?.status === 'number' && err.status >= 400 ? err.status : 500).json({
+        error: 'Terjadi gangguan pada server API. Silakan coba lagi.',
+      });
+    }
+  );
+
   const isProd = process.env.NODE_ENV === 'production';
   const distDir = path.resolve(__dirname, 'dist');
   const http = await import('node:http');

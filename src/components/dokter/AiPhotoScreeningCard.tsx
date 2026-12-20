@@ -96,7 +96,13 @@ async function compressForAiAndThumb(file: File): Promise<{
     return canvas.toDataURL('image/jpeg', quality);
   };
 
-  const aiDataUrl = renderResized(960, 0.8);
+  let aiDataUrl = renderResized(800, 0.74);
+  if (aiDataUrl.length > 480000) {
+    aiDataUrl = renderResized(680, 0.64);
+  }
+  if (aiDataUrl.length > 480000) {
+    aiDataUrl = renderResized(560, 0.56);
+  }
   let thumbnailDataUrl = renderResized(480, 0.72);
   if (thumbnailDataUrl.length > 180000) {
     thumbnailDataUrl = renderResized(380, 0.55);
@@ -160,6 +166,8 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
     }
 
     onUpdateState({ loading: true, error: '', result: null });
+    const controller = new AbortController();
+    const timer = globalThis.setTimeout(() => controller.abort(), 45000);
     try {
       const idToken = await user.getIdToken();
       const resp = await fetch('/api/dokter/screen-photo', {
@@ -168,6 +176,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
         },
+        signal: controller.signal,
         body: JSON.stringify({
           mimeType: state.mimeType,
           imageBase64: base64Part,
@@ -178,12 +187,25 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
 
       const contentType = resp.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
+        let errorMsg: string;
+        if (resp.status === 413) {
+          errorMsg =
+            'Ukuran foto terlalu besar untuk server. Silakan pilih foto lain atau potret ulang lebih dekat.';
+        } else if (
+          resp.status === 404 ||
+          resp.status === 405 ||
+          (resp.ok && contentType.includes('text/html'))
+        ) {
+          errorMsg =
+            'Endpoint AI belum aktif di deployment ini. Pastikan kode terbaru (api/dokter/screen-photo) dan GEMINI_API_KEY sudah aktif di server/Vercel.';
+        } else if (resp.status === 502 || resp.status === 503 || resp.status === 504) {
+          errorMsg = `Server AI sedang sibuk atau waktu tunggu habis (HTTP ${resp.status}). Silakan coba lagi sebentar.`;
+        } else {
+          errorMsg = `Layanan AI belum merespons dalam format JSON (HTTP ${resp.status}). Silakan coba lagi.`;
+        }
         onUpdateState({
           loading: false,
-          error:
-            resp.status === 404
-              ? 'Endpoint AI belum aktif di deployment ini. Gunakan server aplikasi penuh (Node/Express) agar fitur skrining foto AI berjalan.'
-              : 'Layanan AI belum merespons dalam format yang diharapkan. Silakan coba lagi.',
+          error: errorMsg,
         });
         return;
       }
@@ -197,17 +219,22 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
       if (!resp.ok || !data.ok || !data.result) {
         onUpdateState({
           loading: false,
-          error: data.error || 'Gagal menganalisis foto gejala jagung.',
+          error: data.error || `Gagal menganalisis foto gejala jagung (HTTP ${resp.status}).`,
         });
         return;
       }
 
       onUpdateState({ loading: false, result: data.result, error: '' });
-    } catch {
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
       onUpdateState({
         loading: false,
-        error: 'Tidak dapat terhubung ke layanan skrining AI. Periksa koneksi internet Anda.',
+        error: isTimeout
+          ? 'Waktu analisis AI habis (melebihi 45 detik). Coba gunakan foto yang lebih kecil atau ulangi beberapa saat lagi.'
+          : 'Tidak dapat terhubung ke layanan skrining AI. Periksa koneksi internet Anda.',
       });
+    } finally {
+      globalThis.clearTimeout(timer);
     }
   };
 
