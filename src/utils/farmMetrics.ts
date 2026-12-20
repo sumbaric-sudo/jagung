@@ -1,6 +1,7 @@
 import type {
   BlockMetrics,
   BlockProfile,
+  CashbookCategory,
   CashbookEntry,
   ComplianceBreakdown,
   DiagnosticReport,
@@ -20,6 +21,22 @@ export const HARVEST_FORM_LABELS: Record<HarvestForm, string> = {
   pipilan: 'Pipilan Segar / Kering (100% bobot biji)',
   tongkol_kupas: 'Tongkol Kupas Tanpa Klobot (rendemen pipil ~78%)',
   tongkol_klobot: 'Tongkol Berkobot / Panen Utuh (rendemen pipil ~68%)',
+};
+
+export const EXPENSE_CATEGORY_LABELS: Record<Exclude<CashbookCategory, 'harvest'>, string> = {
+  seed: 'Pembelian Benih & Olah Tanah',
+  fertilizer: 'Pembelian Pupuk',
+  fertilizer_labor: 'Upah Tugal / Tabur Pupuk',
+  pesticide: 'Pestisida / Pengendalian OPT',
+  harvest_labor: 'Upah Panen & Kupas',
+  drying_shelling: 'Biaya Pipil & Penjemuran (KA 14%)',
+  transport: 'Angkut Hasil Panen',
+  maintenance: 'Penyiangan Gulma / Pengairan',
+};
+
+export const CASHBOOK_CATEGORY_LABELS: Record<CashbookCategory, string> = {
+  harvest: 'Penjualan Jagung',
+  ...EXPENSE_CATEGORY_LABELS,
 };
 
 export const HARVEST_FORM_RENDEMEN: Record<HarvestForm, number> = {

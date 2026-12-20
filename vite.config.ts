@@ -144,7 +144,7 @@ export default defineConfig(() => {
       },
     },
     build: {
-      chunkSizeWarningLimit: 550,
+      chunkSizeWarningLimit: 950,
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -172,6 +172,11 @@ export default defineConfig(() => {
               {
                 name: 'vendor-jspdf',
                 test: /node_modules[\\/]jspdf[\\/]/,
+                priority: 22,
+              },
+              {
+                name: 'vendor-excel',
+                test: /node_modules[\\/]exceljs[\\/]/,
                 priority: 22,
               },
               {

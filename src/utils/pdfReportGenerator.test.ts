@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildFarmerSeasonPdfDoc,
   buildFarmerSeasonPdfModel,
   buildResearchReportPdfModel,
+  formatCompactIdr,
   normalizePdfText,
   sanitizePdfFilename,
 } from './pdfReportGenerator';
@@ -23,7 +25,13 @@ test('sanitizePdfFilename creates safe lowercase filenames', () => {
   assert.equal(sanitizePdfFilename('   !!!   ', 'default_petak'), 'default_petak');
 });
 
-test('buildFarmerSeasonPdfModel builds complete structured model for farmer PDF export', () => {
+test('formatCompactIdr formats Indonesian Rupiah values compactly for charts', () => {
+  assert.equal(formatCompactIdr(58_800_000), 'Rp 58,8 jt');
+  assert.equal(formatCompactIdr(4_500_000), 'Rp 4,50 jt');
+  assert.equal(formatCompactIdr(-750_000), '-Rp 750 rb');
+});
+
+test('buildFarmerSeasonPdfModel builds complete structured model and valid executive PDF binary', () => {
   const block: BlockProfile = {
     id: 'blk-1',
     farmer_name: 'Pak Slamet',
@@ -116,9 +124,29 @@ test('buildFarmerSeasonPdfModel builds complete structured model for farmer PDF 
       description: 'Beli Urea & Phonska',
       amount_idr: 4_500_000,
     },
+    {
+      id: 'c-2',
+      block_id: 'blk-1',
+      season_number: 2,
+      date: '2026-01-20',
+      type: 'expense',
+      category: 'seed',
+      description: 'Benih BISI-18',
+      amount_idr: 3_500_000,
+    },
+    {
+      id: 'c-3',
+      block_id: 'blk-1',
+      season_number: 2,
+      date: '2026-04-20',
+      type: 'income',
+      category: 'harvest',
+      description: 'Penjualan panen',
+      amount_idr: 58_800_000,
+    },
   ];
 
-  const model = buildFarmerSeasonPdfModel({
+  const input = {
     block,
     seasonNumber: 2,
     hstDays: 100,
@@ -128,13 +156,101 @@ test('buildFarmerSeasonPdfModel builds complete structured model for farmer PDF 
     seasonHarvests: harvests,
     seasonCashbook: cashbook,
     generatedDateIso: '2026-04-25',
-  });
+  };
+
+  const model = buildFarmerSeasonPdfModel(input);
 
   assert.equal(model.filename, 'laporan_petak_timur_01_mt2_2026-04-25.pdf');
   assert.equal(model.kpiBoxes.length, 4);
   assert.equal(model.harvestRows.length, 1);
-  assert.equal(model.cashbookRows.length, 1);
+  assert.equal(model.cashbookRows.length, 3);
   assert.ok(model.subtitle.includes('Musim Tanam 2'));
+  assert.equal(model.cashflowBars.length, 3);
+  assert.equal(model.expenseBreakdown.length, 2);
+  assert.ok(Math.abs(model.expenseBreakdown.reduce((s, x) => s + x.sharePct, 0) - 100) < 0.2);
+  assert.equal(model.yieldComparison.length, 3);
+  assert.equal(model.npkBars.length, 3);
+  assert.equal(model.monthlyTrend.length, 2);
+  assert.equal(model.insights.length, 3);
+  assert.equal(model.feasibilityStatus, 'LAYAK_UNTUNG');
+  // Empty / omitted signOff must produce zero signatories so section is omitted
+  assert.deepEqual(model.signatories, []);
+
+  const blankModel = buildFarmerSeasonPdfModel({
+    ...input,
+    signOff: [
+      { name: '   ', role: '' },
+      { name: '', role: '   ' },
+    ],
+  });
+  assert.deepEqual(blankModel.signatories, []);
+
+  const customSigners = [
+    { name: '  H. Suparman  ', role: 'Ketua Kelompok Tani' },
+    { name: 'Dr. Rina Kusuma', role: 'Koordinator Pengabdian – Unand' },
+    { name: 'Budi Santoso', role: 'Penyuluh Lapangan' },
+    { name: 'Siti Rahma', role: 'Bendahara Kelompok' },
+  ];
+  const customModel = buildFarmerSeasonPdfModel({
+    ...input,
+    signOff: customSigners,
+  });
+  assert.deepEqual(customModel.signatories, [
+    { name: 'H. Suparman', role: 'Ketua Kelompok Tani' },
+    { name: 'Dr. Rina Kusuma', role: 'Koordinator Pengabdian - Unand' },
+    { name: 'Budi Santoso', role: 'Penyuluh Lapangan' },
+    { name: 'Siti Rahma', role: 'Bendahara Kelompok' },
+  ]);
+
+  // Verify PDF renders cleanly with 0 signatories AND with many signatories
+  const { doc: docNoSign } = buildFarmerSeasonPdfDoc(input);
+  assert.equal(docNoSign.getNumberOfPages(), 2);
+
+  const manySigners = Array.from({ length: 7 }, (_, i) => ({
+    name: `Penanda Tangan ${i + 1}`,
+    role: `Peran ${i + 1}`,
+  }));
+  const { doc, filename } = buildFarmerSeasonPdfDoc({
+    ...input,
+    signOff: manySigners,
+  });
+  assert.equal(filename, 'laporan_petak_timur_01_mt2_2026-04-25.pdf');
+  assert.ok(doc.getNumberOfPages() >= 2, 'Expected at least 2-page executive PDF report');
+  const bytes = new Uint8Array(doc.output('arraybuffer'));
+  const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]);
+  assert.equal(magic, '%PDF-');
+  assert.ok(bytes.byteLength > 8000, `Expected rich chart PDF size, got ${bytes.byteLength}`);
+
+  // Adaptive moisture/form checks: input has KA 18.5% (>14%), so KPI adapts to actual KA
+  assert.equal(model.kpiBoxes[3].label, 'HPP Jual (KA 18,5%)');
+  assert.equal(model.harvestSummary.moistureBadgeLabel, 'KA 18,5%');
+  assert.equal(model.harvestSummary.primaryFormLabel, 'Pipilan');
+  assert.equal(model.harvestSummary.isStandardDry14, false);
+  assert.equal(model.harvestSummary.actualSoldHppIdr, Math.round(18_500_000 / 11_200));
+  assert.equal(model.harvestSummary.actualAvgPriceIdr, Math.round(58_800_000 / 11_200));
+  assert.ok(model.harvestSummary.priceMarginPerKgIdr > 0);
+  assert.equal(model.harvestRows[0].length, 8); // Includes Harga/kg column
+  assert.equal(model.expenseRecapRows.length, 2);
+
+  // When sold at standard dry <= 14.5% KA in tongkol_kupas form
+  const dry14Model = buildFarmerSeasonPdfModel({
+    ...input,
+    seasonHarvests: [
+      { ...harvests[0], harvest_form: 'tongkol_kupas', moisture_pct: 14.0 },
+    ],
+  });
+  assert.equal(dry14Model.kpiBoxes[3].label, 'HPP Kering (KA 14%)');
+  assert.equal(dry14Model.harvestSummary.primaryFormLabel, 'Tongkol Kupas');
+  assert.equal(dry14Model.harvestSummary.isStandardDry14, true);
+
+  // When no harvests recorded yet
+  const noHarvestModel = buildFarmerSeasonPdfModel({
+    ...input,
+    seasonHarvests: [],
+  });
+  assert.equal(noHarvestModel.kpiBoxes[3].label, 'Estimasi HPP');
+  assert.equal(noHarvestModel.kpiBoxes[3].value, '-');
+  assert.equal(noHarvestModel.harvestSummary.hasHarvest, false);
 });
 
 test('buildResearchReportPdfModel produces variety and plot evaluation rows', () => {

@@ -1,5 +1,15 @@
-import React, { useMemo, useState } from 'react';
-import { Check, Copy, Download, FileDown, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  Copy,
+  FileDown,
+  FileSpreadsheet,
+  Loader2,
+  PenLine,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type {
   BlockMetrics,
   BlockProfile,
@@ -8,12 +18,23 @@ import type {
 } from '../../types/agronomy';
 import type { FarmEconomicsResult } from '../../utils/economicsEngine';
 import { formatIdr } from '../../utils/farmMetrics';
+import { buildWhatsAppSeasonSummary } from '../../utils/reportExport';
 import {
-  buildFarmerSeasonCsv,
-  buildWhatsAppSeasonSummary,
-} from '../../utils/reportExport';
-import { downloadFarmerSeasonPdf } from '../../utils/pdfReportGenerator';
+  downloadFarmerSeasonPdf,
+  type PdfSignatory,
+} from '../../utils/pdfReportGenerator';
+import { downloadFarmerSeasonXlsx } from '../../utils/excelExport';
 import { BrandEmblem } from '../BrandLogo';
+
+interface SignerDraft {
+  id: string;
+  name: string;
+  role: string;
+}
+
+function createSignerDraft(idNum: number): SignerDraft {
+  return { id: `sig-${idNum}-${Date.now()}`, name: '', role: '' };
+}
 
 interface SeasonReportActionsProps {
   block: BlockProfile;
@@ -37,8 +58,27 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
   seasonCashbook,
 }) => {
   const [copied, setCopied] = useState(false);
-  const [pdfNotice, setPdfNotice] = useState<{ ok: boolean; message: string } | null>(null);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
+  const [notice, setNotice] = useState<{
+    kind: 'pdf' | 'xlsx';
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
+  const [showSignOffModal, setShowSignOffModal] = useState(false);
+  const [nextDraftSeq, setNextDraftSeq] = useState(2);
+  const [signers, setSigners] = useState<SignerDraft[]>([]);
+
+  useEffect(() => {
+    if (!showSignOffModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowSignOffModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSignOffModal]);
 
   const summaryText = useMemo(
     () =>
@@ -68,24 +108,39 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
     }
   };
 
-  const handleDownloadCsv = () => {
-    const csv = buildFarmerSeasonCsv(block, seasonNumber, seasonHarvests, seasonCashbook);
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const safeName = block.block_name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, '');
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `laporan_${safeName || 'petak'}_mt${seasonNumber}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const handleDownloadXlsx = async () => {
+    if (exportingXlsx) return;
+    setExportingXlsx(true);
+    try {
+      const res = await downloadFarmerSeasonXlsx({
+        block,
+        seasonNumber,
+        hstDays,
+        phaseLabel,
+        metrics,
+        economics,
+        seasonHarvests,
+        seasonCashbook,
+      });
+      if (res.ok) {
+        setNotice({
+          kind: 'xlsx',
+          ok: true,
+          message: `Excel (.xlsx) terunduh: ${res.filename}`,
+        });
+        setTimeout(() => setNotice(null), 4500);
+      } else {
+        setNotice({ kind: 'xlsx', ok: false, message: res.error });
+      }
+    } finally {
+      setExportingXlsx(false);
+    }
   };
 
-  const handleDownloadPdf = () => {
+  const executePdfDownload = (signOff?: PdfSignatory[]) => {
+    const validSignOff = (signOff ?? []).filter(
+      (s) => (s.name ?? '').trim().length > 0 || (s.role ?? '').trim().length > 0
+    );
     const res = downloadFarmerSeasonPdf({
       block,
       seasonNumber,
@@ -95,14 +150,61 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
       economics,
       seasonHarvests,
       seasonCashbook,
+      signOff: validSignOff.length > 0 ? validSignOff : undefined,
     });
+    setShowSignOffModal(false);
     if (res.ok) {
-      setPdfNotice({ ok: true, message: `PDF terunduh: ${res.filename}` });
-      setTimeout(() => setPdfNotice(null), 4000);
+      const info =
+        validSignOff.length > 0
+          ? `PDF terunduh (${validSignOff.length} penanda tangan): ${res.filename}`
+          : `PDF terunduh (tanpa pengesahan): ${res.filename}`;
+      setNotice({ kind: 'pdf', ok: true, message: info });
+      setTimeout(() => setNotice(null), 4500);
     } else {
-      setPdfNotice({ ok: false, message: res.error });
+      setNotice({ kind: 'pdf', ok: false, message: res.error });
     }
   };
+
+  const handleOpenPdfModal = () => {
+    setSigners([createSignerDraft(1)]);
+    setNextDraftSeq(2);
+    setShowSignOffModal(true);
+  };
+
+  const handleAddSigner = () => {
+    setSigners((prev) => [...prev, createSignerDraft(nextDraftSeq)]);
+    setNextDraftSeq((n) => n + 1);
+  };
+
+  const handleUpdateSigner = (id: string, field: 'name' | 'role', value: string) => {
+    setSigners((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
+    );
+  };
+
+  const handleRemoveSigner = (id: string) => {
+    setSigners((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const filledSigners = useMemo(
+    () =>
+      signers
+        .map((s) => ({ name: s.name.trim(), role: s.role.trim() }))
+        .filter((s) => s.name.length > 0 || s.role.length > 0),
+    [signers]
+  );
+
+  const handleSubmitPdfSignOff = (e: React.FormEvent) => {
+    e.preventDefault();
+    executePdfDownload(filledSigners);
+  };
+
+  const previewGridCols =
+    filledSigners.length === 1
+      ? 'grid-cols-1 max-w-[220px] mx-auto'
+      : filledSigners.length === 2
+        ? 'grid-cols-2'
+        : 'grid-cols-2 sm:grid-cols-3';
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -115,17 +217,17 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
               Laporan &amp; Ekspor MT {seasonNumber}
             </div>
             <div className="hidden sm:block text-xs text-[#57534E] dark:text-[#A4B2A6]">
-              Unduh PDF siap cetak, salin ringkasan WA, atau ekspor CSV.
+              Unduh PDF eksekutif bergrafik, salin ringkasan WA, atau ekspor Excel (.xlsx).
             </div>
           </div>
 
           <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
-              onClick={handleDownloadPdf}
+              onClick={handleOpenPdfModal}
               className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl border border-[#1C5D24]/35 dark:border-[#2C5B35] bg-[#EEF4EA] dark:bg-[#142618] hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
-              {pdfNotice?.ok ? (
+              {notice?.kind === 'pdf' && notice.ok ? (
                 <>
                   <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>PDF OK</span>
@@ -133,7 +235,8 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
               ) : (
                 <>
                   <FileDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Unduh PDF</span>
+                  <span className="sm:hidden">PDF</span>
+                  <span className="hidden sm:inline">Unduh PDF</span>
                 </>
               )}
             </button>
@@ -159,29 +262,45 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
 
             <button
               type="button"
-              onClick={handleDownloadCsv}
-              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
+              onClick={handleDownloadXlsx}
+              disabled={exportingXlsx}
+              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-65 text-white text-xs font-bold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
-              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>CSV</span>
+              {exportingXlsx ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  <span>Proses...</span>
+                </>
+              ) : notice?.kind === 'xlsx' && notice.ok ? (
+                <>
+                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>XLSX OK</span>
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">Excel</span>
+                  <span className="hidden sm:inline">Excel (.xlsx)</span>
+                </>
+              )}
             </button>
           </div>
         </div>
 
-        {pdfNotice && (
+        {notice && (
           <div
             role="status"
             className={`rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 ${
-              pdfNotice.ok
+              notice.ok
                 ? 'bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
                 : 'bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/30 dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
             }`}
           >
-            <span className="truncate">{pdfNotice.message}</span>
+            <span className="truncate">{notice.message}</span>
             <button
               type="button"
-              onClick={() => setPdfNotice(null)}
-              aria-label="Tutup pemberitahuan PDF"
+              onClick={() => setNotice(null)}
+              aria-label="Tutup pemberitahuan unduhan"
               className="p-0.5 shrink-0"
             >
               <X className="w-3.5 h-3.5" />
@@ -214,6 +333,196 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
           </div>
         )}
       </div>
+
+      {/* Optional Dynamic PDF Sign-Off Modal (1 to unlimited signatories; omitted if empty) */}
+      {showSignOffModal && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4"
+          onClick={() => setShowSignOffModal(false)}
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pdf-signoff-title"
+            className="w-full max-w-xl rounded-2xl border border-[#D6D2C5] dark:border-[#2E3C31] bg-white dark:bg-[#161D17] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#E5E2D9] dark:border-[#27332A] bg-[#F7FAF6] dark:bg-[#131A14] shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <PenLine className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <h2
+                    id="pdf-signoff-title"
+                    className="text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] truncate"
+                  >
+                    Pengesahan Laporan PDF
+                  </h2>
+                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-[#EEF4EA] dark:bg-[#1C3320] text-[#1C5D24] dark:text-[#6EE07E] border border-[#1C5D24]/20 shrink-0">
+                    Opsional
+                  </span>
+                </div>
+                <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-1">
+                  Tambahkan satu atau beberapa penanda tangan jika diperlukan. Jika dibiarkan kosong, bagian pengesahan tidak akan muncul di PDF.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSignOffModal(false)}
+                aria-label="Tutup form pengesahan PDF"
+                className="p-1.5 rounded-lg text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#E5E2D9]/60 dark:hover:bg-[#243027] shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSubmitPdfSignOff}
+              className="flex flex-col min-h-0 flex-1 overflow-hidden"
+            >
+              <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1">
+                {/* Dynamic Signatories List */}
+                <div className="space-y-2.5">
+                  {signers.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#CBD5CB] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#121813] p-4 text-center text-xs text-[#57534E] dark:text-[#A4B2A6]">
+                      Belum ada penanda tangan. Klik tombol tambah di bawah jika ingin menyertakan kolom pengesahan.
+                    </div>
+                  ) : (
+                    signers.map((signer, index) => (
+                      <div
+                        key={signer.id}
+                        className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#121813] p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#1C5D24] dark:text-[#6EE07E]">
+                            Penanda Tangan #{index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSigner(signer.id)}
+                            aria-label={`Hapus penanda tangan ${index + 1}`}
+                            className="p-1 rounded-lg text-[#78716C] hover:text-[#9B2226] hover:bg-[#FDECEC] dark:text-[#8FA091] dark:hover:text-[#FCA5A5] dark:hover:bg-[#2E1517] transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <label
+                              htmlFor={`signer-name-${signer.id}`}
+                              className="block text-[11px] font-semibold text-[#141815] dark:text-[#E2EAE3]"
+                            >
+                              Nama
+                            </label>
+                            <input
+                              id={`signer-name-${signer.id}`}
+                              type="text"
+                              maxLength={80}
+                              value={signer.name}
+                              onChange={(e) =>
+                                handleUpdateSigner(signer.id, 'name', e.target.value)
+                              }
+                              placeholder={
+                                index === 0
+                                  ? `Contoh: ${block.farmer_name}`
+                                  : 'Contoh: Nama Lengkap'
+                              }
+                              className="w-full h-9 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] px-2.5 text-xs text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#8E8A80] dark:placeholder:text-[#6E7D70] focus:outline-none focus:ring-2 focus:ring-[#1C5D24]/40"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label
+                              htmlFor={`signer-role-${signer.id}`}
+                              className="block text-[11px] font-semibold text-[#141815] dark:text-[#E2EAE3]"
+                            >
+                              Peran / Jabatan
+                            </label>
+                            <input
+                              id={`signer-role-${signer.id}`}
+                              type="text"
+                              maxLength={80}
+                              value={signer.role}
+                              onChange={(e) =>
+                                handleUpdateSigner(signer.id, 'role', e.target.value)
+                              }
+                              placeholder={
+                                index === 0
+                                  ? 'Contoh: Petani Pengelola'
+                                  : 'Contoh: Pendamping / Peneliti'
+                              }
+                              className="w-full h-9 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] px-2.5 text-xs text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#8E8A80] dark:placeholder:text-[#6E7D70] focus:outline-none focus:ring-2 focus:ring-[#1C5D24]/40"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleAddSigner}
+                    className="w-full h-9 rounded-xl border border-dashed border-[#1C5D24]/50 dark:border-[#3C6E45] bg-[#EEF4EA]/60 dark:bg-[#142618]/70 hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Tambah Penanda Tangan</span>
+                  </button>
+                </div>
+
+                {/* Live Signature Preview */}
+                {filledSigners.length > 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#CBD5CB] dark:border-[#344438] bg-[#F8FAF7] dark:bg-[#101611] px-3 py-2.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wide text-[#64748B] dark:text-[#8FA091] mb-3">
+                      <span>Pratinjau Pengesahan ({filledSigners.length} TTD)</span>
+                      <span>{todayStr}</span>
+                    </div>
+                    <div className={`grid gap-x-3 gap-y-4 text-center ${previewGridCols}`}>
+                      {filledSigners.map((signer, idx) => (
+                        <div key={`prev-${idx}`} className="min-w-0">
+                          <div className="border-t border-[#94A3B8] dark:border-[#4B5E4F] mx-2 pt-1.5 text-xs font-bold text-[#141815] dark:text-[#F1F5F1] truncate">
+                            {signer.name || '\u00A0'}
+                          </div>
+                          {signer.role && (
+                            <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] truncate">
+                              {signer.role}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#121813] border border-[#E5E2D9] dark:border-[#27332A] px-3 py-2 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                    Kosong — PDF akan diunduh <strong className="text-[#141815] dark:text-[#F1F5F1]">tanpa</strong> bagian Pengesahan Laporan Musim Tanam.
+                  </div>
+                )}
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-[#E5E2D9] dark:border-[#27332A] bg-[#F7FAF6] dark:bg-[#131A14] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => executePdfDownload([])}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F1EFE9] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap transition-colors"
+                >
+                  Unduh Tanpa Pengesahan
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  <FileDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {filledSigners.length > 0
+                      ? `Unduh PDF (${filledSigners.length} TTD)`
+                      : 'Unduh PDF'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Dedicated Print-Only Formal Season Report */}
       <article className="hidden print:block bg-white text-[#141815] p-2 space-y-4">

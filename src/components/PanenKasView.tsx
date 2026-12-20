@@ -25,6 +25,7 @@ import type {
 import {
   buildMonthlyChartData,
   computeBlockMetrics,
+  EXPENSE_CATEGORY_LABELS,
   formatIdr,
   getActiveSeasonNumber,
   getRecordSeason,
@@ -60,17 +61,6 @@ interface PanenKasViewProps {
   onDeleteCashEntry?: (entryId: string) => void;
   onRequestResearcherAccess?: () => void;
 }
-
-const EXPENSE_CATEGORY_LABELS: Record<Exclude<CashbookCategory, 'harvest'>, string> = {
-  seed: 'Pembelian Benih & Olah Tanah',
-  fertilizer: 'Pembelian Pupuk',
-  fertilizer_labor: 'Upah Tugal / Tabur Pupuk',
-  pesticide: 'Pestisida / Pengendalian OPT',
-  harvest_labor: 'Upah Panen & Kupas',
-  drying_shelling: 'Biaya Pipil & Penjemuran (KA 14%)',
-  transport: 'Angkut Hasil Panen',
-  maintenance: 'Penyiangan Gulma / Pengairan',
-};
 
 export const PanenKasView: React.FC<PanenKasViewProps> = ({
   block,
