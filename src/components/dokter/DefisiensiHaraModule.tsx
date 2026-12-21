@@ -262,14 +262,14 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
   return (
     <div className="space-y-4">
       {/* Compact Top Bar: Mode Switch */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] rounded-2xl px-4 py-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-tp-surface border border-tp-border rounded-2xl px-4 py-3">
         <div className="min-w-0">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#FBBF24]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-tp-accent-icon">
             {isExpert
               ? 'Diagnosis Hara · 7 Unsur Utama Jagung'
               : 'Cek Daun Jagung · 7 Tanda Kurang Pupuk'}
           </div>
-          <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5">
+          <p className="text-xs text-tp-muted mt-0.5">
             {isExpert
               ? 'Pilih unsur di kiri untuk checklist bertahap, pembeda wajib & dosis koreksi.'
               : 'Pilih gambar daun yang paling mirip untuk cek tanda dan nama pupuk di kios.'}
@@ -279,7 +279,7 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
         <div
           role="group"
           aria-label="Mode tampilan defisiensi hara"
-          className="inline-grid grid-cols-2 bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] rounded-xl p-0.5 gap-0.5 shrink-0 self-start sm:self-auto"
+          className="inline-grid grid-cols-2 bg-tp-note border border-tp-border rounded-xl p-0.5 gap-0.5 shrink-0 self-start sm:self-auto"
         >
           <button
             type="button"
@@ -287,8 +287,8 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
             aria-pressed={mode === 'simple'}
             className={`min-h-[36px] px-3 text-xs font-bold rounded-lg whitespace-nowrap transition-colors ${
               mode === 'simple'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#E5E2D9]/60 dark:hover:bg-[#243027]'
+                ? 'bg-tp-primary text-white'
+                : 'text-tp-muted hover:bg-tp-border/60'
             }`}
           >
             Sederhana
@@ -299,8 +299,8 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
             aria-pressed={mode === 'expert'}
             className={`min-h-[36px] px-3 text-xs font-bold rounded-lg whitespace-nowrap transition-colors ${
               mode === 'expert'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#E5E2D9]/60 dark:hover:bg-[#243027]'
+                ? 'bg-tp-primary text-white'
+                : 'text-tp-muted hover:bg-tp-border/60'
             }`}
           >
             Pakar
@@ -314,10 +314,10 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
         <div className="lg:col-span-4 space-y-4">
           <section
             aria-label="Kartu Gejala Defisiensi Hara"
-            className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden"
+            className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden"
           >
-            <div className="p-3.5 border-b border-[#E5E2D9] dark:border-[#27332A]">
-              <h2 className="text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+            <div className="p-3.5 border-b border-tp-border">
+              <h2 className="text-sm font-extrabold text-tp-ink">
                 {isExpert
                   ? `Kartu Gejala Defisiensi Hara (${nutrientEntries.length})`
                   : `Pilih Gejala Kurang Pupuk (${nutrientEntries.length})`}
@@ -336,26 +336,26 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                     aria-pressed={selected}
                     className={`w-full text-left p-2 rounded-xl border flex items-center gap-2.5 transition-colors ${
                       selected
-                        ? 'bg-[#EEF5E9] dark:bg-[#142618] border-[#1C5D24] dark:border-[#6EE07E]'
-                        : 'bg-transparent border-transparent hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                        ? 'bg-tp-primary-soft border-tp-primary-text'
+                        : 'bg-transparent border-transparent hover:bg-tp-note'
                     }`}
                   >
                     <DiagnosticImage
                       src={entry.img}
                       diagramId={entry.diagramId}
                       alt=""
-                      className={`w-11 h-11 rounded-lg object-cover shrink-0 border border-[#E5E2D9] dark:border-[#27332A] ${entry.imgPositionClass ?? 'object-center'}`}
+                      className={`w-11 h-11 rounded-lg object-cover shrink-0 border border-tp-border ${entry.imgPositionClass ?? 'object-center'}`}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-extrabold text-[#141815] dark:text-[#F1F5F1] truncate">
+                      <div className="text-xs font-extrabold text-tp-ink truncate">
                         {entry.name}
                       </div>
-                      <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] truncate">
+                      <div className="text-[11px] text-tp-muted truncate">
                         Hara {id} · {entry.position}
                       </div>
                     </div>
                     {count > 0 && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#1C5D24] dark:bg-[#237A30] text-white tabular-nums shrink-0">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-tp-primary text-white tabular-nums shrink-0">
                         {count}
                       </span>
                     )}
@@ -368,34 +368,34 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
           {aiScreeningSlot}
 
           {isExpert && (
-            <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+            <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">
               <button
                 type="button"
                 onClick={() => setSamplingOpen((v) => !v)}
                 aria-expanded={samplingOpen}
-                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] transition-colors"
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-tp-note transition-colors"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <FlaskConical className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-                  <span className="text-xs font-extrabold text-[#141815] dark:text-[#F1F5F1] truncate">
+                  <FlaskConical className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-extrabold text-tp-ink truncate">
                     Protokol Uji Daun Tongkol (R1)
                   </span>
                 </div>
                 {samplingOpen ? (
-                  <ChevronUp className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" />
+                  <ChevronUp className="w-4 h-4 text-tp-primary-text shrink-0" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" />
+                  <ChevronDown className="w-4 h-4 text-tp-primary-text shrink-0" />
                 )}
               </button>
               {samplingOpen && (
-                <div className="px-4 pb-4 pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-2">
+                <div className="px-4 pb-4 pt-2 border-t border-tp-border space-y-2">
                   {visibleSamplingSteps.map((st) => (
                     <div key={st.title} className="text-xs space-y-0.5">
-                      <div className="font-bold text-[#1C5D24] dark:text-[#6EE07E]">{st.title}</div>
-                      <p className="text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">{st.detail}</p>
+                      <div className="font-bold text-tp-primary-text">{st.title}</div>
+                      <p className="text-tp-muted leading-relaxed">{st.detail}</p>
                     </div>
                   ))}
-                  <div className="p-2.5 rounded-lg bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/25 text-[11px] text-[#9B2226] dark:text-[#FCA5A5] flex items-start gap-1.5">
+                  <div className="p-2.5 rounded-lg bg-tp-danger-soft border border-tp-danger-border text-[11px] text-tp-danger-text flex items-start gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>Margin aman Boron sangat sempit; jangan campur kering ZnSO₄ dengan Urea/Dolomit.</span>
                   </div>
@@ -406,32 +406,32 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
         </div>
 
         {/* Right Column: Single Active Nutrient Detail Card */}
-        <article className="lg:col-span-8 bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-4">
+        <article className="lg:col-span-8 bg-tp-surface rounded-2xl border border-tp-border p-4 sm:p-5 space-y-4">
           {/* Header Split */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[#E5E2D9] dark:border-[#27332A]">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-tp-border">
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-mono font-extrabold px-2 py-0.5 rounded-md bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] text-[#1C5D24] dark:text-[#6EE07E]">
+                <span className="font-mono font-extrabold px-2 py-0.5 rounded-md bg-tp-note border border-tp-border text-tp-primary-text">
                   Hara {activeId}
                 </span>
-                <span className="font-semibold text-[#1C5D24] dark:text-[#6EE07E]">
+                <span className="font-semibold text-tp-primary-text">
                   {item.position}
                 </span>
               </div>
 
-              <h3 className="text-lg sm:text-xl font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+              <h3 className="text-lg sm:text-xl font-extrabold text-tp-ink leading-snug">
                 {item.name}
               </h3>
 
-              <p className="text-xs sm:text-sm text-[#141815]/90 dark:text-[#D5DFD6] leading-relaxed">
+              <p className="text-xs sm:text-sm text-tp-ink/90 leading-relaxed">
                 <strong>Tanda utama:</strong> {item.sign}
               </p>
 
-              <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+              <p className="text-xs text-tp-muted leading-relaxed">
                 <strong>Pembeda wajib:</strong> {item.diff}
               </p>
 
-              <p className="text-xs font-semibold text-[#B45309] dark:text-[#FBBF24]">
+              <p className="text-xs font-semibold text-tp-accent-icon">
                 {item.critical}
               </p>
             </div>
@@ -440,7 +440,7 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setZoomHaraId(activeId)}
-                className="group relative block w-full overflow-hidden rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#131914] text-left"
+                className="group relative block w-full overflow-hidden rounded-xl border border-tp-border-strong bg-tp-note text-left"
                 aria-label={`Perbesar foto ${item.name}`}
               >
                 <DiagnosticImage
@@ -458,12 +458,12 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
           </div>
 
           {/* Box 1: Diagnosis Bertahap */}
-          <div className="rounded-xl bg-[#FAFAF7] dark:bg-[#101611] border border-[#E5E2D9] dark:border-[#27332A] p-3.5 sm:p-4 space-y-3">
+          <div className="rounded-xl bg-tp-canvas border border-tp-border p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+              <h4 className="text-sm font-extrabold text-tp-ink">
                 {isExpert ? '1. Diagnosis Bertahap & Cek Red Flag' : '1. Periksa Tanda di Kebun'}
               </h4>
-              <span className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+              <span className="text-[11px] font-semibold text-tp-muted">
                 {isExpert
                   ? `Indeks: ${evalResult.score}/${evalResult.threshold}`
                   : `Tercentang: ${checkedIndices.length} tanda`}
@@ -480,9 +480,9 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                     className={`flex items-start gap-2.5 min-h-[42px] px-3 py-2 rounded-xl border cursor-pointer transition-colors ${
                       isChecked
                         ? chk.red
-                          ? 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E]'
-                          : 'bg-[#EEF5E9] dark:bg-[#142618] border-[#1C5D24] dark:border-[#6EE07E]'
-                        : 'bg-white dark:bg-[#161D17] border-[#E5E2D9] dark:border-[#27332A] hover:border-[#B45309]/50'
+                          ? 'bg-tp-danger-soft border-tp-danger-border'
+                          : 'bg-tp-primary-soft border-tp-primary-text'
+                        : 'bg-tp-surface border-tp-border hover:border-tp-accent-border'
                     }`}
                   >
                     <input
@@ -490,19 +490,19 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                       checked={isChecked}
                       onChange={() => handleToggleCheck(activeId, origIndex)}
                       className={`w-4 h-4 mt-0.5 shrink-0 ${
-                        chk.red ? 'accent-[#9B2226]' : 'accent-[#1C5D24]'
+                        chk.red ? 'accent-tp-danger' : 'accent-tp-primary'
                       }`}
                     />
-                    <span className="text-xs sm:text-sm text-[#141815] dark:text-[#F1F5F1] leading-snug min-w-0 flex-1 break-words">
+                    <span className="text-xs sm:text-sm text-tp-ink leading-snug min-w-0 flex-1 break-words">
                       <span className="font-semibold">{chk.t}</span>
                       {chk.red && (
-                        <span className="ml-1.5 text-[10px] font-bold text-[#9B2226] dark:text-[#FCA5A5]">
+                        <span className="ml-1.5 text-[10px] font-bold text-tp-danger-text">
                           (Red Flag)
                         </span>
                       )}
                     </span>
                     {isExpert && !chk.red && (
-                      <span className="text-[11px] font-mono font-bold text-[#57534E] dark:text-[#A4B2A6] shrink-0 tabular-nums">
+                      <span className="text-[11px] font-mono font-bold text-tp-muted shrink-0 tabular-nums">
                         +{chk.w}
                       </span>
                     )}
@@ -516,10 +516,10 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
               aria-live="polite"
               className={`p-3 rounded-xl border flex items-start gap-2.5 text-xs ${
                 evalResult.tier === 'high'
-                  ? 'bg-[#EEF5E9] dark:bg-[#142618] border-[#1C5D24] dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
+                  ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
                   : evalResult.tier === 'mid'
-                    ? 'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#D97706] dark:border-[#785315] text-[#92400E] dark:text-[#FCD34D]'
-                    : 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
+                    ? 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
+                    : 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
               }`}
             >
               {evalResult.treatmentUnlocked ? (
@@ -537,27 +537,27 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
           </div>
 
           {/* Box 2: Tindakan Koreksi & Field Log */}
-          <div className="rounded-xl bg-[#FAFAF7] dark:bg-[#101611] border border-[#E5E2D9] dark:border-[#27332A] p-3.5 sm:p-4 space-y-3">
-            <h4 className="text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+          <div className="rounded-xl bg-tp-canvas border border-tp-border p-3.5 sm:p-4 space-y-3">
+            <h4 className="text-sm font-extrabold text-tp-ink">
               {isExpert ? '2. Tindakan Koreksi Hara & Catatan Lapangan' : '2. Cara Penanganan & Simpan Catatan'}
             </h4>
 
-            <div className="p-3 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] text-xs space-y-1.5">
+            <div className="p-3 rounded-xl bg-tp-surface border border-tp-border text-xs space-y-1.5">
               <div>
-                <strong className="text-[#141815] dark:text-[#F1F5F1]">
+                <strong className="text-tp-ink">
                   {isExpert ? 'Tindakan agronomi aman:' : 'Cara penanganan aman:'}
                 </strong>{' '}
-                <span className="text-[#57534E] dark:text-[#A4B2A6]">{item.action}</span>
+                <span className="text-tp-muted">{item.action}</span>
               </div>
               {isExpert && (
                 <>
                   <div>
-                    <strong className="text-[#141815] dark:text-[#F1F5F1]">Sampling &amp; BWD/PUTK:</strong>{' '}
-                    <span className="text-[#57534E] dark:text-[#A4B2A6]">{item.sampling}</span>
+                    <strong className="text-tp-ink">Sampling &amp; BWD/PUTK:</strong>{' '}
+                    <span className="text-tp-muted">{item.sampling}</span>
                   </div>
-                  <div className="text-[#57534E] dark:text-[#A4B2A6]">
-                    <strong className="text-[#141815] dark:text-[#F1F5F1]">Mobilitas:</strong> {item.mobility} ·{' '}
-                    <strong className="text-[#141815] dark:text-[#F1F5F1]">Catatan:</strong> {item.expertExtra}
+                  <div className="text-tp-muted">
+                    <strong className="text-tp-ink">Mobilitas:</strong> {item.mobility} ·{' '}
+                    <strong className="text-tp-ink">Catatan:</strong> {item.expertExtra}
                   </div>
                 </>
               )}
@@ -593,8 +593,8 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                   disabled={gpsLoadingId === activeId}
                   className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 max-w-full transition-colors ${
                     hasGps
-                      ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] text-white'
-                      : 'bg-white dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#F4F3EE]'
+                      ? 'bg-tp-primary border-tp-primary text-white'
+                      : 'bg-tp-surface border-tp-border-strong text-tp-ink hover:bg-tp-note'
                   }`}
                 >
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -607,7 +607,7 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                   </span>
                 </button>
 
-                <label className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 cursor-pointer transition-colors">
+                <label className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note text-xs font-bold text-tp-ink flex items-center gap-1.5 cursor-pointer transition-colors">
                   <Camera className="w-3.5 h-3.5 shrink-0" />
                   <span>{localPhoto ? 'Ganti Foto Daun' : 'Foto Bukti'}</span>
                   <input
@@ -624,7 +624,7 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                 <button
                   type="button"
                   onClick={onCrossCheckOpt}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 transition-colors"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note text-xs font-bold text-tp-ink flex items-center gap-1.5 transition-colors"
                 >
                   <span>{isExpert ? 'Cek Silang OPT' : 'Cek Hama'}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -632,27 +632,27 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
               </div>
 
               {gpsNotice && (
-                <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">{gpsNotice}</p>
+                <p className="text-[11px] text-tp-muted">{gpsNotice}</p>
               )}
               {photoError && (
-                <p className="text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5]">{photoError}</p>
+                <p className="text-xs font-semibold text-tp-danger-text">{photoError}</p>
               )}
 
               {isValidFieldPhotoUrl(localPhoto) && (
-                <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A]">
+                <div className="flex items-center gap-2.5 p-2 rounded-xl bg-tp-surface border border-tp-border">
                   <img
                     src={localPhoto}
                     alt={`Foto bukti lapangan hara ${activeId}`}
-                    className="w-12 h-12 object-cover rounded-lg border border-[#D6D2C5] dark:border-[#344438] shrink-0"
+                    className="w-12 h-12 object-cover rounded-lg border border-tp-border-strong shrink-0"
                   />
-                  <div className="min-w-0 flex-1 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                  <div className="min-w-0 flex-1 text-[11px] text-tp-muted">
                     Foto bukti tersimpan aman di HP ini.
                   </div>
                   <button
                     type="button"
                     onClick={() => handleRemovePhoto(activeId)}
                     aria-label={`Hapus foto bukti hara ${activeId}`}
-                    className="min-h-[32px] min-w-[32px] rounded-lg border border-[#E5E2D9] dark:border-[#27332A] hover:bg-[#FDECEC] text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center shrink-0"
+                    className="min-h-[32px] min-w-[32px] rounded-lg border border-tp-border hover:bg-tp-danger-soft text-tp-danger-text flex items-center justify-center shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -669,13 +669,13 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                       ? `Catatan lapangan (mis. BWD skor 3,1 di baris tengah)`
                       : `Catatan singkat kebun (cth: daun bawah kuning di sisi timur)`
                   }
-                  className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-xs"
+                  className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => handleSaveToFieldLog(activeId)}
                   disabled={checkedIndices.length === 0}
-                  className="min-h-[42px] px-4 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  className="min-h-[42px] px-4 rounded-xl bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
                 >
                   <CalendarClock className="w-4 h-4 shrink-0" />
                   <span>Simpan ke Field Log</span>
@@ -683,7 +683,7 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
               </div>
 
               {savedMsg && (
-                <div className="p-2.5 rounded-xl bg-[#EEF5E9] dark:bg-[#142618] border border-[#1C5D24]/35 dark:border-[#2C5B35] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-2">
+                <div className="p-2.5 rounded-xl bg-tp-primary-soft border border-tp-primary-border text-xs font-bold text-tp-primary-text flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{savedMsg}</span>
                 </div>
@@ -694,42 +694,42 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
       </div>
 
       {/* Compact Collapsible Tabbed Guide: Pupuk Semprot Daun ("Nutrisi") */}
-      <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+      <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">
         <button
           type="button"
           onClick={() => setFoliarExpanded((v) => !v)}
           aria-expanded={foliarExpanded}
-          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] transition-colors"
+          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-tp-note transition-colors"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Droplets className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+            <Droplets className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1] truncate">
+              <div className="text-xs sm:text-sm font-extrabold text-tp-ink truncate">
                 {isExpert
                   ? 'Panduan Pupuk Semprot Daun (Foliar) & Biostimulan'
                   : 'Perlukah Semprot Pupuk Daun ("Nutrisi") pada Jagung?'}
               </div>
-              <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] truncate">
+              <p className="text-[11px] text-tp-muted truncate">
                 {FOLIAR_NUTRITION_GUIDE.summaryVerdict}
               </p>
             </div>
           </div>
           {foliarExpanded ? (
-            <ChevronUp className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" />
+            <ChevronUp className="w-4 h-4 text-tp-primary-text shrink-0" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" />
+            <ChevronDown className="w-4 h-4 text-tp-primary-text shrink-0" />
           )}
         </button>
 
         {foliarExpanded && (
-          <div className="px-4 pb-4 pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#101611] space-y-3">
-            <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+          <div className="px-4 pb-4 pt-2 border-t border-tp-border bg-tp-canvas space-y-3">
+            <p className="text-xs text-tp-muted leading-relaxed">
               {FOLIAR_NUTRITION_GUIDE.coreFunction}
             </p>
             <div
               role="tablist"
               aria-label="Bagian panduan pupuk semprot daun"
-              className="grid grid-cols-3 bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] rounded-xl p-1 gap-1"
+              className="grid grid-cols-3 bg-tp-surface border border-tp-border rounded-xl p-1 gap-1"
             >
               {(
                 [
@@ -746,8 +746,8 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                   onClick={() => setFoliarTab(tab.id)}
                   className={`min-h-[36px] px-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
                     foliarTab === tab.id
-                      ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                      : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE]'
+                      ? 'bg-tp-primary text-white'
+                      : 'text-tp-muted hover:bg-tp-note'
                   }`}
                 >
                   {tab.label}
@@ -757,23 +757,23 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
 
             {foliarTab === 'kapan' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-white dark:bg-[#161D17] border border-[#1C5D24]/30 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                <div className="p-3 rounded-xl bg-tp-surface border border-tp-primary-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-tp-primary-text">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
                     <span>Kapan Bermanfaat Dipakai</span>
                   </div>
-                  <ul className="list-disc pl-4 space-y-1 text-[#57534E] dark:text-[#A4B2A6]">
+                  <ul className="list-disc pl-4 space-y-1 text-tp-muted">
                     {FOLIAR_NUTRITION_GUIDE.whenRecommended.map((p, i) => (
                       <li key={i}>{p}</li>
                     ))}
                   </ul>
                 </div>
-                <div className="p-3 rounded-xl bg-white dark:bg-[#161D17] border border-[#9B2226]/30 space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-[#9B2226] dark:text-[#FCA5A5]">
+                <div className="p-3 rounded-xl bg-tp-surface border border-tp-danger-border space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-extrabold text-tp-danger-text">
                     <XCircle className="w-4 h-4 shrink-0" />
                     <span>Kapan Tidak Perlu</span>
                   </div>
-                  <ul className="list-disc pl-4 space-y-1 text-[#57534E] dark:text-[#A4B2A6]">
+                  <ul className="list-disc pl-4 space-y-1 text-tp-muted">
                     {FOLIAR_NUTRITION_GUIDE.whenNotNeeded.map((p, i) => (
                       <li key={i}>{p}</li>
                     ))}
@@ -787,18 +787,18 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                 {FOLIAR_NUTRITION_GUIDE.categories.map((cat) => (
                   <div
                     key={cat.category}
-                    className="p-3 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] space-y-1.5"
+                    className="p-3 rounded-xl bg-tp-surface border border-tp-border space-y-1.5"
                   >
-                    <div className="font-extrabold text-[#141815] dark:text-[#F1F5F1]">{cat.category}</div>
-                    <div className="font-semibold text-[#1C5D24] dark:text-[#6EE07E]">Merek: {cat.examples}</div>
-                    <p className="text-[#57534E] dark:text-[#A4B2A6]">{cat.doseAndPractical}</p>
+                    <div className="font-extrabold text-tp-ink">{cat.category}</div>
+                    <div className="font-semibold text-tp-primary-text">Merek: {cat.examples}</div>
+                    <p className="text-tp-muted">{cat.doseAndPractical}</p>
                   </div>
                 ))}
               </div>
             )}
 
             {foliarTab === 'aturan' && (
-              <ul className="list-disc pl-5 space-y-1 text-xs text-[#78350F] dark:text-[#FCD34D] bg-[#FEF3C7]/60 dark:bg-[#2B200B] border border-[#D97706]/35 rounded-xl p-3">
+              <ul className="list-disc pl-5 space-y-1 text-xs text-tp-accent-text bg-tp-accent-soft/60 border border-tp-accent-border rounded-xl p-3">
                 {FOLIAR_NUTRITION_GUIDE.applicationRules.map((rule, i) => (
                   <li key={i}>{rule}</li>
                 ))}
@@ -810,28 +810,28 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
 
       {/* Collapsible Technical References (Expert mode) */}
       {isExpert && (
-        <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+        <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">
           <button
             type="button"
             onClick={() => setRefsOpen((v) => !v)}
             aria-expanded={refsOpen}
-            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E]"
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-tp-note"
           >
-            <div className="flex items-center gap-2 text-[#141815] dark:text-[#F1F5F1]">
-              <BookOpen className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-tp-ink">
+              <BookOpen className="w-4 h-4 text-tp-primary-text" aria-hidden="true" />
               <span className="text-xs sm:text-sm font-extrabold">Referensi Teknis Agronomi Jagung</span>
             </div>
             {refsOpen ? (
-              <ChevronUp className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E]" />
+              <ChevronUp className="w-4 h-4 text-tp-primary-text" />
             ) : (
-              <ChevronDown className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E]" />
+              <ChevronDown className="w-4 h-4 text-tp-primary-text" />
             )}
           </button>
           {refsOpen && (
-            <ol className="px-4 pb-4 pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] list-decimal list-inside space-y-1.5 text-xs text-[#57534E] dark:text-[#A4B2A6]">
+            <ol className="px-4 pb-4 pt-2 border-t border-tp-border list-decimal list-inside space-y-1.5 text-xs text-tp-muted">
               {DOKTER_JAGUNG_REFERENCES.map((ref, idx) => (
                 <li key={idx} className="leading-relaxed">
-                  <strong className="text-[#141815] dark:text-[#F1F5F1]">
+                  <strong className="text-tp-ink">
                     {ref.source} ({ref.year}):
                   </strong>{' '}
                   {ref.topic}
@@ -852,15 +852,15 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
           onClick={() => setZoomHaraId(null)}
         >
           <div
-            className="bg-white dark:bg-[#161D17] rounded-2xl max-w-2xl w-full overflow-hidden border border-[#E5E2D9] dark:border-[#27332A]"
+            className="bg-tp-surface rounded-2xl max-w-2xl w-full overflow-hidden border border-tp-border"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
+            <div className="px-4 py-3 border-b border-tp-border flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h4 className="text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1] truncate">
+                <h4 className="text-sm font-extrabold text-tp-ink truncate">
                   {zoomedItem.name}
                 </h4>
-                <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] truncate">
+                <p className="text-xs text-tp-muted truncate">
                   Hara {zoomHaraId} · {zoomedItem.position}
                 </p>
               </div>
@@ -868,7 +868,7 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
                 type="button"
                 onClick={() => setZoomHaraId(null)}
                 aria-label="Tutup pratinjau foto"
-                className="min-h-[36px] min-w-[36px] rounded-lg border border-[#D6D2C5] dark:border-[#344438] flex items-center justify-center text-[#141815] dark:text-[#F1F5F1] hover:bg-[#F4F3EE]"
+                className="min-h-[36px] min-w-[36px] rounded-lg border border-tp-border-strong flex items-center justify-center text-tp-ink hover:bg-tp-note"
               >
                 <X className="w-4 h-4" />
               </button>

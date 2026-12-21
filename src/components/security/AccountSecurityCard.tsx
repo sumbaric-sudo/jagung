@@ -334,13 +334,13 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#F4F3EE] dark:bg-[#131914] flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 rounded-xl border border-tp-border bg-tp-note flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-tp-primary-soft border border-tp-primary-border text-tp-primary-text flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+            <div className="text-xs sm:text-sm font-extrabold text-tp-ink">
               {isEnabled
                 ? currentConfig?.preferredMethod === 'face_id'
                   ? 'Keamanan Aktif: Face ID + PIN 4 Digit'
@@ -349,7 +349,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                     : 'Keamanan Aktif: PIN 4 Digit'
                 : 'Kunci Keamanan Aplikasi Belum Aktif'}
             </div>
-            <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-relaxed">
+            <p className="text-xs text-tp-muted mt-0.5 leading-relaxed">
               Lindungi data lahan, hasil panen, dan buku kas Anda dengan PIN 4 digit, Sidik Jari, atau Face ID di perangkat ini.
             </p>
           </div>
@@ -358,7 +358,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
           <button
             type="button"
             onClick={onLockNow}
-            className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[#1C5D24] dark:border-[#2C5B35] bg-white dark:bg-[#1C251E] hover:bg-[#EEF4EA] dark:hover:bg-[#243027] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-1.5 shrink-0 transition-colors"
+            className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-tp-primary-border bg-tp-surface hover:bg-tp-primary-soft text-xs font-bold text-tp-primary-text flex items-center gap-1.5 shrink-0 transition-colors"
           >
             <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Kunci Layar Sekarang</span>
@@ -368,7 +368,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
 
       <form onSubmit={(e) => void handleSaveSecurity(e, false)} noValidate className="space-y-4">
         <div className="space-y-2">
-          <div className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+          <div className="text-xs font-bold text-tp-ink">
             1. Pilih Metode Kunci Utama
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -387,28 +387,28 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                   aria-pressed={isSelected}
                   className={`p-3 rounded-xl border text-left transition-colors flex flex-col gap-1.5 ${
                     isSelected
-                      ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24] dark:border-[#6EE07E] text-[#141815] dark:text-[#F1F5F1]'
-                      : 'bg-white dark:bg-[#1C251E] border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] hover:bg-[#FAFAF7] dark:hover:bg-[#243027]'
+                      ? 'bg-tp-primary-soft border-tp-primary-text text-tp-ink'
+                      : 'bg-tp-surface border-tp-border-strong text-tp-ink hover:bg-tp-note-hover'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <Icon
                       className={`w-5 h-5 shrink-0 ${
                         isSelected
-                          ? 'text-[#1C5D24] dark:text-[#6EE07E]'
-                          : 'text-[#57534E] dark:text-[#A4B2A6]'
+                          ? 'text-tp-primary-text'
+                          : 'text-tp-muted'
                       }`}
                       aria-hidden={true}
                     />
                     {isSelected && (
                       <CheckCircle2
-                        className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0"
+                        className="w-4 h-4 text-tp-primary-text shrink-0"
                         aria-hidden="true"
                       />
                     )}
                   </div>
                   <div className="text-xs sm:text-sm font-extrabold">{opt.title}</div>
-                  <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] leading-snug">
+                  <p className="text-[11px] text-tp-muted leading-snug">
                     {opt.subtitle}
                   </p>
                 </button>
@@ -420,14 +420,14 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
         {(selectedMethod === 'fingerprint' || selectedMethod === 'face_id') &&
           biometricSupport &&
           !biometricSupport.available && (
-            <div className="p-3 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] text-xs text-[#78350F] dark:text-[#FCD34D] leading-relaxed">
+            <div className="p-3 rounded-xl bg-tp-accent-soft border border-tp-accent-border text-xs text-tp-accent-text leading-relaxed">
               <strong>Info Perangkat:</strong> {biometricSupport.reason}
             </div>
           )}
 
-        <div className="p-4 rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] space-y-3">
+        <div className="p-4 rounded-xl border border-tp-border bg-tp-surface space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+            <div className="text-xs font-bold text-tp-ink">
               {selectedMethod === 'pin'
                 ? '2. Buat / Perbarui PIN 4 Digit'
                 : '2. PIN 4 Digit Cadangan (Wajib)'}
@@ -435,14 +435,14 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
             <button
               type="button"
               onClick={() => setShowPinDigits((v) => !v)}
-              className="text-xs font-semibold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center gap-1"
+              className="text-xs font-semibold text-tp-primary-text inline-flex items-center gap-1"
             >
               {showPinDigits ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               <span>{showPinDigits ? 'Sembunyikan' : 'Lihat Angka'}</span>
             </button>
           </div>
 
-          <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+          <p className="text-[11px] text-tp-muted leading-relaxed">
             {isEnabled
               ? 'Kosongkan kolom PIN baru jika hanya ingin mengganti metode kunci atau timer otomatis.'
               : 'PIN disimpan secara terenkripsi (PBKDF2-SHA256) di perangkat Anda dan digunakan saat membuka aplikasi atau cadangan biometrik.'}
@@ -453,7 +453,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
               <div>
                 <label
                   htmlFor="sec-pin-current"
-                  className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1"
+                  className="block text-[11px] font-bold text-tp-ink mb-1"
                 >
                   PIN Aktif Saat Ini
                 </label>
@@ -466,7 +466,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                   placeholder="4 angka"
                   value={currentPin}
                   onChange={(e) => setCurrentPin(sanitizePinInput(e.target.value))}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-sm font-mono font-bold tracking-widest text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-note text-sm font-mono font-bold tracking-widest text-tp-ink"
                 />
               </div>
             )}
@@ -474,7 +474,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
             <div>
               <label
                 htmlFor="sec-pin-new"
-                className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1"
+                className="block text-[11px] font-bold text-tp-ink mb-1"
               >
                 {isEnabled ? 'PIN Baru (4 Digit)' : 'Buat PIN (4 Digit)'}
               </label>
@@ -487,14 +487,14 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                 placeholder="Contoh: 1408"
                 value={newPin}
                 onChange={(e) => setNewPin(sanitizePinInput(e.target.value))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-sm font-mono font-bold tracking-widest text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-note text-sm font-mono font-bold tracking-widest text-tp-ink"
               />
             </div>
 
             <div>
               <label
                 htmlFor="sec-pin-confirm"
-                className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1"
+                className="block text-[11px] font-bold text-tp-ink mb-1"
               >
                 Ulangi PIN (4 Digit)
               </label>
@@ -507,7 +507,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                 placeholder="Ulangi 4 angka"
                 value={confirmPin}
                 onChange={(e) => setConfirmPin(sanitizePinInput(e.target.value))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-sm font-mono font-bold tracking-widest text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-note text-sm font-mono font-bold tracking-widest text-tp-ink"
               />
             </div>
           </div>
@@ -515,7 +515,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
           <div className="pt-1">
             <label
               htmlFor="sec-autolock"
-              className="block text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] mb-1"
+              className="block text-[11px] font-bold text-tp-ink mb-1"
             >
               3. Kunci Layar Otomatis Saat Tidak Dipakai
             </label>
@@ -531,7 +531,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                   setAutoLockMinutes(Number(e.target.value) as AutoLockMinutes);
                 }
               }}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-xs sm:text-sm font-semibold text-tp-ink"
             >
               {AUTO_LOCK_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -544,7 +544,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
               <div className="mt-2 flex items-center gap-2">
                 <label
                   htmlFor="sec-autolock-custom"
-                  className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]"
+                  className="text-[11px] font-semibold text-tp-muted"
                 >
                   Durasi (menit):
                 </label>
@@ -562,9 +562,9 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                       setAutoLockMinutes(clampCustomAutoLockMinutes(n));
                     }
                   }}
-                  className="w-24 min-h-[38px] px-2.5 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-mono font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-24 min-h-[38px] px-2.5 rounded-lg border border-tp-primary-border bg-tp-note text-xs font-mono font-bold tabular-nums text-tp-ink"
                 />
-                <span className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                <span className="text-[11px] text-tp-muted">
                   (aktif: {autoLockMinutes} menit)
                 </span>
               </div>
@@ -575,7 +575,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
         {(errorMsg || lockoutSeconds > 0) && (
           <div
             role="alert"
-            className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5] space-y-2"
+            className="p-3 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-xs font-semibold text-tp-danger-text space-y-2"
           >
             <div className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -590,7 +590,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={(e) => void handleSaveSecurity(e, true)}
-                className="min-h-[36px] px-3 py-1 rounded-lg bg-[#1C5D24] hover:bg-[#2E7D32] text-white text-xs font-bold"
+                className="min-h-[36px] px-3 py-1 rounded-lg bg-tp-primary hover:bg-tp-primary-hover text-white text-xs font-bold"
               >
                 Aktifkan PIN 4 Digit Saja
               </button>
@@ -601,7 +601,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
         {successMsg && (
           <div
             role="status"
-            className="p-3 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/35 dark:border-[#2C5B35] text-xs font-semibold text-[#1C5D24] dark:text-[#6EE07E] flex items-start gap-2"
+            className="p-3 rounded-xl bg-tp-primary-soft border border-tp-primary-border text-xs font-semibold text-tp-primary-text flex items-start gap-2"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{successMsg}</span>
@@ -616,7 +616,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                 setConfirmDisable(true);
                 setErrorMsg('');
               }}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#9B2226]/40 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] text-xs font-bold text-[#9B2226] dark:text-[#FCA5A5] flex items-center gap-1.5"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-tp-danger-border bg-tp-danger-soft text-xs font-bold text-tp-danger-text flex items-center gap-1.5"
             >
               <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Matikan Kunci Keamanan</span>
@@ -626,7 +626,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
           <button
             type="submit"
             disabled={saving || lockoutSeconds > 0}
-            className="ml-auto min-h-[46px] px-5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors"
+            className="ml-auto min-h-[46px] px-5 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-60 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors"
           >
             <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
@@ -647,9 +647,9 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
       {isEnabled && confirmDisable && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] space-y-2.5 text-xs"
+          className="p-3.5 rounded-xl bg-tp-danger-soft border border-tp-danger-border space-y-2.5 text-xs"
         >
-          <div className="font-bold text-[#9B2226] dark:text-[#FCA5A5]">
+          <div className="font-bold text-tp-danger-text">
             Konfirmasi Matikan Kunci Keamanan: masukkan PIN 4 digit Anda.
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -665,7 +665,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
               placeholder="PIN 4 digit"
               value={disablePin}
               onChange={(e) => setDisablePin(sanitizePinInput(e.target.value))}
-              className="w-36 min-h-[40px] px-3 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] font-mono font-bold tracking-widest text-[#141815] dark:text-[#F1F5F1]"
+              className="w-36 min-h-[40px] px-3 rounded-lg border border-tp-border-strong bg-tp-surface font-mono font-bold tracking-widest text-tp-ink"
             />
             <button
               type="button"
@@ -673,7 +673,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
                 setConfirmDisable(false);
                 setDisablePin('');
               }}
-              className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] font-bold text-[#141815] dark:text-[#F1F5F1]"
+              className="min-h-[40px] px-3 py-1.5 rounded-lg border border-tp-border-strong bg-tp-surface font-bold text-tp-ink"
             >
               Batal
             </button>
@@ -681,7 +681,7 @@ export const AccountSecurityCard: React.FC<AccountSecurityCardProps> = ({
               type="button"
               disabled={saving || lockoutSeconds > 0}
               onClick={() => void handleDisableSecurity()}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] disabled:opacity-50 text-white font-bold"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-tp-danger disabled:opacity-50 text-white font-bold"
             >
               Ya, Matikan Kunci
             </button>

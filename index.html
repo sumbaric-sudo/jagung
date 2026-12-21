@@ -32,29 +32,37 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('jagung_pintar_theme');
-          if (saved === 'dark') {
-            document.documentElement.classList.add('dark');
-            document.documentElement.dataset.theme = 'dark';
-            document.documentElement.style.colorScheme = 'dark';
-            var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', '#0E130F');
-          } else {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.dataset.theme = 'light';
-            document.documentElement.style.colorScheme = 'light';
+          var savedTheme = localStorage.getItem('jagung_pintar_theme');
+          var savedMode = localStorage.getItem('jagung_pintar_theme_mode');
+          var theme = savedTheme === 'senja' ? 'senja' : (savedTheme === 'malam' || savedTheme === 'dark') ? 'malam' : 'ladang';
+          var mode = (savedMode === 'light' || savedMode === 'dark')
+            ? savedMode
+            : (savedTheme === 'dark' || savedTheme === 'malam') ? 'dark' : 'light';
+          var isDark = mode === 'dark';
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.dataset.mode = mode;
+          document.documentElement.style.colorScheme = mode;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            var colors = {
+              ladang: { light: '#1C5D24', dark: '#0B130D' },
+              senja: { light: '#9A3B12', dark: '#17100C' },
+              malam: { light: '#0F766E', dark: '#0A1219' }
+            };
+            meta.setAttribute('content', colors[theme][mode]);
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-[#FAFAF7] dark:bg-[#0E130F] text-[#141815] dark:text-[#F1F5F1] antialiased selection:bg-[#1C5D24] dark:selection:bg-[#237A30] selection:text-white transition-colors duration-150">
+  <body class="bg-tp-canvas text-tp-ink antialiased selection:bg-tp-primary selection:text-white transition-colors duration-150">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -4,6 +4,7 @@
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Outfit", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif-editorial: "Fraunces", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --color-canvas: #FAFAF7;
   --color-surface: #FFFFFF;
@@ -21,22 +22,322 @@
   --color-muted: #57534E;
 }
 
-:root {
-  color-scheme: light;
-  --app-canvas: #FAFAF7;
-  --app-ink: #141815;
-  --app-focus: #1C5D24;
-  --app-scrollbar-track: #F4F3EE;
-  --app-scrollbar-thumb: #C8C4B8;
+@theme inline {
+  --color-tp-canvas: var(--tp-canvas);
+  --color-tp-surface: var(--tp-surface);
+  --color-tp-note: var(--tp-note);
+  --color-tp-note-hover: var(--tp-note-hover);
+  --color-tp-border: var(--tp-border);
+  --color-tp-border-strong: var(--tp-border-strong);
+  --color-tp-ink: var(--tp-ink);
+  --color-tp-muted: var(--tp-muted);
+  --color-tp-primary: var(--tp-primary);
+  --color-tp-primary-hover: var(--tp-primary-hover);
+  --color-tp-primary-text: var(--tp-primary-text);
+  --color-tp-primary-soft: var(--tp-primary-soft);
+  --color-tp-primary-soft-hover: var(--tp-primary-soft-hover);
+  --color-tp-primary-border: var(--tp-primary-border);
+  --color-tp-accent: var(--tp-accent);
+  --color-tp-accent-hover: var(--tp-accent-hover);
+  --color-tp-accent-soft: var(--tp-accent-soft);
+  --color-tp-accent-text: var(--tp-accent-text);
+  --color-tp-accent-icon: var(--tp-accent-icon);
+  --color-tp-accent-border: var(--tp-accent-border);
+  --color-tp-danger: var(--tp-danger);
+  --color-tp-danger-soft: var(--tp-danger-soft);
+  --color-tp-danger-border: var(--tp-danger-border);
+  --color-tp-danger-text: var(--tp-danger-text);
 }
 
-.dark {
+/* ============================================================================
+ * 1. PAGI LADANG — Buku Lapangan Presisi (Light & Dark)
+ * ============================================================================ */
+:root,
+:root[data-theme="ladang"],
+:root[data-theme="ladang"][data-mode="light"] {
+  color-scheme: light;
+  --tp-canvas: #FAFAF7;
+  --tp-surface: #FFFFFF;
+  --tp-note: #F4F3EE;
+  --tp-note-hover: #EAE7DE;
+  --tp-border: #E5E2D9;
+  --tp-border-strong: #D6D2C5;
+  --tp-ink: #141815;
+  --tp-muted: #57534E;
+  --tp-primary: #1C5D24;
+  --tp-primary-hover: #2E7D32;
+  --tp-primary-text: #1C5D24;
+  --tp-primary-soft: #EEF4EA;
+  --tp-primary-soft-hover: #E1ECE0;
+  --tp-primary-border: #B8D4B2;
+  --tp-accent: #B45309;
+  --tp-accent-hover: #92400E;
+  --tp-accent-soft: #FEF3C7;
+  --tp-accent-text: #78350F;
+  --tp-accent-icon: #C25E0A;
+  --tp-accent-border: #E5C17B;
+  --tp-danger: #9B2226;
+  --tp-danger-soft: #FDECEC;
+  --tp-danger-border: #E4AAAA;
+  --tp-danger-text: #9B2226;
+
+  --app-canvas: var(--tp-canvas);
+  --app-ink: var(--tp-ink);
+  --app-focus: var(--tp-primary-text);
+  --app-scrollbar-track: #F4F3EE;
+  --app-scrollbar-thumb: #C8C4B8;
+  --app-canvas-pattern: none;
+  --app-canvas-size: 24px 24px;
+  --app-display-font: "Outfit", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --app-card-shadow: 0 1px 2px rgba(20, 24, 21, 0.04);
+}
+
+:root[data-theme="ladang"][data-mode="dark"],
+:root[data-theme="ladang"].dark {
   color-scheme: dark;
-  --app-canvas: #0E130F;
-  --app-ink: #F1F5F1;
-  --app-focus: #6EE07E;
-  --app-scrollbar-track: #141B15;
-  --app-scrollbar-thumb: #314235;
+  --tp-canvas: #0B130D;
+  --tp-surface: #131F16;
+  --tp-note: #0F1A12;
+  --tp-note-hover: #1C2E21;
+  --tp-border: #243829;
+  --tp-border-strong: #324C39;
+  --tp-ink: #EEF5EF;
+  --tp-muted: #9FB5A4;
+  --tp-primary: #15803D;
+  --tp-primary-hover: #166534;
+  --tp-primary-text: #6EE7A0;
+  --tp-primary-soft: #132A1B;
+  --tp-primary-soft-hover: #1B3B26;
+  --tp-primary-border: #2A593A;
+  --tp-accent: #A16207;
+  --tp-accent-hover: #854D0E;
+  --tp-accent-soft: #2A200A;
+  --tp-accent-text: #FDE047;
+  --tp-accent-icon: #FACC15;
+  --tp-accent-border: #715416;
+  --tp-danger: #9B2226;
+  --tp-danger-soft: #2E1517;
+  --tp-danger-border: #7F292E;
+  --tp-danger-text: #FCA5A5;
+
+  --app-scrollbar-track: #0F1A12;
+  --app-scrollbar-thumb: #2D4A35;
+  --app-canvas-pattern: radial-gradient(rgba(110, 231, 160, 0.035) 1px, transparent 1px);
+  --app-card-shadow: none;
+}
+
+/* ============================================================================
+ * 2. PANEN SENJA — Majalah Agro Editorial (Light & Dark)
+ * ============================================================================ */
+:root[data-theme="senja"],
+:root[data-theme="senja"][data-mode="light"] {
+  color-scheme: light;
+  --tp-canvas: #FBF6EE;
+  --tp-surface: #FFFFFF;
+  --tp-note: #F3EBDD;
+  --tp-note-hover: #E9DEC9;
+  --tp-border: #E2D5BF;
+  --tp-border-strong: #CEBC9F;
+  --tp-ink: #241911;
+  --tp-muted: #665240;
+  --tp-primary: #9A3412;
+  --tp-primary-hover: #7C2D12;
+  --tp-primary-text: #9A3412;
+  --tp-primary-soft: #F9EBE1;
+  --tp-primary-soft-hover: #F2DBCA;
+  --tp-primary-border: #DEB89C;
+  --tp-accent: #166534;
+  --tp-accent-hover: #14532D;
+  --tp-accent-soft: #E5F2E9;
+  --tp-accent-text: #14532D;
+  --tp-accent-icon: #166534;
+  --tp-accent-border: #A9D4B6;
+  --tp-danger: #9B1C1C;
+  --tp-danger-soft: #FDE8E8;
+  --tp-danger-border: #E6A9A9;
+  --tp-danger-text: #9B1C1C;
+
+  --app-scrollbar-track: #F3EBDD;
+  --app-scrollbar-thumb: #C8B598;
+  --app-canvas-pattern: none;
+  --app-canvas-size: 24px 24px;
+  --app-display-font: "Fraunces", Georgia, serif;
+  --app-card-shadow: 0 2px 14px -8px rgba(58, 32, 12, 0.14);
+}
+
+:root[data-theme="senja"][data-mode="dark"],
+:root[data-theme="senja"].dark {
+  color-scheme: dark;
+  --tp-canvas: #140F0C;
+  --tp-surface: #1F1713;
+  --tp-note: #1A130F;
+  --tp-note-hover: #2A1F19;
+  --tp-border: #362820;
+  --tp-border-strong: #4D392E;
+  --tp-ink: #FAF2E9;
+  --tp-muted: #C4AF9C;
+  --tp-primary: #C2410C;
+  --tp-primary-hover: #9A3412;
+  --tp-primary-text: #FDBA74;
+  --tp-primary-soft: #2E1A11;
+  --tp-primary-soft-hover: #3D2317;
+  --tp-primary-border: #69361F;
+  --tp-accent: #0F766E;
+  --tp-accent-hover: #115E59;
+  --tp-accent-soft: #102824;
+  --tp-accent-text: #6EE7B7;
+  --tp-accent-icon: #34D399;
+  --tp-accent-border: #1F594C;
+  --tp-danger: #9B1C1C;
+  --tp-danger-soft: #321414;
+  --tp-danger-border: #7F2626;
+  --tp-danger-text: #FCA5A5;
+
+  --app-scrollbar-track: #1A130F;
+  --app-scrollbar-thumb: #563E31;
+  --app-canvas-pattern: none;
+  --app-canvas-size: 24px 24px;
+  --app-display-font: "Fraunces", Georgia, serif;
+  --app-card-shadow: 0 8px 28px -18px rgba(0, 0, 0, 0.72);
+}
+
+/* ============================================================================
+ * 3. RADAR MALAM — Komando Agronomi Futuristik (Light Lab & Dark Obsidian)
+ * ============================================================================ */
+:root[data-theme="malam"][data-mode="light"] {
+  color-scheme: light;
+  --tp-canvas: #F1F6F9;
+  --tp-surface: #FFFFFF;
+  --tp-note: #E6EEF3;
+  --tp-note-hover: #D8E4EC;
+  --tp-border: #C9D8E3;
+  --tp-border-strong: #A7BECE;
+  --tp-ink: #0D1C26;
+  --tp-muted: #455D70;
+  --tp-primary: #0F766E;
+  --tp-primary-hover: #115E59;
+  --tp-primary-text: #0F6A63;
+  --tp-primary-soft: #E0F2F1;
+  --tp-primary-soft-hover: #CBE9E6;
+  --tp-primary-border: #99D2CC;
+  --tp-accent: #B45309;
+  --tp-accent-hover: #92400E;
+  --tp-accent-soft: #FEF3C7;
+  --tp-accent-text: #78350F;
+  --tp-accent-icon: #C25E0A;
+  --tp-accent-border: #E5C17B;
+  --tp-danger: #9B2226;
+  --tp-danger-soft: #FDECEC;
+  --tp-danger-border: #E4AAAA;
+  --tp-danger-text: #9B2226;
+
+  --app-scrollbar-track: #E6EEF3;
+  --app-scrollbar-thumb: #9FB7C8;
+  --app-canvas-pattern:
+    linear-gradient(to right, rgba(15, 118, 110, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 118, 110, 0.045) 1px, transparent 1px);
+  --app-canvas-size: 32px 32px;
+  --app-display-font: "Outfit", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --app-card-shadow: none;
+}
+
+.dark,
+:root[data-theme="malam"],
+:root[data-theme="malam"][data-mode="dark"] {
+  color-scheme: dark;
+  --tp-canvas: #0A1219;
+  --tp-surface: #121E29;
+  --tp-note: #0F1821;
+  --tp-note-hover: #1B2C3B;
+  --tp-border: #223546;
+  --tp-border-strong: #30495F;
+  --tp-ink: #EDF4FA;
+  --tp-muted: #99B0C4;
+  --tp-primary: #0F766E;
+  --tp-primary-hover: #115E59;
+  --tp-primary-text: #5EEAD4;
+  --tp-primary-soft: #102C31;
+  --tp-primary-soft-hover: #173E45;
+  --tp-primary-border: #1F5B5D;
+  --tp-accent: #A35208;
+  --tp-accent-hover: #8A4306;
+  --tp-accent-soft: #2A1F0B;
+  --tp-accent-text: #FCD34D;
+  --tp-accent-icon: #FBBF24;
+  --tp-accent-border: #785315;
+  --tp-danger: #9B2226;
+  --tp-danger-soft: #2E1517;
+  --tp-danger-border: #7F292E;
+  --tp-danger-text: #FCA5A5;
+
+  --app-scrollbar-track: #0F1821;
+  --app-scrollbar-thumb: #2D465A;
+  --app-canvas-pattern:
+    linear-gradient(to right, rgba(94, 234, 212, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(94, 234, 212, 0.035) 1px, transparent 1px);
+  --app-canvas-size: 32px 32px;
+  --app-display-font: "Outfit", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --app-card-shadow: none;
+}
+
+/* Re-assert Ladang & Senja dark overrides after generic `.dark` so specificity always wins */
+:root[data-theme="ladang"].dark,
+:root[data-theme="ladang"][data-mode="dark"] {
+  --tp-canvas: #0B130D;
+  --tp-surface: #131F16;
+  --tp-note: #0F1A12;
+  --tp-note-hover: #1C2E21;
+  --tp-border: #243829;
+  --tp-border-strong: #324C39;
+  --tp-ink: #EEF5EF;
+  --tp-muted: #9FB5A4;
+  --tp-primary: #15803D;
+  --tp-primary-hover: #166534;
+  --tp-primary-text: #6EE7A0;
+  --tp-primary-soft: #132A1B;
+  --tp-primary-soft-hover: #1B3B26;
+  --tp-primary-border: #2A593A;
+  --tp-accent: #A16207;
+  --tp-accent-hover: #854D0E;
+  --tp-accent-soft: #2A200A;
+  --tp-accent-text: #FDE047;
+  --tp-accent-icon: #FACC15;
+  --tp-accent-border: #715416;
+  --app-scrollbar-track: #0F1A12;
+  --app-scrollbar-thumb: #2D4A35;
+  --app-canvas-pattern: radial-gradient(rgba(110, 231, 160, 0.035) 1px, transparent 1px);
+  --app-canvas-size: 24px 24px;
+  --app-display-font: "Outfit", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root[data-theme="senja"].dark,
+:root[data-theme="senja"][data-mode="dark"] {
+  --tp-canvas: #140F0C;
+  --tp-surface: #1F1713;
+  --tp-note: #1A130F;
+  --tp-note-hover: #2A1F19;
+  --tp-border: #362820;
+  --tp-border-strong: #4D392E;
+  --tp-ink: #FAF2E9;
+  --tp-muted: #C4AF9C;
+  --tp-primary: #C2410C;
+  --tp-primary-hover: #9A3412;
+  --tp-primary-text: #FDBA74;
+  --tp-primary-soft: #2E1A11;
+  --tp-primary-soft-hover: #3D2317;
+  --tp-primary-border: #69361F;
+  --tp-accent: #0F766E;
+  --tp-accent-hover: #115E59;
+  --tp-accent-soft: #102824;
+  --tp-accent-text: #6EE7B7;
+  --tp-accent-icon: #34D399;
+  --tp-accent-border: #1F594C;
+  --app-scrollbar-track: #1A130F;
+  --app-scrollbar-thumb: #563E31;
+  --app-canvas-pattern: none;
+  --app-canvas-size: 24px 24px;
+  --app-display-font: "Fraunces", Georgia, serif;
+  --app-card-shadow: 0 8px 28px -18px rgba(0, 0, 0, 0.72);
 }
 
 @layer base {
@@ -51,14 +352,20 @@
 
   body {
     background-color: var(--app-canvas);
+    background-image: var(--app-canvas-pattern);
+    background-size: var(--app-canvas-size);
     color: var(--app-ink);
     overflow-x: clip;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
   }
 
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
   h1, h2, h3, .font-display {
-    font-family: var(--font-display);
+    font-family: var(--app-display-font);
   }
 
   h1, h2 {
@@ -69,10 +376,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Native form controls in dark mode stay legible across Chrome/Safari/Firefox */
-  .dark select option {
-    background-color: #161D17;
-    color: #F1F5F1;
+  /* Native form controls stay legible in every theme & mode */
+  select option {
+    background-color: var(--tp-surface);
+    color: var(--tp-ink);
   }
 
   /* Prevent iOS Safari automatic zoom when tapping form fields (<16px) */
@@ -85,7 +392,58 @@
   }
 }
 
-/* Custom accessible focus ring for both Light and Dark themes */
+/* ============================================================================
+ * DISTINCT ARCHITECTURAL MORPHING PER THEME (Shapes, Elevation & Typography)
+ * ============================================================================ */
+
+/* Panen Senja — Editorial poise, Fraunces warmth & clean hairline paper surfaces */
+:root[data-theme="senja"] .rounded-2xl {
+  border-radius: 1.375rem;
+}
+:root[data-theme="senja"] .rounded-xl {
+  border-radius: 0.875rem;
+}
+:root[data-theme="senja"] section.bg-tp-surface {
+  box-shadow: var(--app-card-shadow);
+}
+:root[data-theme="senja"] .font-display,
+:root[data-theme="senja"] h1,
+:root[data-theme="senja"] h2,
+:root[data-theme="senja"] h3 {
+  font-family: var(--font-serif-editorial);
+}
+:root[data-theme="senja"] h1,
+:root[data-theme="senja"] h2,
+:root[data-theme="senja"] h3 {
+  letter-spacing: -0.02em;
+}
+:root[data-theme="senja"] .senja-kpi-num {
+  font-family: var(--font-serif-editorial);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+/* Radar Malam — Precision cockpit geometry, crisp hairline corners & telemetry mono */
+:root[data-theme="malam"] .rounded-2xl {
+  border-radius: 0.5rem;
+}
+:root[data-theme="malam"] .rounded-xl {
+  border-radius: 0.375rem;
+}
+:root[data-theme="malam"] section.bg-tp-surface {
+  position: relative;
+  border-top-width: 2px;
+  border-top-color: var(--tp-primary-border);
+}
+:root[data-theme="malam"] .tabular-nums {
+  font-family: var(--font-mono);
+}
+:root[data-theme="malam"] h1,
+:root[data-theme="malam"] h2 {
+  letter-spacing: -0.015em;
+}
+
+/* Custom accessible focus ring across all 6 theme/mode combinations */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -99,6 +457,100 @@ textarea:focus-visible {
 * {
   scrollbar-color: var(--app-scrollbar-thumb) var(--app-scrollbar-track);
   scrollbar-width: thin;
+}
+
+/* Compositor-only entry animations for the 3 distinct Quick Action architectures */
+@keyframes qaFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes qaRadialPop {
+  from {
+    opacity: 0;
+    transform: translate(var(--qa-from-x, 0px), var(--qa-from-y, 32px)) scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes qaHubSpin {
+  from {
+    opacity: 0.7;
+    transform: rotate(-45deg) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes qaSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qaEditorialUnfold {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes qaCurtainDrop {
+  from {
+    opacity: 0.7;
+    transform: translateY(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qaDrawerSlide {
+  from {
+    opacity: 0.8;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.qa-fade-in {
+  animation: qaFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.qa-radial-pop {
+  animation: qaRadialPop 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.qa-hub-spin {
+  animation: qaHubSpin 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.qa-sheet-up {
+  animation: qaSheetUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.qa-editorial-unfold {
+  animation: qaEditorialUnfold 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.qa-curtain-drop {
+  animation: qaCurtainDrop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.qa-drawer-slide {
+  animation: qaDrawerSlide 230ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -117,8 +569,12 @@ textarea:focus-visible {
   html,
   body,
   .dark,
-  .dark body {
+  .dark body,
+  :root[data-theme="senja"],
+  :root[data-theme="malam"],
+  :root[data-theme="ladang"] {
     background: #ffffff !important;
+    background-image: none !important;
     color: #141815 !important;
     color-scheme: light !important;
   }

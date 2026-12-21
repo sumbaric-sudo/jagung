@@ -1,6 +1,18 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { X, Scale, Sprout, Camera, Check } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Calculator,
+  Camera,
+  Check,
+  ChevronRight,
+  Scale,
+  Search,
+  SlidersHorizontal,
+  Sprout,
+  X,
+} from 'lucide-react';
 import type { BlockProfile, HarvestForm, HarvestLog } from '../types/agronomy';
+import type { AppTheme } from '../hooks/useTheme';
 import {
   calculateHarvestPreview,
   formatIdr,
@@ -22,6 +34,7 @@ interface QuickActionModalProps {
   selectedBlockId: string;
   harvests: HarvestLog[];
   editingHarvest?: HarvestLog | null;
+  theme?: AppTheme;
   onClose: () => void;
   onSaveHarvest: (harvest: Omit<HarvestLog, 'id'>) => void;
   onUpdateHarvest?: (
@@ -32,12 +45,105 @@ interface QuickActionModalProps {
   onGoToDoctor: () => void;
 }
 
+interface QuickActionEntry {
+  id: 'harvest' | 'fertilizer' | 'doctor';
+  num: string;
+  shortcut: string;
+  title: string;
+  shortTitle: string;
+  description: string;
+  editorialNote: string;
+  ctaLabel: string;
+  keywords: string;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  tone: 'primary' | 'sprout' | 'accent';
+}
+
+const QUICK_ACTION_ENTRIES: readonly QuickActionEntry[] = [
+  {
+    id: 'harvest',
+    num: '01',
+    shortcut: '1',
+    title: 'Catat Panen Jagung',
+    shortTitle: 'Catat Panen',
+    description:
+      'Konversi otomatis setara Pipilan Kering 14% KA, hitung HST, dan langsung masuk Buku Kas.',
+    editorialNote:
+      'Timbang jagung dalam bentuk pipilan atau tongkol lalu masukkan kadar air aktual. Sistem langsung menyamakan bobot ke standar kering 14% dan mencatat omzet kotor musim ini.',
+    ctaLabel: 'Buka Formulir Panen',
+    keywords: 'panen timbang pipilan tongkol kadar air ka kas jual omzet',
+    icon: Scale,
+    tone: 'primary',
+  },
+  {
+    id: 'fertilizer',
+    num: '02',
+    shortcut: '2',
+    title: 'Pemupukan Berimbang',
+    shortTitle: 'Pemupukan',
+    description:
+      'Catat pemupukan dasar atau susulan dengan penjaga jeda Dolomit–Urea (21 hari) dan SP36 (14 hari).',
+    editorialNote:
+      'Atur jadwal Urea, NPK, SP36, KCl, atau kapur pertanian tanpa risiko benturan reaksi kimia. Pengingat jarak hari bekerja otomatis mengikuti tanggal aplikasi sebelumnya.',
+    ctaLabel: 'Buka Menu Lahan & Pupuk',
+    keywords: 'pupuk urea npk sp36 kcl dolomit dasar susulan bwd putk',
+    icon: Sprout,
+    tone: 'sprout',
+  },
+  {
+    id: 'doctor',
+    num: '03',
+    shortcut: '3',
+    title: 'Dokter Jagung',
+    shortTitle: 'Dokter Jagung',
+    description:
+      'Skrining ulat grayak (FAW), penyakit bulai, dan gejala hara berbasis bukti lapangan.',
+    editorialNote:
+      'Kenali serangan hama, penyakit daun, atau kekurangan unsur hara lebih awal agar rotasi bahan aktif tetap efektif dan tidak menguras biaya semprot.',
+    ctaLabel: 'Mulai Skrining OPT',
+    keywords: 'dokter hama penyakit faw ulat bulai hara defisiensi daun opt semprot',
+    icon: Camera,
+    tone: 'accent',
+  },
+];
+
+interface HarvestPreset {
+  id: string;
+  label: string;
+  detail: string;
+  form: HarvestForm;
+  moisturePct: string;
+}
+
+const HARVEST_PRESETS: readonly HarvestPreset[] = [
+  { id: 'pipilan-18', label: 'Pipilan 18%', detail: 'Setengah kering', form: 'pipilan', moisturePct: '18' },
+  { id: 'pipilan-22', label: 'Pipilan 22%', detail: 'Panen basah', form: 'pipilan', moisturePct: '22' },
+  { id: 'tongkol-26', label: 'Tongkol 26%', detail: 'Tongkol kupas', form: 'tongkol_kupas', moisturePct: '26' },
+];
+
+const SHORT_FORM_LABELS: Record<HarvestForm, string> = {
+  pipilan: 'Pipilan',
+  tongkol_kupas: 'Tongkol Kupas',
+  tongkol_klobot: 'Klobot',
+};
+
+function computeDaysSincePlanting(plantingDate?: string, refDate?: string): number | null {
+  if (!plantingDate || !/^\d{4}-\d{2}-\d{2}$/.test(plantingDate)) return null;
+  const start = new Date(`${plantingDate}T00:00:00`).getTime();
+  const endStr = refDate && /^\d{4}-\d{2}-\d{2}$/.test(refDate) ? refDate : new Date().toISOString().slice(0, 10);
+  const end = new Date(`${endStr}T00:00:00`).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  return Math.max(0, Math.round((end - start) / 86400000));
+}
+
 export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   isOpen,
   initialMode,
   blocks,
   selectedBlockId,
+  harvests,
   editingHarvest = null,
+  theme = 'ladang',
   onClose,
   onSaveHarvest,
   onUpdateHarvest,
@@ -56,11 +162,22 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
   const [pricePerKgIdr, setPricePerKgIdr] = useState<string>('4800');
   const [errorMsg, setErrorMsg] = useState<string>('');
 
+  // Theme-specific interactive states
+  const [commandQuery, setCommandQuery] = useState<string>('');
+  const [drawerTab, setDrawerTab] = useState<'actions' | 'calc'>('actions');
+  const [calcWeightKg, setCalcWeightKg] = useState<number>(3500);
+  const [calcMoisturePct, setCalcMoisturePct] = useState<number>(22);
+  const [calcForm, setCalcForm] = useState<HarvestForm>('pipilan');
+
   const isEditing = Boolean(editingHarvest);
+  const isEditorial = theme === 'senja';
+  const isDrawer = theme === 'malam';
+
   const prevOpenRef = useRef(false);
   const prevEditIdRef = useRef<string | null>(null);
+  const commandInputRef = useRef<HTMLInputElement>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const justOpened = isOpen && !prevOpenRef.current;
     const editTargetId = editingHarvest?.id ?? null;
     const editTargetChanged = isOpen && editTargetId !== prevEditIdRef.current;
@@ -69,6 +186,8 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
 
     if (!isOpen || (!justOpened && !editTargetChanged)) return;
     setErrorMsg('');
+    setCommandQuery('');
+    setDrawerTab('actions');
     if (editingHarvest) {
       setMode('harvest');
       setBlockId(editingHarvest.block_id);
@@ -91,6 +210,9 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       setGrossWeightKg('3500');
       setMoisturePct('22');
       setPricePerKgIdr('4800');
+      setCalcWeightKg(3500);
+      setCalcMoisturePct(22);
+      setCalcForm('pipilan');
     }
   }, [isOpen, initialMode, selectedBlockId, editingHarvest, blocks]);
 
@@ -99,10 +221,111 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
     [blocks, blockId]
   );
 
+  // Real season summary for the active block (zero mock stats)
+  const blockStats = useMemo(() => {
+    const rows = activeBlock ? harvests.filter((h) => h.block_id === activeBlock.id) : [];
+    const totalDryKg = rows.reduce((sum, r) => sum + (Number.isFinite(r.dry_shelled_14_kg) ? r.dry_shelled_14_kg : 0), 0);
+    const totalRevIdr = rows.reduce((sum, r) => sum + (Number.isFinite(r.gross_revenue_idr) ? r.gross_revenue_idr : 0), 0);
+    const todayHst = computeDaysSincePlanting(activeBlock?.planting_date);
+    return {
+      count: rows.length,
+      totalDryKg: Math.round(totalDryKg * 10) / 10,
+      totalRevIdr: Math.round(totalRevIdr),
+      todayHst,
+    };
+  }, [activeBlock, harvests]);
+
+  const filteredActions = useMemo(() => {
+    const q = commandQuery.trim().toLowerCase();
+    if (!q) return QUICK_ACTION_ENTRIES;
+    return QUICK_ACTION_ENTRIES.filter((entry) =>
+      `${entry.title} ${entry.shortTitle} ${entry.description} ${entry.keywords} ${entry.num}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [commandQuery]);
+
+  const calcPreview = useMemo(
+    () =>
+      calculateHarvestPreview({
+        grossWeightKg: calcWeightKg,
+        moisturePct: calcMoisturePct,
+        harvestForm: calcForm,
+        pricePerKgIdr: parseNumericInput(pricePerKgIdr) || 4800,
+        plantingDate: activeBlock?.planting_date,
+        harvestDate: date,
+      }),
+    [calcWeightKg, calcMoisturePct, calcForm, pricePerKgIdr, activeBlock?.planting_date, date]
+  );
+
+  const triggerAction = (actionId: QuickActionEntry['id']) => {
+    if (actionId === 'harvest') {
+      setMode('harvest');
+    } else if (actionId === 'fertilizer') {
+      onClose();
+      onGoToFertilization();
+    } else {
+      onClose();
+      onGoToDoctor();
+    }
+  };
+
+  const applyPresetToHarvest = (preset: HarvestPreset) => {
+    setIsCustomHarvestForm(false);
+    setHarvestForm(preset.form);
+    setMoisturePct(preset.moisturePct);
+    setMode('harvest');
+  };
+
+  const applyCalculatorToHarvest = () => {
+    setIsCustomHarvestForm(false);
+    setHarvestForm(calcForm);
+    setGrossWeightKg(String(calcWeightKg));
+    setMoisturePct(String(calcMoisturePct));
+    setMode('harvest');
+  };
+
+  // Keyboard shortcuts: Escape closes; in Radar Malam drawer, keys 1-3 trigger actions quickly
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (
+        isDrawer &&
+        mode === 'menu' &&
+        drawerTab === 'actions' &&
+        document.activeElement !== commandInputRef.current &&
+        document.activeElement?.tagName !== 'SELECT' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        if (e.key === '1') {
+          e.preventDefault();
+          setMode('harvest');
+        } else if (e.key === '2') {
+          e.preventDefault();
+          onClose();
+          onGoToFertilization();
+        } else if (e.key === '3') {
+          e.preventDefault();
+          onClose();
+          onGoToDoctor();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isDrawer, mode, drawerTab, onClose, onGoToFertilization, onGoToDoctor]);
+
   const weightNum = parseNumericInput(grossWeightKg);
   const moistureNum = parseNumericInput(moisturePct);
   const priceNum = parseNumericInput(pricePerKgIdr);
-
   const customRendemenPct = clampCustomRendemenPct(parseNumericInput(customRendemenStr), 75);
 
   const preview = useMemo(() => {
@@ -157,7 +380,6 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
       setErrorMsg('Harga jual jagung (Rp/kg) wajib antara Rp 1 sampai Rp 1.000.000/kg.');
       return;
     }
-
     if (isCustomHarvestForm && !customFormLabel.trim()) {
       setErrorMsg('Isi nama bentuk hasil panen aktual Anda.');
       return;
@@ -197,275 +419,990 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
     onClose();
   };
 
+  // Shared accessible harvest form fields (styled & laid out uniquely per theme container)
+  const renderHarvestForm = (options?: { hidePreview?: boolean; showMoistureSlider?: boolean; stickyFooter?: boolean }) => (
+    <form onSubmit={handleSubmitHarvest} noValidate className="space-y-4">
+      <div>
+        <label htmlFor="harvest-block" className="block text-sm font-semibold text-tp-ink mb-1">
+          Pilih Petak Lahan Jagung
+        </label>
+        <select
+          id="harvest-block"
+          value={blockId}
+          disabled={isEditing}
+          onChange={(e) => setBlockId(e.target.value)}
+          className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface disabled:bg-tp-note disabled:text-tp-muted text-sm font-medium text-tp-ink"
+        >
+          {blocks.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.farmer_name} — {b.block_name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 [&>div]:min-w-0">
+        <div>
+          <label htmlFor="harvest-date" className="block text-sm font-semibold text-tp-ink mb-1">
+            Tanggal Panen
+          </label>
+          <input
+            id="harvest-date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+            className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-medium text-tp-ink tabular-nums"
+          />
+        </div>
+        <div>
+          <label htmlFor="harvest-form" className="block text-sm font-semibold text-tp-ink mb-1">
+            Bentuk Hasil Panen
+          </label>
+          <select
+            id="harvest-form"
+            value={isCustomHarvestForm ? CUSTOM_OPTION_VALUE : harvestForm}
+            onChange={(e) => {
+              if (e.target.value === CUSTOM_OPTION_VALUE) {
+                setIsCustomHarvestForm(true);
+              } else {
+                setIsCustomHarvestForm(false);
+                setHarvestForm(e.target.value as HarvestForm);
+              }
+            }}
+            className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-xs sm:text-sm font-semibold text-tp-ink"
+          >
+            {(Object.keys(HARVEST_FORM_LABELS) as HarvestForm[]).map((key) => (
+              <option key={key} value={key}>
+                {HARVEST_FORM_LABELS[key]}
+              </option>
+            ))}
+            <option value={CUSTOM_OPTION_VALUE}>
+              Lainnya (Input bentuk &amp; rendemen manual)...
+            </option>
+          </select>
+          {isCustomHarvestForm && (
+            <div className="mt-2 rounded-xl border border-tp-primary-border bg-tp-note p-2.5 space-y-2">
+              <input
+                id="harvest-form-custom"
+                type="text"
+                maxLength={80}
+                placeholder="Contoh: Jagung rebus muda / tongkol setengah kupas"
+                value={customFormLabel}
+                onChange={(e) => setCustomFormLabel(e.target.value)}
+                className="w-full min-h-[40px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
+              />
+              <label className="block text-[11px] font-semibold text-tp-muted">
+                Rendemen Biji Kering (%) — rentang 10–100%
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={customRendemenStr}
+                  onChange={(e) =>
+                    setCustomRendemenStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+                  }
+                  className="mt-1 w-full min-h-[40px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink"
+                />
+              </label>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
+        <div>
+          <label htmlFor="harvest-weight" className="block text-sm font-semibold text-tp-ink mb-1">
+            Bobot Jual / Basah (kg)
+          </label>
+          <input
+            id="harvest-weight"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={grossWeightKg}
+            onChange={(e) => setGrossWeightKg(sanitizeNumericInput(e.target.value))}
+            placeholder="Contoh: 3500"
+            className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink tabular-nums"
+          />
+        </div>
+        <div>
+          <label htmlFor="harvest-moisture" className="block text-sm font-semibold text-tp-ink mb-1">
+            Kadar Air (%)
+          </label>
+          <input
+            id="harvest-moisture"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={moisturePct}
+            onChange={(e) => setMoisturePct(sanitizeNumericInput(e.target.value))}
+            placeholder="Contoh: 22"
+            className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink tabular-nums"
+          />
+        </div>
+        <div>
+          <label htmlFor="harvest-price" className="block text-sm font-semibold text-tp-ink mb-1">
+            Harga Jual (Rp/kg)
+          </label>
+          <input
+            id="harvest-price"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={pricePerKgIdr}
+            onChange={(e) =>
+              setPricePerKgIdr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
+            }
+            placeholder="Contoh: 4800,5"
+            className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink tabular-nums"
+          />
+        </div>
+      </div>
+
+      {options?.showMoistureSlider && (
+        <div className="pt-1 pb-2 border-b border-dashed border-tp-border-strong">
+          <div className="flex items-center justify-between text-xs font-semibold text-tp-muted mb-1.5">
+            <label htmlFor="harvest-moisture-slider">Geser Cepat Kadar Air</label>
+            <span className="font-mono font-bold text-tp-ink tabular-nums">
+              {Number.isFinite(moistureNum) ? `${Math.min(45, Math.max(8, moistureNum))}%` : '—'}
+            </span>
+          </div>
+          <input
+            id="harvest-moisture-slider"
+            type="range"
+            min={10}
+            max={38}
+            step={0.5}
+            value={Number.isFinite(moistureNum) ? Math.min(38, Math.max(10, moistureNum)) : 22}
+            onChange={(e) => setMoisturePct(e.target.value)}
+            className="w-full h-2 accent-[var(--tp-primary)] cursor-pointer"
+          />
+          <div className="flex justify-between text-[11px] text-tp-muted tabular-nums mt-1">
+            <span>10%</span>
+            <span>Standar 14%</span>
+            <span>26%</span>
+            <span>38%</span>
+          </div>
+        </div>
+      )}
+
+      {!options?.hidePreview && (
+        isDrawer ? (
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <div className="rounded-lg bg-tp-note border border-tp-border p-2.5 min-w-0">
+              <div className="text-[11px] font-medium text-tp-muted truncate">Pipilan 14%</div>
+              <div className="font-mono text-sm font-bold text-tp-primary-text tabular-nums mt-0.5 truncate">
+                {preview.dryShelled14Kg.toLocaleString('id-ID')} kg
+              </div>
+            </div>
+            <div className="rounded-lg bg-tp-note border border-tp-border p-2.5 min-w-0">
+              <div className="text-[11px] font-medium text-tp-muted truncate">Umur HST</div>
+              <div className="font-mono text-sm font-bold text-tp-ink tabular-nums mt-0.5 truncate">
+                {preview.hstAtHarvest !== null ? `${preview.hstAtHarvest} hari` : '—'}
+              </div>
+            </div>
+            <div className="rounded-lg bg-tp-note border border-tp-border p-2.5 min-w-0">
+              <div className="text-[11px] font-medium text-tp-muted truncate">Omzet Kotor</div>
+              <div className="font-mono text-sm font-bold text-tp-primary-text tabular-nums mt-0.5 truncate">
+                {formatIdr(preview.grossRevenueIdr)}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="p-4 rounded-xl bg-tp-accent-soft/70 border border-tp-accent-border space-y-2">
+            <div className="text-xs font-bold text-tp-accent-text">
+              Konversi Otomatis Standar SNI 14% KA
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 [&>div]:min-w-0">
+              <div>
+                <div className="text-xs text-tp-muted">Setara Pipilan 14%</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-tp-primary-text tabular-nums break-words">
+                  {preview.dryShelled14Kg.toLocaleString('id-ID')} kg
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-tp-muted">Umur Panen</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-tp-ink tabular-nums">
+                  {preview.hstAtHarvest !== null ? `${preview.hstAtHarvest} HST` : '—'}
+                </div>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <div className="text-xs text-tp-muted">Pendapatan Kotor</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-tp-primary-text tabular-nums break-words">
+                  {formatIdr(preview.grossRevenueIdr)}
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      )}
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="p-3 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-sm font-medium text-tp-danger-text"
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      <div
+        className={`flex items-center gap-3 pt-2 ${
+          options?.stickyFooter
+            ? 'sticky bottom-0 bg-tp-surface border-t border-tp-border -mx-5 px-5 py-3.5 mt-4'
+            : ''
+        }`}
+      >
+        <button
+          type="button"
+          onClick={isEditing || initialMode === 'harvest' ? onClose : () => setMode('menu')}
+          className="min-h-[48px] px-5 py-2.5 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-muted hover:bg-tp-note-hover transition-colors whitespace-nowrap"
+        >
+          {isEditing || initialMode === 'harvest' ? 'Batal' : 'Kembali'}
+        </button>
+        <button
+          type="submit"
+          className="flex-1 min-h-[48px] px-5 py-2.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+        >
+          <Check className="w-4 h-4 shrink-0" aria-hidden={true} />
+          <span>{isEditing ? 'Simpan Perubahan' : 'Simpan Panen & Kas'}</span>
+        </button>
+      </div>
+    </form>
+  );
+
+  // =========================================================================
+  // 2. PANEN SENJA — SLEEK TOP EDITORIAL CURTAIN (Simple, warm, edge-anchored)
+  // =========================================================================
+  if (isEditorial) {
+    const storyTileStyles: Record<QuickActionEntry['id'], { box: string; num: string; sub: string; arrow: string }> = {
+      harvest: {
+        box: 'bg-tp-primary text-white hover:bg-tp-primary-hover',
+        num: 'text-white/90',
+        sub: 'text-white/85',
+        arrow: 'border-white/30 bg-white/10 text-white',
+      },
+      fertilizer: {
+        box: 'bg-tp-note text-tp-ink hover:bg-tp-note-hover border border-tp-border',
+        num: 'text-tp-primary-text',
+        sub: 'text-tp-muted',
+        arrow: 'border-tp-border-strong bg-tp-surface text-tp-ink',
+      },
+      doctor: {
+        box: 'bg-tp-accent-soft text-tp-accent-text hover:opacity-95 border border-tp-accent-border',
+        num: 'text-tp-accent-icon',
+        sub: 'text-tp-accent-text/85',
+        arrow: 'border-tp-accent-border bg-tp-surface text-tp-accent-text',
+      },
+    };
+
+    const shortSubtitles: Record<QuickActionEntry['id'], string> = {
+      harvest: 'Pipilan 14% KA & buku kas',
+      fertilizer: 'Jeda Dolomit & dosis susulan',
+      doctor: 'Skrining FAW, bulai & hara',
+    };
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-modal-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-50 bg-[#1B120C]/55 dark:bg-black/70 backdrop-blur-[2px] flex flex-col justify-start qa-fade-in"
+      >
+        <div className="w-full bg-tp-surface border-b border-tp-border-strong shadow-2xl rounded-b-[2rem] max-h-[92dvh] flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] qa-curtain-drop">
+          {/* Minimal single-line curtain header */}
+          <div className="max-w-6xl w-full mx-auto px-5 sm:px-8 pt-5 pb-4 flex items-center justify-between gap-3 shrink-0">
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h2
+                id="quick-modal-title"
+                className="font-display text-xl sm:text-2xl font-semibold text-tp-ink leading-tight truncate"
+              >
+                {mode === 'menu'
+                  ? 'Aksi Cepat'
+                  : isEditing
+                    ? 'Edit Panen'
+                    : 'Catat Panen'}
+              </h2>
+              {activeBlock && (
+                <span className="text-xs sm:text-sm text-tp-muted truncate">
+                  · {activeBlock.block_name}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup aksi cepat"
+              className="min-h-[42px] px-3.5 rounded-full border border-tp-border bg-tp-canvas hover:bg-tp-note text-xs font-semibold text-tp-ink inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            >
+              <span>Tutup</span>
+              <X className="w-4 h-4" aria-hidden={true} />
+            </button>
+          </div>
+
+          <div className="overflow-y-auto overscroll-contain">
+            {mode === 'menu' ? (
+              <div className="max-w-6xl w-full mx-auto px-5 sm:px-8 pb-6 sm:pb-7 space-y-5">
+                {/* Sweeping horizontal trio of simple sculptural story tiles */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+                  {QUICK_ACTION_ENTRIES.map((entry) => {
+                    const st = storyTileStyles[entry.id];
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => triggerAction(entry.id)}
+                        className={`min-h-[120px] sm:min-h-[168px] p-5 sm:p-6 rounded-3xl text-left flex flex-col justify-between gap-4 transition-all group active:scale-[0.99] ${st.box}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <span
+                            className={`font-display text-4xl sm:text-5xl font-semibold leading-none tabular-nums ${st.num}`}
+                          >
+                            {entry.num}
+                          </span>
+                          <span
+                            className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-1 ${st.arrow}`}
+                            aria-hidden={true}
+                          >
+                            <ArrowRight className="w-4 h-4" />
+                          </span>
+                        </div>
+                        <div>
+                          <div className="font-display text-xl sm:text-2xl font-semibold leading-tight">
+                            {entry.shortTitle}
+                          </div>
+                          <p className={`text-xs sm:text-sm mt-1 leading-snug ${st.sub}`}>
+                            {shortSubtitles[entry.id]}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Whisper-quiet single-line season summary (real data, zero boxes) */}
+                <div className="pt-3 border-t border-tp-border flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-tp-muted">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                    {blockStats.todayHst !== null && (
+                      <>
+                        <span>Umur {blockStats.todayHst} HST</span>
+                        <span aria-hidden="true">·</span>
+                      </>
+                    )}
+                    <span>{blockStats.count} panen tercatat</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-tp-ink">
+                      {blockStats.totalDryKg.toLocaleString('id-ID')} kg pipilan 14%
+                    </span>
+                  </div>
+                  <span className="hidden sm:inline">Tekan Esc untuk menutup</span>
+                </div>
+              </div>
+            ) : (
+              /* Compact 2-Column Editorial Harvest Form inside the top curtain */
+              <div className="max-w-5xl w-full mx-auto px-5 sm:px-8 pb-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-4 rounded-3xl bg-tp-note p-5 space-y-4">
+                  <div className="text-xs font-medium text-tp-muted">
+                    Ringkasan konversi 14% KA
+                  </div>
+                  <div>
+                    <div className="font-display text-4xl font-semibold text-tp-ink tabular-nums leading-none">
+                      {preview.dryShelled14Kg.toLocaleString('id-ID')}
+                      <span className="text-base font-sans font-medium text-tp-muted ml-1">kg</span>
+                    </div>
+                    <div className="text-xs text-tp-muted mt-1">Setara pipilan kering</div>
+                  </div>
+                  <div className="pt-3 border-t border-tp-border">
+                    <div className="font-display text-2xl font-semibold text-tp-primary-text tabular-nums break-words">
+                      {formatIdr(preview.grossRevenueIdr)}
+                    </div>
+                    <div className="text-xs text-tp-muted mt-0.5 tabular-nums">
+                      Estimasi omzet
+                      {preview.hstAtHarvest !== null ? ` · ${preview.hstAtHarvest} HST` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-8">
+                  {renderHarvestForm({ hidePreview: true })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 3. RADAR MALAM — RIGHT-EDGE SLIDE-OVER COCKPIT DRAWER + KA CALCULATOR
+  // =========================================================================
+  if (isDrawer) {
+    const calcLossKg = Math.max(0, Math.round((calcWeightKg - calcPreview.dryShelled14Kg) * 10) / 10);
+    const calcYieldPct =
+      calcWeightKg > 0
+        ? Math.min(100, Math.max(0, Math.round((calcPreview.dryShelled14Kg / calcWeightKg) * 1000) / 10))
+        : 0;
+    const calcLossPct = Math.round((100 - calcYieldPct) * 10) / 10;
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-modal-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-50 bg-[#070D12]/60 backdrop-blur-[2px] flex justify-end qa-fade-in"
+      >
+        <div className="bg-tp-surface w-full sm:w-[440px] lg:w-[480px] h-full border-l border-tp-border-strong shadow-2xl flex flex-col qa-drawer-slide overflow-hidden">
+          {/* Top Dock Header */}
+          <div className="px-5 py-4 border-b border-tp-border bg-tp-note shrink-0 flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2
+                id="quick-modal-title"
+                className="font-display text-lg font-bold text-tp-ink leading-tight truncate"
+              >
+                {mode === 'menu'
+                  ? 'Panel Aksi Cepat'
+                  : isEditing
+                    ? 'Edit Catatan Panen'
+                    : 'Catat Panen Jagung'}
+              </h2>
+              {blocks.length > 1 && mode === 'menu' ? (
+                <select
+                  aria-label="Pilih petak aktif"
+                  value={blockId}
+                  onChange={(e) => setBlockId(e.target.value)}
+                  className="mt-1.5 w-full max-w-[260px] min-h-[36px] px-2.5 py-1 rounded-md border border-tp-border-strong bg-tp-surface text-xs font-medium text-tp-ink"
+                >
+                  {blocks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.block_name} · {b.area_ha} ha
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                activeBlock && (
+                  <p className="text-xs text-tp-muted mt-0.5 truncate">
+                    {activeBlock.block_name} · {activeBlock.area_ha} ha
+                    {blockStats.todayHst !== null ? ` · ${blockStats.todayHst} HST` : ''}
+                  </p>
+                )
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup panel aksi cepat"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md border border-tp-border bg-tp-surface text-tp-muted hover:text-tp-ink hover:bg-tp-note-hover transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden={true} />
+            </button>
+          </div>
+
+          {mode === 'menu' ? (
+            <>
+              {/* Functional Segmented Tab Switch: Aksi Cepat vs Kalkulator KA 14% */}
+              <div className="px-5 pt-3.5 pb-3 border-b border-tp-border shrink-0">
+                <div
+                  role="tablist"
+                  aria-label="Mode Panel Aksi"
+                  className="grid grid-cols-2 gap-1 p-1 bg-tp-note rounded-md border border-tp-border"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={drawerTab === 'actions'}
+                    onClick={() => setDrawerTab('actions')}
+                    className={`min-h-[38px] px-3 rounded text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                      drawerTab === 'actions'
+                        ? 'bg-tp-surface text-tp-primary-text shadow-xs'
+                        : 'text-tp-muted hover:text-tp-ink'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                    <span>Aksi Cepat</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={drawerTab === 'calc'}
+                    onClick={() => setDrawerTab('calc')}
+                    className={`min-h-[38px] px-3 rounded text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                      drawerTab === 'calc'
+                        ? 'bg-tp-surface text-tp-primary-text shadow-xs'
+                        : 'text-tp-muted hover:text-tp-ink'
+                    }`}
+                  >
+                    <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                    <span>Hitung KA 14%</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
+                {drawerTab === 'actions' ? (
+                  <>
+                    {/* Live Action Search Filter (Enter triggers first match) */}
+                    <div className="flex items-center gap-2 px-3 min-h-[42px] rounded-md border border-tp-border-strong bg-tp-note focus-within:border-tp-primary-text transition-colors">
+                      <Search className="w-4 h-4 text-tp-muted shrink-0" aria-hidden={true} />
+                      <input
+                        ref={commandInputRef}
+                        type="text"
+                        value={commandQuery}
+                        onChange={(e) => setCommandQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && filteredActions.length > 0) {
+                            e.preventDefault();
+                            triggerAction(filteredActions[0].id);
+                          }
+                        }}
+                        placeholder="Cari aksi: panen, pupuk, urea, faw..."
+                        aria-label="Filter aksi cepat"
+                        className="w-full bg-transparent text-sm text-tp-ink placeholder:text-tp-muted focus:outline-none"
+                      />
+                      {commandQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setCommandQuery('')}
+                          className="text-xs font-semibold text-tp-muted hover:text-tp-ink px-1.5"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Real Season Snapshot Readout */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="p-2.5 rounded-md bg-tp-note border border-tp-border">
+                        <div className="text-[11px] text-tp-muted">Umur</div>
+                        <div className="font-mono text-sm font-bold text-tp-ink tabular-nums mt-0.5">
+                          {blockStats.todayHst !== null ? `${blockStats.todayHst} HST` : '—'}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-md bg-tp-note border border-tp-border">
+                        <div className="text-[11px] text-tp-muted">Panen</div>
+                        <div className="font-mono text-sm font-bold text-tp-ink tabular-nums mt-0.5">
+                          {blockStats.count}x
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-md bg-tp-note border border-tp-border min-w-0">
+                        <div className="text-[11px] text-tp-muted truncate">Pipilan 14%</div>
+                        <div className="font-mono text-sm font-bold text-tp-primary-text tabular-nums mt-0.5 truncate">
+                          {blockStats.totalDryKg.toLocaleString('id-ID')} kg
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action List */}
+                    <div className="space-y-2">
+                      {filteredActions.length === 0 ? (
+                        <p className="py-6 text-center text-sm text-tp-muted">
+                          Tidak ada aksi cocok untuk &ldquo;{commandQuery}&rdquo;.
+                        </p>
+                      ) : (
+                        filteredActions.map((entry) => {
+                          const Icon = entry.icon;
+                          const isPrimary = entry.tone === 'primary';
+                          return (
+                            <button
+                              key={entry.id}
+                              type="button"
+                              onClick={() => triggerAction(entry.id)}
+                              className={`w-full p-3.5 rounded-md border text-left flex items-center gap-3 transition-colors group ${
+                                isPrimary
+                                  ? 'bg-tp-primary-soft border-tp-primary-border hover:bg-tp-primary-soft-hover'
+                                  : 'bg-tp-surface border-tp-border hover:bg-tp-note'
+                              }`}
+                            >
+                              <div
+                                className={`w-10 h-10 rounded-md flex items-center justify-center shrink-0 ${
+                                  isPrimary
+                                    ? 'bg-tp-primary text-white'
+                                    : entry.tone === 'accent'
+                                      ? 'bg-tp-accent-soft text-tp-accent-icon'
+                                      : 'bg-tp-note text-tp-primary-text'
+                                }`}
+                              >
+                                <Icon className="w-5 h-5" aria-hidden={true} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-sm font-bold text-tp-ink truncate">
+                                  {entry.title}
+                                </div>
+                                <p className="text-xs text-tp-muted leading-snug mt-0.5">
+                                  {entry.description}
+                                </p>
+                              </div>
+                              <kbd className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded border border-tp-border-strong bg-tp-note font-mono text-xs font-bold text-tp-muted shrink-0">
+                                {entry.shortcut}
+                              </kbd>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* 1-Tap Harvest Presets */}
+                    <div className="pt-4 border-t border-tp-border space-y-2.5">
+                      <div className="text-xs font-semibold text-tp-muted">
+                        Pintasan Panen Cepat
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {HARVEST_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => applyPresetToHarvest(preset)}
+                            className="p-2.5 rounded-md border border-tp-border-strong bg-tp-surface hover:bg-tp-primary-soft hover:border-tp-primary-border text-left transition-colors min-h-[54px]"
+                          >
+                            <div className="font-mono text-xs font-bold text-tp-ink whitespace-nowrap">
+                              {preset.label}
+                            </div>
+                            <div className="text-[11px] text-tp-muted truncate mt-0.5">
+                              {preset.detail}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  /* Built-In Interactive KA 14% Moisture Converter */
+                  <div className="space-y-5">
+                    <div className="space-y-2">
+                      <div className="text-xs font-semibold text-tp-muted">Bentuk Panen</div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(['pipilan', 'tongkol_kupas', 'tongkol_klobot'] as HarvestForm[]).map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setCalcForm(f)}
+                            className={`min-h-[40px] px-2 py-1.5 rounded-md border text-[11px] font-bold transition-colors whitespace-nowrap ${
+                              calcForm === f
+                                ? 'bg-tp-primary border-tp-primary text-white'
+                                : 'bg-tp-surface border-tp-border-strong text-tp-muted hover:text-tp-ink'
+                            }`}
+                          >
+                            {SHORT_FORM_LABELS[f]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <label htmlFor="calc-weight-slider" className="font-semibold text-tp-ink">
+                          Bobot Awal
+                        </label>
+                        <span className="font-mono font-bold text-tp-ink tabular-nums">
+                          {calcWeightKg.toLocaleString('id-ID')} kg
+                        </span>
+                      </div>
+                      <input
+                        id="calc-weight-slider"
+                        type="range"
+                        min={100}
+                        max={10000}
+                        step={100}
+                        value={calcWeightKg}
+                        onChange={(e) => setCalcWeightKg(Number(e.target.value))}
+                        className="w-full h-2 accent-[var(--tp-primary)] cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <label htmlFor="calc-moisture-slider" className="font-semibold text-tp-ink">
+                          Kadar Air Aktual
+                        </label>
+                        <span className="font-mono font-bold text-tp-ink tabular-nums">
+                          {calcMoisturePct}%
+                        </span>
+                      </div>
+                      <input
+                        id="calc-moisture-slider"
+                        type="range"
+                        min={12}
+                        max={38}
+                        step={0.5}
+                        value={calcMoisturePct}
+                        onChange={(e) => setCalcMoisturePct(Number(e.target.value))}
+                        className="w-full h-2 accent-[var(--tp-accent)] cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Visual Yield vs Moisture Loss Bar */}
+                    <div className="p-4 rounded-md bg-tp-note border border-tp-border space-y-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs font-medium text-tp-muted">
+                          Setara Pipilan Kering 14%
+                        </span>
+                        <span className="font-mono text-2xl font-bold text-tp-primary-text tabular-nums">
+                          {calcPreview.dryShelled14Kg.toLocaleString('id-ID')} kg
+                        </span>
+                      </div>
+
+                      <div className="h-3.5 w-full rounded bg-tp-border overflow-hidden flex">
+                        <div
+                          className="h-full bg-tp-primary transition-all duration-150"
+                          style={{ width: `${calcYieldPct}%` }}
+                          aria-hidden={true}
+                        />
+                        <div
+                          className="h-full bg-tp-accent transition-all duration-150"
+                          style={{ width: `${Math.max(0, 100 - calcYieldPct)}%` }}
+                          aria-hidden={true}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs pt-1">
+                        <div>
+                          <div className="text-tp-muted">Rendemen bersih</div>
+                          <div className="font-mono font-bold text-tp-ink tabular-nums">
+                            {calcYieldPct}%
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-tp-muted">Susut air &amp; bonggol</div>
+                          <div className="font-mono font-bold text-tp-accent-text tabular-nums">
+                            {calcLossKg.toLocaleString('id-ID')} kg ({calcLossPct}%)
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={applyCalculatorToHarvest}
+                      className="w-full min-h-[48px] px-4 py-2.5 rounded-md bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <span>Pakai Angka ke Form Panen</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden={true} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Clean Footer Key Hint */}
+              <div className="px-5 py-3 border-t border-tp-border bg-tp-note text-xs text-tp-muted flex items-center justify-between shrink-0">
+                <span>Pintasan keyboard</span>
+                <span className="font-mono tabular-nums">1–3 pilih · Esc tutup</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 overflow-y-auto overscroll-contain p-5 pb-0">
+              {renderHarvestForm({ stickyFooter: true })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 1. PAGI LADANG — FLOATING RADIAL ARC SPEED-DIAL (NO BOX in menu mode!)
+  // =========================================================================
+  if (mode === 'menu') {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu Aksi Cepat Lapangan"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-50 bg-[#101812]/72 dark:bg-black/78 backdrop-blur-[3px] flex flex-col justify-end items-center lg:items-end lg:pr-12 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-4 qa-fade-in"
+      >
+        <div
+          className="relative w-full max-w-[360px] flex flex-col items-center select-none"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          {/* Floating unboxed context label */}
+          {activeBlock && (
+            <div className="mb-3 text-center text-white qa-fade-in">
+              <p className="text-xs font-medium text-white/80">Petak Aktif</p>
+              <p className="font-display text-base font-bold leading-tight drop-shadow">
+                {activeBlock.block_name} · {activeBlock.area_ha} ha
+              </p>
+            </div>
+          )}
+
+          {/* Arc Fan Stage with subtle curved guide line linking 3 circular thumb nodes */}
+          <div className="relative w-[332px] h-[230px]">
+            <svg
+              viewBox="0 0 332 230"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden={true}
+            >
+              <path
+                d="M 54 124 Q 166 -20 278 124"
+                fill="none"
+                stroke="rgba(255,255,255,0.48)"
+                strokeWidth="1.5"
+                strokeDasharray="4 6"
+              />
+              <line
+                x1="166"
+                y1="202"
+                x2="54"
+                y2="124"
+                stroke="rgba(255,255,255,0.24)"
+                strokeWidth="1"
+              />
+              <line
+                x1="166"
+                y1="202"
+                x2="166"
+                y2="52"
+                stroke="rgba(255,255,255,0.24)"
+                strokeWidth="1"
+              />
+              <line
+                x1="166"
+                y1="202"
+                x2="278"
+                y2="124"
+                stroke="rgba(255,255,255,0.24)"
+                strokeWidth="1"
+              />
+            </svg>
+
+            {/* Left Arc Node: Pemupukan */}
+            <button
+              type="button"
+              onClick={() => triggerAction('fertilizer')}
+              style={
+                {
+                  '--qa-from-x': '112px',
+                  '--qa-from-y': '78px',
+                  animationDelay: '45ms',
+                } as React.CSSProperties
+              }
+              className="qa-radial-pop absolute left-0 top-[92px] w-[108px] flex flex-col items-center gap-2 group focus-visible:outline-white"
+            >
+              <span className="w-[64px] h-[64px] rounded-full bg-tp-surface border-2 border-tp-accent-border text-tp-accent-icon shadow-xl flex items-center justify-center transition-transform group-hover:scale-105 group-active:scale-95">
+                <Sprout className="w-7 h-7" aria-hidden={true} />
+              </span>
+              <span className="text-xs font-bold text-white drop-shadow whitespace-nowrap">
+                Pemupukan
+              </span>
+            </button>
+
+            {/* Top Center Hero Node: Catat Panen */}
+            <button
+              type="button"
+              onClick={() => triggerAction('harvest')}
+              style={
+                {
+                  '--qa-from-x': '0px',
+                  '--qa-from-y': '150px',
+                  animationDelay: '0ms',
+                } as React.CSSProperties
+              }
+              className="qa-radial-pop absolute left-1/2 -ml-[62px] top-[12px] w-[124px] flex flex-col items-center gap-2 group focus-visible:outline-white"
+            >
+              <span className="w-[80px] h-[80px] rounded-full bg-tp-primary hover:bg-tp-primary-hover text-white border-4 border-white/90 shadow-2xl flex items-center justify-center transition-transform group-hover:scale-105 group-active:scale-95">
+                <Scale className="w-9 h-9" aria-hidden={true} />
+              </span>
+              <span className="text-sm font-bold text-white drop-shadow whitespace-nowrap">
+                Catat Panen
+              </span>
+            </button>
+
+            {/* Right Arc Node: Dokter Jagung */}
+            <button
+              type="button"
+              onClick={() => triggerAction('doctor')}
+              style={
+                {
+                  '--qa-from-x': '-112px',
+                  '--qa-from-y': '78px',
+                  animationDelay: '85ms',
+                } as React.CSSProperties
+              }
+              className="qa-radial-pop absolute right-0 top-[92px] w-[108px] flex flex-col items-center gap-2 group focus-visible:outline-white"
+            >
+              <span className="w-[64px] h-[64px] rounded-full bg-tp-surface border-2 border-tp-primary-border text-tp-primary-text shadow-xl flex items-center justify-center transition-transform group-hover:scale-105 group-active:scale-95">
+                <Camera className="w-7 h-7" aria-hidden={true} />
+              </span>
+              <span className="text-xs font-bold text-white drop-shadow whitespace-nowrap">
+                Dokter Jagung
+              </span>
+            </button>
+
+            {/* Bottom Hub Close Button (echoes the circular + button turned 45°) */}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup menu aksi cepat"
+              className="qa-hub-spin absolute left-1/2 -ml-[28px] bottom-0 w-14 h-14 rounded-full bg-white text-[#141815] shadow-2xl flex items-center justify-center hover:bg-neutral-100 active:scale-95 transition-transform"
+            >
+              <X className="w-6 h-6" aria-hidden={true} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-3 text-xs font-semibold text-white/80 hover:text-white inline-flex items-center gap-1 transition-colors"
+          >
+            <span>Ketuk area gelap untuk kembali</span>
+            <ChevronRight className="w-3.5 h-3.5" aria-hidden={true} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Pagi Ladang Harvest Mode — Field Notebook Bottom Sheet with moisture slider
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-modal-title"
-      className="fixed inset-0 z-50 bg-[#141815]/60 dark:bg-black/75 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-[#141815]/60 dark:bg-black/75 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 qa-fade-in"
     >
-      <div className="bg-[#FAFAF7] dark:bg-[#131914] w-full md:max-w-lg rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden max-h-[92dvh] flex flex-col shadow-xl">
-        <div className="md:hidden w-10 h-1 bg-[#D6D2C5] dark:bg-[#344438] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
-        <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] flex items-center justify-between gap-2 shrink-0">
-          <h2 id="quick-modal-title" className="font-display text-lg font-bold text-[#141815] dark:text-[#F1F5F1] min-w-0 truncate">
-            {mode === 'menu'
-              ? 'Aksi Cepat Lapangan Jagung'
-              : isEditing
-                ? 'Edit Catatan Panen Jagung'
-                : 'Catat Panen Jagung (<30 Detik)'}
-          </h2>
+      <div className="bg-tp-note w-full md:max-w-lg rounded-t-3xl md:rounded-2xl border border-tp-border overflow-hidden max-h-[92dvh] flex flex-col shadow-xl qa-sheet-up">
+        <div
+          className="md:hidden w-10 h-1 bg-tp-border-strong rounded-md mx-auto mt-2.5 shrink-0"
+          aria-hidden={true}
+        />
+        <div className="px-5 py-3.5 md:py-4 border-b border-dashed border-tp-border-strong bg-tp-surface flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <h2
+              id="quick-modal-title"
+              className="font-display text-lg font-bold text-tp-ink truncate"
+            >
+              {isEditing ? 'Edit Catatan Panen Jagung' : 'Catat Panen Jagung'}
+            </h2>
+            {activeBlock && (
+              <p className="text-xs text-tp-muted truncate">
+                Buku Petak · {activeBlock.block_name} · {activeBlock.area_ha} ha
+              </p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup jendela aksi cepat"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] shrink-0 transition-colors"
+            aria-label="Tutup jendela catat panen"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-tp-muted hover:bg-tp-note shrink-0 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden={true} />
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto">
-          {mode === 'menu' ? (
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => setMode('harvest')}
-                className="w-full min-h-[56px] p-4 rounded-xl border border-[#1C5D24] dark:border-[#237A30] bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white flex items-center gap-3 text-left transition-colors"
-              >
-                <Scale className="w-6 h-6 shrink-0" aria-hidden="true" />
-                <div className="min-w-0">
-                  <div className="font-bold text-base">Catat Panen Jagung (&lt;30 Detik)</div>
-                  <div className="text-xs text-[#EEF4EA] dark:text-[#D9F9DD]">
-                    Konversi otomatis setara Pipilan Kering 14% KA, hitung HST, &amp; masuk Buku Kas
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onGoToFertilization();
-                }}
-                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] flex items-center gap-3 text-left transition-colors"
-              >
-                <Sprout className="w-6 h-6 text-[#2E7D32] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-                <div className="min-w-0">
-                  <div className="font-bold text-base">Catat Pemupukan Dasar / Susulan</div>
-                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
-                    Dilengkapi penjaga jeda Dolomit–Urea (21 hari) &amp; Dolomit–SP36 (14 hari)
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onGoToDoctor();
-                }}
-                className="w-full min-h-[56px] p-4 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] flex items-center gap-3 text-left transition-colors"
-              >
-                <Camera className="w-6 h-6 text-[#B45309] dark:text-[#FBBF24] shrink-0" aria-hidden="true" />
-                <div className="min-w-0">
-                  <div className="font-bold text-base">Skrining FAW, Bulai &amp; Hara</div>
-                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
-                    Buka Dokter Jagung dengan gerbang bukti lapangan &amp; rotasi IRAC/FRAC
-                  </div>
-                </div>
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmitHarvest} noValidate className="space-y-4">
-              <div>
-                <label htmlFor="harvest-block" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
-                  Pilih Petak Lahan Jagung
-                </label>
-                <select
-                  id="harvest-block"
-                  value={blockId}
-                  disabled={isEditing}
-                  onChange={(e) => setBlockId(e.target.value)}
-                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] disabled:bg-[#F4F3EE] dark:disabled:bg-[#161D17] disabled:text-[#57534E] dark:disabled:text-[#A4B2A6] text-sm font-medium text-[#141815] dark:text-[#F1F5F1]"
-                >
-                  {blocks.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.farmer_name} — {b.block_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 [&>div]:min-w-0">
-                <div>
-                  <label htmlFor="harvest-date" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
-                    Tanggal Panen
-                  </label>
-                  <input
-                    id="harvest-date"
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    required
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-medium text-[#141815] dark:text-[#F1F5F1] tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="harvest-form" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
-                    Bentuk Hasil Panen
-                  </label>
-                  <select
-                    id="harvest-form"
-                    value={isCustomHarvestForm ? CUSTOM_OPTION_VALUE : harvestForm}
-                    onChange={(e) => {
-                      if (e.target.value === CUSTOM_OPTION_VALUE) {
-                        setIsCustomHarvestForm(true);
-                      } else {
-                        setIsCustomHarvestForm(false);
-                        setHarvestForm(e.target.value as HarvestForm);
-                      }
-                    }}
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
-                  >
-                    {(Object.keys(HARVEST_FORM_LABELS) as HarvestForm[]).map((key) => (
-                      <option key={key} value={key}>
-                        {HARVEST_FORM_LABELS[key]}
-                      </option>
-                    ))}
-                    <option value={CUSTOM_OPTION_VALUE}>
-                      Lainnya (Input bentuk &amp; rendemen manual)...
-                    </option>
-                  </select>
-                  {isCustomHarvestForm && (
-                    <div className="mt-2 rounded-xl border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914] p-2.5 space-y-2">
-                      <input
-                        id="harvest-form-custom"
-                        type="text"
-                        maxLength={80}
-                        placeholder="Contoh: Jagung rebus muda / tongkol setengah kupas"
-                        value={customFormLabel}
-                        onChange={(e) => setCustomFormLabel(e.target.value)}
-                        className="w-full min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
-                      />
-                      <label className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
-                        Rendemen Biji Kering (%) — rentang 10–100%
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={customRendemenStr}
-                          onChange={(e) =>
-                            setCustomRendemenStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
-                          }
-                          className="mt-1 w-full min-h-[38px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
-                        />
-                      </label>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
-                <div>
-                  <label htmlFor="harvest-weight" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
-                    Bobot Jual / Basah (kg)
-                  </label>
-                  <input
-                    id="harvest-weight"
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={grossWeightKg}
-                    onChange={(e) => setGrossWeightKg(sanitizeNumericInput(e.target.value))}
-                    placeholder="Contoh: 3500"
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="harvest-moisture" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
-                    Kadar Air (%)
-                  </label>
-                  <input
-                    id="harvest-moisture"
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={moisturePct}
-                    onChange={(e) => setMoisturePct(sanitizeNumericInput(e.target.value))}
-                    placeholder="Contoh: 22"
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="harvest-price" className="block text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] mb-1">
-                    Harga Jual (Rp/kg)
-                  </label>
-                  <input
-                    id="harvest-price"
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={pricePerKgIdr}
-                    onChange={(e) =>
-                      setPricePerKgIdr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
-                    }
-                    placeholder="Contoh: 4800,5"
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#FEF3C7]/70 dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wide text-[#78350F] dark:text-[#FCD34D]">
-                  Konversi Otomatis Standar SNI 14% KA
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 [&>div]:min-w-0">
-                  <div>
-                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Setara Pipilan 14%</div>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums break-words">
-                      {preview.dryShelled14Kg.toLocaleString('id-ID')} kg
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Umur Panen</div>
-                    <div className="font-mono text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
-                      {preview.hstAtHarvest !== null ? `${preview.hstAtHarvest} HST` : '—'}
-                    </div>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Pendapatan Kotor</div>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums break-words">
-                      {formatIdr(preview.grossRevenueIdr)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {errorMsg && (
-                <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-sm font-medium text-[#9B2226] dark:text-[#FCA5A5]">
-                  {errorMsg}
-                </div>
-              )}
-
-              <div className="flex items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] transition-colors"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 min-h-[48px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {isEditing ? 'Simpan Perubahan Panen' : 'Simpan Panen & Masuk Kas'}
-                  </span>
-                </button>
-              </div>
-            </form>
-          )}
+        <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain">
+          {renderHarvestForm({ showMoistureSlider: true })}
         </div>
       </div>
     </div>

@@ -91,6 +91,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [authError, setAuthError] = useState('');
 
   const pendingProfileSyncRef = useRef<{ user: User; resolvedAdmin: boolean } | null>(null);
+  const firestoreOnlineRef = useRef(true);
+  firestoreOnlineRef.current = firestoreOnline;
 
   const syncUserProfileDocs = useCallback(async (nextUser: User, resolvedAdmin: boolean) => {
     if (!nextUser.emailVerified) return;
@@ -196,9 +198,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     });
 
     const triggerPendingProfileSync = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (!firestoreOnlineRef.current) {
+        void testConnection({ force: true }).then((ok) => {
+          if (active) setFirestoreOnline(ok);
+        });
+      }
       const pending = pendingProfileSyncRef.current;
       if (!pending) return;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       void (async () => {
         await ensureFirestoreNetworkEnabled();
         try {

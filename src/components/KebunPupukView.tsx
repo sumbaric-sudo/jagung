@@ -790,10 +790,10 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-tp-ink">
             Lahan Jagung &amp; Pemupukan Presisi
           </h1>
-          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6] mt-0.5">
+          <p className="text-xs sm:text-sm text-tp-muted mt-0.5">
             Fase HST, matriks Balitsereal, kalkulator kios &amp; catatan pemupukan
           </p>
         </div>
@@ -805,7 +805,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               setBlockError('');
               setShowAddBlockModal(true);
             }}
-            className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+            className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs sm:text-sm font-bold text-tp-ink flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="sm:hidden">Petak Baru</span>
@@ -820,7 +820,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 handleOpenNewFertForm();
               }
             }}
-            className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+            className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Catat Pupuk</span>
@@ -829,10 +829,10 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       </div>
 
       {/* Block Profile & HST Card — Compact Summary + Collapsible Details on Mobile */}
-      <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-3.5 sm:p-5 space-y-3">
+      <section className="bg-tp-surface rounded-2xl border border-tp-border p-3.5 sm:p-5 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] sm:text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <div className="text-[11px] sm:text-xs font-semibold text-tp-muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span>{block.farmer_name}</span>
               <span aria-hidden="true">·</span>
               <span>{block.village_name}</span>
@@ -840,15 +840,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               <span className="font-mono">{block.farmer_group_code}</span>
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2 mt-0.5">
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#141815] dark:text-[#F1F5F1] break-words">
+              <h2 className="text-lg sm:text-xl font-extrabold text-tp-ink break-words">
                 {block.block_name}
               </h2>
               <div className="flex items-center gap-2 text-xs font-extrabold tabular-nums md:hidden">
-                <span className="text-[#1C5D24] dark:text-[#6EE07E]">
+                <span className="text-tp-primary-text">
                   {plan.landClass} · {plan.hstDays} HST
                 </span>
-                <span className="text-[#57534E] dark:text-[#A4B2A6]">·</span>
-                <span className="text-[#2E7D32] dark:text-[#6EE07E]">
+                <span className="text-tp-muted">·</span>
+                <span className="text-tp-primary-text">
                   Target {plan.targetDryGrainTonHa.toFixed(1)} t/ha
                 </span>
               </div>
@@ -861,7 +861,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenProfile}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#EEF4EA] dark:hover:bg-[#142618] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-primary-soft text-xs font-bold text-tp-primary-text flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Edit Petak</span>
@@ -871,7 +871,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 type="button"
                 onClick={() => setShowBlockSpecs((v) => !v)}
                 aria-expanded={showBlockSpecs}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
               >
                 <span>{showBlockSpecs ? 'Ringkas' : 'Detail Lahan'}</span>
                 {showBlockSpecs ? (
@@ -882,15 +882,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               </button>
             </div>
             <div className="hidden md:block text-right">
-              <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">Kelas &amp; Fase</div>
-              <div className="text-lg font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+              <div className="text-[11px] font-semibold text-tp-muted">Kelas &amp; Fase</div>
+              <div className="text-lg font-extrabold text-tp-primary-text tabular-nums">
                 {plan.landClass} · {plan.hstDays} HST
               </div>
             </div>
-            <div className="hidden md:block h-9 w-px bg-[#E5E2D9] dark:bg-[#27332A] shrink-0" />
+            <div className="hidden md:block h-9 w-px bg-tp-border shrink-0" />
             <div className="hidden md:block text-right">
-              <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">Target Pipilan 14%</div>
-              <div className="text-xl font-extrabold text-[#2E7D32] dark:text-[#6EE07E] tabular-nums whitespace-nowrap">
+              <div className="text-[11px] font-semibold text-tp-muted">Target Pipilan 14%</div>
+              <div className="text-xl font-extrabold text-tp-primary-text tabular-nums whitespace-nowrap">
                 {plan.targetDryGrainTonHa.toFixed(1)}{' '}
                 <span className="text-xs font-bold">t/ha</span>
               </div>
@@ -899,42 +899,42 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         </div>
 
         {showBlockSpecs && (
-        <div className="pt-3 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-3">
+        <div className="pt-3 border-t border-tp-border space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 text-xs sm:text-sm [&>div]:min-w-0">
             <div>
-              <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Luas &amp; Populasi</div>
-              <div className="font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums mt-0.5 break-words">
+              <div className="text-[11px] text-tp-muted">Luas &amp; Populasi</div>
+              <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
                 {block.area_ha} ha · {block.total_plants.toLocaleString('id-ID')} tan
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Jarak Tanam</div>
-              <div className="font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums mt-0.5 break-words">
+              <div className="text-[11px] text-tp-muted">Jarak Tanam</div>
+              <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
                 {PLANTING_SPACING_PRESETS[block.planting_spacing]?.label ?? block.planting_spacing}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Tanam / Fase</div>
-              <div className="font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums mt-0.5 break-words">
+              <div className="text-[11px] text-tp-muted">Tanam / Fase</div>
+              <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
                 {block.planting_date} · {plan.phaseLabel}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Tanah &amp; Topografi</div>
-              <div className="font-bold text-[#141815] dark:text-[#F1F5F1] mt-0.5 break-words">
+              <div className="text-[11px] text-tp-muted">Tanah &amp; Topografi</div>
+              <div className="font-bold text-tp-ink mt-0.5 break-words">
                 {SOIL_LABELS[block.soil_type]} · {TOPO_LABELS[block.topography]}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Varietas &amp; Benih</div>
-              <div className="font-bold text-[#141815] dark:text-[#F1F5F1] mt-0.5 break-words">
+              <div className="text-[11px] text-tp-muted">Varietas &amp; Benih</div>
+              <div className="font-bold text-tp-ink mt-0.5 break-words">
                 {block.variety_name || activeVariety.name} ·{' '}
                 {block.seed_status === 'certified' ? 'Bersertifikat' : 'Turunan (75%)'}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">Koordinat GPS</div>
-              <div className="font-mono text-xs font-semibold text-[#141815] dark:text-[#F1F5F1] mt-0.5 tabular-nums truncate">
+              <div className="text-[11px] text-tp-muted">Koordinat GPS</div>
+              <div className="font-mono text-xs font-semibold text-tp-ink mt-0.5 tabular-nums truncate">
                 {block.center_lat !== null && block.center_lng !== null
                   ? `${block.center_lat.toFixed(4)}, ${block.center_lng.toFixed(4)}`
                   : 'Belum direkam'}
@@ -943,9 +943,9 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
           </div>
 
           {/* Toggleable Cultivar Characteristics */}
-          <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] p-3 space-y-2">
+          <div className="rounded-xl bg-tp-note border border-tp-border p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-tp-primary-text min-w-0">
                 <Sprout className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="truncate">
                   {activeVariety.name} · {activeVariety.harvestDaysRange}
@@ -954,29 +954,29 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowVarietyProfile((v) => !v)}
-                className="text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] underline whitespace-nowrap shrink-0"
+                className="text-[11px] font-bold text-tp-primary-text underline whitespace-nowrap shrink-0"
               >
                 {showVarietyProfile ? 'Tutup' : 'Keunggulan'}
               </button>
             </div>
             {showVarietyProfile && (
-              <div className="pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-2 text-xs">
-                <div className="text-[#57534E] dark:text-[#A4B2A6]">
-                  <strong className="text-[#141815] dark:text-[#F1F5F1]">Produsen:</strong> {activeVariety.producer} ·{' '}
-                  <strong className="text-[#141815] dark:text-[#F1F5F1]">Lahan:</strong> {activeVariety.recommendedLand}
+              <div className="pt-2 border-t border-tp-border space-y-2 text-xs">
+                <div className="text-tp-muted">
+                  <strong className="text-tp-ink">Produsen:</strong> {activeVariety.producer} ·{' '}
+                  <strong className="text-tp-ink">Lahan:</strong> {activeVariety.recommendedLand}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] p-3 space-y-1">
-                    <div className="text-[11px] font-extrabold uppercase text-[#1C5D24] dark:text-[#6EE07E]">Keunggulan</div>
-                    <ul className="list-disc list-inside space-y-1 text-[#141815] dark:text-[#D5DFD6]">
+                  <div className="rounded-lg bg-tp-surface border border-tp-border p-3 space-y-1">
+                    <div className="text-[11px] font-extrabold uppercase text-tp-primary-text">Keunggulan</div>
+                    <ul className="list-disc list-inside space-y-1 text-tp-ink">
                       {activeVariety.strengths.map((s, idx) => (
                         <li key={idx}>{s}</li>
                       ))}
                     </ul>
                   </div>
-                  <div className="rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] p-3 space-y-1">
-                    <div className="text-[11px] font-extrabold uppercase text-[#B45309] dark:text-[#FBBF24]">Kelemahan &amp; Risiko</div>
-                    <ul className="list-disc list-inside space-y-1 text-[#141815] dark:text-[#D5DFD6]">
+                  <div className="rounded-lg bg-tp-surface border border-tp-border p-3 space-y-1">
+                    <div className="text-[11px] font-extrabold uppercase text-tp-accent-icon">Kelemahan &amp; Risiko</div>
+                    <ul className="list-disc list-inside space-y-1 text-tp-ink">
                       {activeVariety.weaknesses.map((w, idx) => (
                         <li key={idx}>{w}</li>
                       ))}
@@ -991,7 +991,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       </section>
 
       {plan.isHypotheticalBlanket && (
-        <div className="rounded-2xl border border-[#B45309] dark:border-[#785315] bg-[#FEF3C7] dark:bg-[#2B200B] p-4 flex items-start gap-3 text-[#78350F] dark:text-[#FCD34D]">
+        <div className="rounded-2xl border border-tp-accent-border bg-tp-accent-soft p-4 flex items-start gap-3 text-tp-accent-text">
           <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
             <div className="text-sm font-extrabold">
@@ -1006,25 +1006,25 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
 
       {/* Mode Profesional: Collapsible BWD + PUTK + Ear-Leaf Calibration */}
       {farmerMode === 'profesional' && (
-        <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
+        <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">
           <button
             type="button"
             onClick={() => setShowLabCalibration((v) => !v)}
             aria-expanded={showLabCalibration}
-            className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors"
+            className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 bg-tp-note hover:bg-tp-note text-left transition-colors"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <FlaskConical className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+              <FlaskConical className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
               <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] truncate">
+                <h2 className="text-sm sm:text-base font-bold text-tp-ink truncate">
                   Kalibrasi BWD, PUTK &amp; Daun Tongkol (Mode Pakar)
                 </h2>
-                <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums truncate">
+                <p className="text-[11px] text-tp-muted tabular-nums truncate">
                   BWD: {labBwd || '—'} · pH PUTK: {labPh || '—'} · N:{labN || '—'}% P:{labP || '—'}% K:{labK || '—'}%
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] shrink-0">
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-tp-primary-text shrink-0">
               <span className="hidden sm:inline">{showLabCalibration ? 'Tutup' : 'Ubah'}</span>
               {showLabCalibration ? (
                 <ChevronUp className="w-4 h-4" aria-hidden="true" />
@@ -1035,10 +1035,10 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
           </button>
 
           {showLabCalibration && (
-          <div className="p-4 sm:p-5 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-4">
+          <div className="p-4 sm:p-5 border-t border-tp-border space-y-4">
           <form onSubmit={handleSaveLab} noValidate className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 items-end">
             <div>
-              <label htmlFor="lab-bwd" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="lab-bwd" className="block text-xs font-bold text-tp-ink mb-1">
                 Skor BWD
               </label>
               <input
@@ -1048,11 +1048,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 autoComplete="off"
                 value={labBwd}
                 onChange={(e) => setLabBwd(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="lab-ph" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="lab-ph" className="block text-xs font-bold text-tp-ink mb-1">
                 PUTK pH Tanah
               </label>
               <input
@@ -1062,11 +1062,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 autoComplete="off"
                 value={labPh}
                 onChange={(e) => setLabPh(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="lab-n" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="lab-n" className="block text-xs font-bold text-tp-ink mb-1">
                 Ear Leaf N (%)
               </label>
               <input
@@ -1076,11 +1076,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 autoComplete="off"
                 value={labN}
                 onChange={(e) => setLabN(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="lab-p" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="lab-p" className="block text-xs font-bold text-tp-ink mb-1">
                 Ear Leaf P (%)
               </label>
               <input
@@ -1090,11 +1090,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 autoComplete="off"
                 value={labP}
                 onChange={(e) => setLabP(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="lab-k" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="lab-k" className="block text-xs font-bold text-tp-ink mb-1">
                 Ear Leaf K (%)
               </label>
               <input
@@ -1104,11 +1104,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 autoComplete="off"
                 value={labK}
                 onChange={(e) => setLabK(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="lab-mg" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="lab-mg" className="block text-xs font-bold text-tp-ink mb-1">
                 Ear Leaf Mg (%)
               </label>
               <input
@@ -1118,25 +1118,25 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 autoComplete="off"
                 value={labMg}
                 onChange={(e) => setLabMg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold tabular-nums"
               />
             </div>
             <button
               type="submit"
-              className="col-span-2 sm:col-span-2 lg:col-span-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
+              className="col-span-2 sm:col-span-2 lg:col-span-1 min-h-[44px] px-4 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold transition-colors"
             >
               Terapkan Kalibrasi
             </button>
           </form>
 
           {labError && (
-            <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] text-xs font-semibold">
+            <div role="alert" className="p-3 rounded-xl bg-tp-danger-soft text-tp-danger-text text-xs font-semibold">
               {labError}
             </div>
           )}
 
           {labSavedNotice && (
-            <div className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E]">
+            <div className="text-xs font-bold text-tp-primary-text">
               Data BWD, PUTK, dan Daun Tongkol tersimpan; matriks dosis telah dikalibrasi ulang.
             </div>
           )}
@@ -1144,14 +1144,14 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
           {plan.antagonismAlerts.map((alert, i) => (
             <div
               key={i}
-              className="p-3.5 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-sm font-semibold text-[#9B2226] dark:text-[#FCA5A5]"
+              className="p-3.5 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-sm font-semibold text-tp-danger-text"
             >
               {alert}
             </div>
           ))}
 
           {plan.labAdjustmentNotes.length > 0 && (
-            <ul className="space-y-1 text-xs text-[#57534E] dark:text-[#A4B2A6] list-disc list-inside">
+            <ul className="space-y-1 text-xs text-tp-muted list-disc list-inside">
               {plan.labAdjustmentNotes.map((note, idx) => (
                 <li key={idx}>{note}</li>
               ))}
@@ -1166,17 +1166,17 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       {showFertForm && (
         <section
           ref={fertFormRef}
-          className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#1C5D24] dark:border-[#2C5B35] p-4 sm:p-5 space-y-4"
+          className="bg-tp-surface rounded-2xl border border-tp-primary-border p-4 sm:p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-[#141815] dark:text-[#F1F5F1]">
+              <h2 className="text-lg font-bold text-tp-ink">
                 {editingFertId
                   ? 'Edit Catatan Realisasi Pemupukan'
                   : 'Catat Realisasi Pemupukan Petak'}
               </h2>
-              <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
-                Tercatat pada Siklus Berjalan: <strong className="text-[#141815] dark:text-[#F1F5F1]">Musim Tanam ke-{activeSeason}</strong>
+              <p className="text-xs text-tp-muted">
+                Tercatat pada Siklus Berjalan: <strong className="text-tp-ink">Musim Tanam ke-{activeSeason}</strong>
               </p>
             </div>
             <button
@@ -1185,7 +1185,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 setShowFertForm(false);
                 setEditingFertId(null);
               }}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] shrink-0"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-tp-muted hover:bg-tp-note shrink-0"
               aria-label="Tutup form catat pemupukan"
             >
               <X className="w-5 h-5" />
@@ -1195,7 +1195,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
           <form onSubmit={handleSaveFertilization} noValidate className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
-                <label htmlFor="fert-date" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="fert-date" className="block text-xs font-bold text-tp-ink mb-1">
                   Tanggal Aplikasi
                 </label>
                 <input
@@ -1207,12 +1207,12 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     setRiskConfirmed(false);
                   }}
                   required
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm tabular-nums"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm tabular-nums"
                 />
               </div>
 
               <div>
-                <label htmlFor="fert-type" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="fert-type" className="block text-xs font-bold text-tp-ink mb-1">
                   Jenis Pupuk
                 </label>
                 <select
@@ -1227,7 +1227,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     }
                     setRiskConfirmed(false);
                   }}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold"
                 >
                   {Object.entries(FERTILIZER_LABELS).map(([k, label]) => (
                     <option key={k} value={k}>
@@ -1239,9 +1239,9 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </option>
                 </select>
                 {isCustomFertType && (
-                  <div className="mt-2 rounded-xl border border-[#1C5D24]/25 dark:border-[#6EE07E]/25 bg-[#F4F3EE] dark:bg-[#131914] p-3 space-y-2">
+                  <div className="mt-2 rounded-xl border border-tp-primary-border bg-tp-note p-3 space-y-2">
                     <div>
-                      <label htmlFor="fert-custom-name" className="block text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] mb-1">
+                      <label htmlFor="fert-custom-name" className="block text-[11px] font-bold text-tp-primary-text mb-1">
                         Nama Pupuk Aktual
                       </label>
                       <input
@@ -1251,12 +1251,12 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         placeholder="Contoh: Pupuk Kandang Sapi / Petroganik / NPK 12-12-17"
                         value={customFertName}
                         onChange={(e) => setCustomFertName(e.target.value)}
-                        className="w-full min-h-[42px] px-3 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                        className="w-full min-h-[42px] px-3 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
                       />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label htmlFor="fert-custom-sack" className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] mb-1">
+                        <label htmlFor="fert-custom-sack" className="block text-[10px] font-semibold text-tp-muted mb-1">
                           Berat per Sak/Kemasan (kg)
                         </label>
                         <input
@@ -1268,18 +1268,18 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                           onChange={(e) =>
                             setCustomSackKgStr(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                           }
-                          className="w-full min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                          className="w-full min-h-[40px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink"
                         />
                       </div>
                       <div>
-                        <label htmlFor="fert-custom-base" className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] mb-1">
+                        <label htmlFor="fert-custom-base" className="block text-[10px] font-semibold text-tp-muted mb-1">
                           Acuan Kelompok Hara
                         </label>
                         <select
                           id="fert-custom-base"
                           value={fertType}
                           onChange={(e) => setFertType(e.target.value as FertilizerType)}
-                          className="w-full min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                          className="w-full min-h-[40px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
                         >
                           {Object.entries(FERTILIZER_LABELS).map(([k, label]) => (
                             <option key={k} value={k}>
@@ -1294,7 +1294,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               </div>
 
               <div>
-                <label htmlFor="fert-sacks" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="fert-sacks" className="block text-xs font-bold text-tp-ink mb-1">
                   Jumlah Sak ({sackWeight} kg/sak)
                 </label>
                 <input
@@ -1307,13 +1307,13 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   onChange={(e) =>
                     setFertSacks(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                   }
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-bold tabular-nums"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-bold tabular-nums"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="fert-actual-cost" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+                  <label htmlFor="fert-actual-cost" className="block text-xs font-bold text-tp-ink">
                     Harga Beli Pupuk Riil di Kios (Rp)
                   </label>
                   {isCustomCost && (
@@ -1323,7 +1323,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         setIsCustomCost(false);
                         setFertActualCostStr(String(fertEstCost));
                       }}
-                      className="text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] underline flex items-center gap-0.5 shrink-0"
+                      className="text-[11px] font-bold text-tp-primary-text underline flex items-center gap-0.5 shrink-0"
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>Reset Estimasi</span>
@@ -1343,9 +1343,9 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       sanitizeNumericInput(e.target.value, { allowDecimal: true })
                     );
                   }}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-bold tabular-nums"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-bold tabular-nums"
                 />
-                <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-1 tabular-nums">
+                <div className="text-[11px] text-tp-muted mt-1 tabular-nums">
                   {isCustomCost
                     ? `Harga riil kios (estimasi standar: ${formatIdr(fertEstCost)})`
                     : `Auto-estimasi (@ ${formatIdr(ESTIMATED_PRICE_PER_KG_IDR[fertType])}/kg); ubah sesuai nota e-RDKK/non-subsidi`}
@@ -1353,7 +1353,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               </div>
 
               <div>
-                <label htmlFor="fert-labor" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="fert-labor" className="block text-xs font-bold text-tp-ink mb-1">
                   Upah Tugal/Tabur (Rp)
                 </label>
                 <input
@@ -1368,12 +1368,12 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       sanitizeNumericInput(e.target.value, { allowDecimal: true })
                     )
                   }
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm font-semibold tabular-nums"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm font-semibold tabular-nums"
                 />
               </div>
 
               <div>
-                <label htmlFor="fert-phase" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="fert-phase" className="block text-xs font-bold text-tp-ink mb-1">
                   Tahap Jadwal (HST)
                 </label>
                 <select
@@ -1387,7 +1387,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       setFertSplitPhase(e.target.value);
                     }
                   }}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] text-sm"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink text-sm"
                 >
                   {plan.scheduleLabels.map((lbl) => (
                     <option key={lbl} value={lbl}>
@@ -1409,14 +1409,14 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     placeholder="Contoh: Susulan III (50 HST) / Semprot daun 28 HST"
                     value={customFertPhaseText}
                     onChange={(e) => setCustomFertPhaseText(e.target.value)}
-                    className="mt-2 w-full min-h-[42px] px-3 rounded-lg border border-[#1C5D24]/30 dark:border-[#6EE07E]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                    className="mt-2 w-full min-h-[42px] px-3 rounded-lg border border-tp-primary-border bg-tp-note text-xs font-semibold text-tp-ink"
                   />
                 )}
               </div>
             </div>
 
             <div>
-              <label htmlFor="fert-notes" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="fert-notes" className="block text-xs font-bold text-tp-ink mb-1">
                 Catatan Lapangan / Kios (Opsional)
               </label>
               <input
@@ -1425,16 +1425,16 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 value={fertNotes}
                 onChange={(e) => setFertNotes(e.target.value)}
                 placeholder="Mis. Pupuk subsidi e-RDKK Kios Makmur, diaplikasikan tugal pagi hari"
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#57534E]/70 dark:placeholder:text-[#A4B2A6]/60 text-sm"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-tp-ink placeholder:text-tp-muted/70 text-sm"
               />
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] text-xs text-[#57534E] dark:text-[#A4B2A6] flex flex-wrap gap-4 tabular-nums">
+            <div className="p-3 rounded-xl bg-tp-note border border-tp-border text-xs text-tp-muted flex flex-wrap gap-4 tabular-nums">
               <span>
-                Total Berat: <strong className="text-[#141815] dark:text-[#F1F5F1]">{fertTotalKg} kg</strong>
+                Total Berat: <strong className="text-tp-ink">{fertTotalKg} kg</strong>
               </span>
               <span>
-                Biaya Pupuk Dicatat: <strong className="text-[#141815] dark:text-[#F1F5F1]">{formatIdr(fertCostToSave)}</strong>
+                Biaya Pupuk Dicatat: <strong className="text-tp-ink">{formatIdr(fertCostToSave)}</strong>
               </span>
               <span>Otomatis disinkronkan ke Buku Kas</span>
             </div>
@@ -1445,8 +1445,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 role="alert"
                 className={`p-4 rounded-xl border space-y-3 ${
                   weather.status === 'HEAVY_RAIN' || weatherAdvisory.hasHeavyRain48h
-                    ? 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
-                    : 'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#B45309] dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
+                    ? 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
+                    : 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -1473,12 +1473,12 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2.5 min-h-[48px] p-2.5 rounded-lg bg-white dark:bg-[#161D17] border border-current/40 cursor-pointer text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+                <label className="flex items-center gap-2.5 min-h-[48px] p-2.5 rounded-lg bg-tp-surface border border-current/40 cursor-pointer text-xs font-bold text-tp-ink">
                   <input
                     type="checkbox"
                     checked={weatherRiskConfirmed}
                     onChange={(e) => setWeatherRiskConfirmed(e.target.checked)}
-                    className="w-5 h-5 accent-[#B45309] shrink-0"
+                    className="w-5 h-5 accent-tp-accent shrink-0"
                   />
                   <span>
                     Saya sudah mengecek kondisi kelembapan &amp; prakiraan hujan langsung di petak (tugal tertutup/irigasi) dan tetap mencatat pemupukan ini.
@@ -1490,7 +1490,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             {incompatWarning.hasConflict && (
               <div
                 role="alert"
-                className="p-4 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5] space-y-3"
+                className="p-4 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-tp-danger-text space-y-3"
               >
                 <div className="flex items-start gap-2.5">
                   <ShieldAlert className="w-6 h-6 shrink-0 mt-0.5" aria-hidden="true" />
@@ -1507,12 +1507,12 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2.5 min-h-[48px] p-2.5 rounded-lg bg-white dark:bg-[#161D17] border border-[#9B2226] dark:border-[#7F292E] cursor-pointer text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+                <label className="flex items-center gap-2.5 min-h-[48px] p-2.5 rounded-lg bg-tp-surface border border-tp-danger-border cursor-pointer text-xs font-bold text-tp-ink">
                   <input
                     type="checkbox"
                     checked={riskConfirmed}
                     onChange={(e) => setRiskConfirmed(e.target.checked)}
-                    className="w-5 h-5 accent-[#9B2226] shrink-0"
+                    className="w-5 h-5 accent-tp-danger shrink-0"
                   />
                   <span>
                     Saya memahami risiko volatilisasi NH₃ / fiksasi fosfat (&lt;{' '}
@@ -1523,7 +1523,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             )}
 
             {(incompatWarning.noPhysicalMixNotices?.length ?? 0) > 0 && (
-              <div className="p-3.5 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309] dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D] text-xs space-y-1">
+              <div className="p-3.5 rounded-xl bg-tp-accent-soft border border-tp-accent-border text-tp-accent-text text-xs space-y-1">
                 <div className="font-extrabold">NO_PHYSICAL_MIX · Larangan Pencampuran Kering</div>
                 {incompatWarning.noPhysicalMixNotices.map((msg, i) => (
                   <p key={i}>{msg}</p>
@@ -1532,7 +1532,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             )}
 
             {fertError && (
-              <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] text-sm font-semibold">
+              <div role="alert" className="p-3 rounded-xl bg-tp-danger-soft text-tp-danger-text text-sm font-semibold">
                 {fertError}
               </div>
             )}
@@ -1544,7 +1544,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   setShowFertForm(false);
                   setEditingFertId(null);
                 }}
-                className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]"
+                className="min-h-[48px] px-4 py-2 rounded-xl border border-tp-border-strong text-sm font-semibold text-tp-ink hover:bg-tp-note"
               >
                 Batal
               </button>
@@ -1557,8 +1557,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 className={`min-h-[48px] px-5 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-colors ${
                   (incompatWarning.hasConflict && !riskConfirmed) ||
                   (weatherRequiresConfirm && !weatherRiskConfirmed)
-                    ? 'bg-[#E5E2D9] dark:bg-[#243027] text-[#57534E] dark:text-[#A4B2A6] cursor-not-allowed'
-                    : 'bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white'
+                    ? 'bg-tp-border text-tp-muted cursor-not-allowed'
+                    : 'bg-tp-primary hover:bg-tp-primary-hover text-white'
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -1574,7 +1574,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         <div
           role="tablist"
           aria-label="Sub-bagian Lahan dan Pupuk Jagung"
-          className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap w-full lg:w-auto bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] rounded-xl p-1 gap-1 self-start"
+          className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap w-full lg:w-auto bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1 self-start"
         >
           <button
             type="button"
@@ -1583,8 +1583,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             onClick={() => setActiveKebunTab('dual_mode')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
               activeKebunTab === 'dual_mode'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                ? 'bg-tp-primary text-white'
+                : 'text-tp-muted hover:bg-tp-note'
             }`}
           >
             Rekomendasi Dual-Mode
@@ -1596,8 +1596,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             onClick={() => setActiveKebunTab('pmh_kios')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
               activeKebunTab === 'pmh_kios'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                ? 'bg-tp-primary text-white'
+                : 'text-tp-muted hover:bg-tp-note'
             }`}
           >
             Matriks Balitsereal &amp; Kios
@@ -1609,8 +1609,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             onClick={() => setActiveKebunTab('rab')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
               activeKebunTab === 'rab'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                ? 'bg-tp-primary text-white'
+                : 'text-tp-muted hover:bg-tp-note'
             }`}
           >
             Estimasi RAB &amp; Benih
@@ -1622,8 +1622,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             onClick={() => setActiveKebunTab('riwayat')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 tabular-nums transition-colors ${
               activeKebunTab === 'riwayat'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                ? 'bg-tp-primary text-white'
+                : 'text-tp-muted hover:bg-tp-note'
             }`}
           >
             Riwayat Pupuk ({blockFerts.length})
@@ -1631,7 +1631,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         </div>
 
         {fertSavedNotice && (
-          <div className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-start sm:items-center gap-1.5">
+          <div className="text-xs font-bold text-tp-primary-text flex items-start sm:items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
             <span className="break-words">{fertSavedNotice}</span>
           </div>
@@ -1653,15 +1653,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       {/* Tab 2: Balitsereal Dose Matrix & Kiosk Converter */}
       {activeKebunTab === 'pmh_kios' && (
         <div className="space-y-6">
-          <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
-            <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] dark:border-[#27332A] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">
+            <div className="px-4 sm:px-5 py-4 border-b border-tp-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="text-base sm:text-lg font-bold text-[#141815] dark:text-[#F1F5F1]">
+                <h2 className="text-base sm:text-lg font-bold text-tp-ink">
                   Matriks Dosis Rekomendasi Balitsereal ({plan.splitsPerSeason}× Split/Musim)
                 </h2>
-                <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 break-words">{plan.splitReason}</p>
+                <p className="text-xs text-tp-muted mt-0.5 break-words">{plan.splitReason}</p>
               </div>
-              <div className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] break-words">
+              <div className="text-xs font-bold text-tp-primary-text break-words">
                 {plan.scheduleLabels.join(' · ')}
               </div>
             </div>
@@ -1669,7 +1669,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#F4F3EE] dark:bg-[#1C251E] border-b border-[#E5E2D9] dark:border-[#27332A] text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
+                  <tr className="bg-tp-note border-b border-tp-border text-xs font-bold text-tp-muted uppercase">
                     <th className="px-5 py-3">Jenis Pupuk</th>
                     <th className="px-4 py-3 text-right">Dosis/ha/Musim</th>
                     <th className="px-4 py-3 text-right">Per Aplikasi</th>
@@ -1677,25 +1677,25 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     <th className="px-5 py-3 text-right">Kebutuhan Sak Kios</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] text-sm">
+                <tbody className="divide-y divide-tp-border text-sm">
                   {plan.doses.map((d) => (
-                    <tr key={d.type} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E]/60">
-                      <td className="px-5 py-3.5 font-bold text-[#141815] dark:text-[#F1F5F1]">
+                    <tr key={d.type} className="hover:bg-tp-note">
+                      <td className="px-5 py-3.5 font-bold text-tp-ink">
                         {d.name}
-                        <div className="text-xs font-normal text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+                        <div className="text-xs font-normal text-tp-muted tabular-nums">
                           Kemasan {d.sackWeightKg} kg/sak
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-right font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-semibold text-tp-ink tabular-nums">
                         {d.kgPerHaSeason.toFixed(1)} kg/ha
                       </td>
-                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-[#2E7D32] dark:text-[#6EE07E]">
+                      <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-tp-primary-text">
                         {d.kgPerApplication.toFixed(1)} kg ({d.sacksPerApplication} sak)
                       </td>
-                      <td className="px-4 py-3.5 text-right font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-semibold text-tp-ink tabular-nums">
                         {d.kgPerBlockSeason.toLocaleString('id-ID')} kg
                       </td>
-                      <td className="px-5 py-3.5 text-right font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+                      <td className="px-5 py-3.5 text-right font-extrabold text-tp-primary-text tabular-nums">
                         {d.totalSacksSeason} sak
                       </td>
                     </tr>
@@ -1706,28 +1706,28 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
           </section>
 
           {/* Kiosk Converter */}
-          <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5 space-y-4">
+          <section className="bg-tp-surface rounded-2xl border border-tp-border p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-2 min-w-0">
-                <Calculator className="w-5 h-5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+                <Calculator className="w-5 h-5 text-tp-primary-text shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
                 <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg font-bold text-[#141815] dark:text-[#F1F5F1]">
+                  <h2 className="text-base sm:text-lg font-bold text-tp-ink">
                     Kalkulator Konversi Pupuk Kios Jagung
                   </h2>
-                  <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
+                  <p className="text-xs text-tp-muted">
                     Substitusi setara Urea ↔ ZA / SP-36 ↔ TSP &amp; konversi majemuk Phonska Subsidi vs Non-Subsidi
                   </p>
                 </div>
               </div>
 
-              <div className="inline-flex flex-wrap sm:flex-nowrap max-w-full bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#D6D2C5] dark:border-[#344438] rounded-xl p-1 gap-1 self-start sm:self-auto">
+              <div className="inline-flex flex-wrap sm:flex-nowrap max-w-full bg-tp-note border border-tp-border-strong rounded-xl p-1 gap-1 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setConverterMode('single')}
                   className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
                     converterMode === 'single'
-                      ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                      : 'text-[#57534E] dark:text-[#A4B2A6]'
+                      ? 'bg-tp-primary text-white'
+                      : 'text-tp-muted'
                   }`}
                 >
                   Substitusi Tunggal
@@ -1737,8 +1737,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   onClick={() => setConverterMode('npk')}
                   className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
                     converterMode === 'npk'
-                      ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                      : 'text-[#57534E] dark:text-[#A4B2A6]'
+                      ? 'bg-tp-primary text-white'
+                      : 'text-tp-muted'
                   }`}
                 >
                   Konversi ke Majemuk NPK
@@ -1769,8 +1769,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                           }}
                           className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${
                             active
-                              ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white border-[#1C5D24] dark:border-[#237A30]'
-                              : 'bg-[#F4F3EE] dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438] hover:bg-[#EAE7DE] dark:hover:bg-[#243027]'
+                              ? 'bg-tp-primary text-white border-tp-primary'
+                              : 'bg-tp-note text-tp-ink border-tp-border-strong hover:bg-tp-note-hover'
                           }`}
                         >
                           {label}
@@ -1781,7 +1781,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="sub-source" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                      <label htmlFor="sub-source" className="block text-xs font-bold text-tp-ink mb-1">
                         Pupuk Tunggal Acuan
                       </label>
                       <select
@@ -1795,7 +1795,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                             handleChangeSubSource(e.target.value as SingleFertilizerOptionId);
                           }
                         }}
-                        className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                        className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                       >
                         {Object.values(SINGLE_FERTILIZER_OPTIONS).map((opt) => (
                           <option key={opt.id} value={opt.id}>
@@ -1805,15 +1805,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input kadar hara manual)...</option>
                       </select>
                       {subUseCustomSource && (
-                        <div className="mt-2 grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914]">
+                        <div className="mt-2 grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-tp-primary-border bg-tp-note">
                           <input
                             type="text"
                             placeholder="Nama pupuk asal"
                             value={subCustomSourceName}
                             onChange={(e) => setSubCustomSourceName(e.target.value)}
-                            className="col-span-2 min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                            className="col-span-2 min-h-[38px] px-2.5 rounded-md border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
                           />
-                          <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] col-span-2">
+                          <label className="text-[10px] font-semibold text-tp-muted col-span-2">
                             Kadar Hara Utama (%)
                             <input
                               type="text"
@@ -1822,14 +1822,14 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               onChange={(e) =>
                                 setSubCustomSourcePct(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                               }
-                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink"
                             />
                           </label>
                         </div>
                       )}
                     </div>
                     <div>
-                      <label htmlFor="sub-target" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                      <label htmlFor="sub-target" className="block text-xs font-bold text-tp-ink mb-1">
                         Pupuk Pengganti ({sourceSpec.nutrientName})
                       </label>
                       <select
@@ -1843,7 +1843,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                             setSubTargetId(e.target.value as SingleFertilizerOptionId);
                           }
                         }}
-                        className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                        className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                       >
                         {compatibleTargets.map((opt) => (
                           <option key={opt.id} value={opt.id}>
@@ -1853,15 +1853,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input kadar hara &amp; sak)...</option>
                       </select>
                       {subUseCustomTarget && (
-                        <div className="mt-2 grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914]">
+                        <div className="mt-2 grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-tp-primary-border bg-tp-note">
                           <input
                             type="text"
                             placeholder="Nama pupuk pengganti"
                             value={subCustomTargetName}
                             onChange={(e) => setSubCustomTargetName(e.target.value)}
-                            className="col-span-2 min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                            className="col-span-2 min-h-[38px] px-2.5 rounded-md border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
                           />
-                          <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          <label className="text-[10px] font-semibold text-tp-muted">
                             Hara (%)
                             <input
                               type="text"
@@ -1870,10 +1870,10 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               onChange={(e) =>
                                 setSubCustomTargetPct(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                               }
-                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink"
                             />
                           </label>
-                          <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                          <label className="text-[10px] font-semibold text-tp-muted">
                             Berat/Sak (kg)
                             <input
                               type="text"
@@ -1882,7 +1882,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               onChange={(e) =>
                                 setSubCustomTargetSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                               }
-                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                              className="mt-1 w-full min-h-[38px] px-2.5 rounded-md border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink"
                             />
                           </label>
                         </div>
@@ -1891,7 +1891,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </div>
 
                   <div>
-                    <label htmlFor="sub-kg" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                    <label htmlFor="sub-kg" className="block text-xs font-bold text-tp-ink mb-1">
                       Jumlah Pupuk Asal (kg)
                     </label>
                     <input
@@ -1904,33 +1904,33 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       onChange={(e) =>
                         setSubSourceKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                       }
-                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-bold text-tp-ink tabular-nums"
                     />
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5 min-w-0">
+                <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-2.5 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold uppercase text-[#57534E] dark:text-[#A4B2A6]">
+                    <div className="text-xs font-bold uppercase text-tp-muted">
                       Hasil Konversi Setara {singleConvResult.nutrientName}
                     </div>
                     {singleConvResult.isCompatibleGroup && (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#EEF4EA] dark:bg-[#142618] text-[#1C5D24] dark:text-[#6EE07E] tabular-nums">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-tp-primary-soft text-tp-primary-text tabular-nums">
                         Rasio {singleConvResult.equivalenceRatio.toFixed(3)}×
                       </span>
                     )}
                   </div>
-                  <div className="text-sm text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+                  <div className="text-sm text-tp-muted tabular-nums">
                     Hara murni {singleConvResult.nutrientName}:{' '}
-                    <strong className="text-[#141815] dark:text-[#F1F5F1]">{singleConvResult.pureNutrientKg} kg</strong>
+                    <strong className="text-tp-ink">{singleConvResult.pureNutrientKg} kg</strong>
                   </div>
-                  <div className="text-xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums break-words">
+                  <div className="text-xl font-extrabold text-tp-primary-text tabular-nums break-words">
                     {singleConvResult.targetKg.toLocaleString('id-ID')} kg {singleConvResult.targetLabel}
                   </div>
-                  <div className="text-sm font-bold text-[#2E7D32] dark:text-[#86EFAC] tabular-nums">
+                  <div className="text-sm font-bold text-tp-primary-text tabular-nums">
                     Kebutuhan Kios: {singleConvResult.targetSacks} sak (@ {singleConvResult.sackWeightKg} kg)
                   </div>
-                  <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] pt-1 border-t border-[#E5E2D9] dark:border-[#27332A] leading-relaxed">
+                  <p className="text-xs text-tp-muted pt-1 border-t border-tp-border leading-relaxed">
                     {singleConvResult.agronomicNote}
                   </p>
                   {singleConvResult.targetKg > 0 && (
@@ -1944,7 +1944,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                             sourceNote: `Konversi kios ${singleConvResult.targetLabel} (${singleConvResult.targetKg} kg)`,
                           })
                         }
-                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        className="min-h-[42px] px-4 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs font-bold inline-flex items-center gap-1.5"
                       >
                         <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>Catat {singleConvResult.targetLabel} ke Realisasi</span>
@@ -1957,7 +1957,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
                   <div className="w-full sm:flex-1 sm:min-w-[260px]">
-                    <label htmlFor="npk-formula" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                    <label htmlFor="npk-formula" className="block text-xs font-bold text-tp-ink mb-1">
                       Formula NPK Tersedia di Kios
                     </label>
                     <select
@@ -1971,7 +1971,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                           setNpkFormula(e.target.value as NpkFormulaCode);
                         }
                       }}
-                      className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                      className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                     >
                       {Object.values(COMPOUND_FORMULA_SPECS).map((cf) => (
                         <option key={cf.id} value={cf.id}>
@@ -1983,44 +1983,44 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       </option>
                     </select>
                     {npkUseCustom && (
-                      <div className="mt-2 rounded-xl border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914] p-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      <div className="mt-2 rounded-xl border border-tp-primary-border bg-tp-note p-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
                         <input
                           type="text"
                           placeholder="Nama NPK kios"
                           value={npkCustomName}
                           onChange={(e) => setNpkCustomName(e.target.value)}
-                          className="col-span-2 sm:col-span-5 min-h-[38px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                          className="col-span-2 sm:col-span-5 min-h-[38px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
                         />
-                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <label className="text-[10px] font-semibold text-tp-muted">
                           N (%)
-                          <input type="text" inputMode="decimal" value={npkCustomN} onChange={(e) => setNpkCustomN(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={npkCustomN} onChange={(e) => setNpkCustomN(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
-                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <label className="text-[10px] font-semibold text-tp-muted">
                           P₂O₅ (%)
-                          <input type="text" inputMode="decimal" value={npkCustomP} onChange={(e) => setNpkCustomP(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={npkCustomP} onChange={(e) => setNpkCustomP(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
-                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <label className="text-[10px] font-semibold text-tp-muted">
                           K₂O (%)
-                          <input type="text" inputMode="decimal" value={npkCustomK} onChange={(e) => setNpkCustomK(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={npkCustomK} onChange={(e) => setNpkCustomK(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
-                        <label className="text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] col-span-2 sm:col-span-2">
+                        <label className="text-[10px] font-semibold text-tp-muted col-span-2 sm:col-span-2">
                           Berat / Sak (kg)
-                          <input type="text" inputMode="decimal" value={npkCustomSackKg} onChange={(e) => setNpkCustomSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={npkCustomSackKg} onChange={(e) => setNpkCustomSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-1 w-full min-h-[38px] px-2 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <span className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">Periode Hitung</span>
-                    <div className="inline-flex bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#D6D2C5] dark:border-[#344438] rounded-xl p-1 gap-1">
+                    <span className="block text-xs font-bold text-tp-ink mb-1">Periode Hitung</span>
+                    <div className="inline-flex bg-tp-note border border-tp-border-strong rounded-xl p-1 gap-1">
                       <button
                         type="button"
                         onClick={() => setNpkUseSplit(false)}
                         className={`min-h-[38px] px-3 rounded-lg text-xs font-bold transition-colors ${
                           !npkUseSplit
-                            ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                            : 'text-[#57534E] dark:text-[#A4B2A6]'
+                            ? 'bg-tp-primary text-white'
+                            : 'text-tp-muted'
                         }`}
                       >
                         1 Musim Penuh
@@ -2030,8 +2030,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         onClick={() => setNpkUseSplit(true)}
                         className={`min-h-[38px] px-3 rounded-lg text-xs font-bold transition-colors ${
                           npkUseSplit
-                            ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                            : 'text-[#57534E] dark:text-[#A4B2A6]'
+                            ? 'bg-tp-primary text-white'
+                            : 'text-tp-muted'
                         }`}
                       >
                         Per 1× Split ({plan.splitsPerSeason}×)
@@ -2044,8 +2044,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 <div
                   className={`p-4 rounded-xl border space-y-1.5 ${
                     npkResult.subsidyStatus === 'SUBSIDI'
-                      ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/40 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
-                      : 'bg-[#FEF3C7]/75 dark:bg-[#2B200B] border-[#B45309]/50 dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
+                      ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                      : 'bg-tp-accent-soft/75 border-tp-accent-border text-tp-accent-text'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2059,14 +2059,14 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                       Kemasan {npkResult.sackWeightKg} kg/sak
                     </span>
                   </div>
-                  <p className="text-xs text-[#141815] dark:text-[#D5DFD6] leading-relaxed">{npkResult.subsidyNote}</p>
+                  <p className="text-xs text-tp-ink leading-relaxed">{npkResult.subsidyNote}</p>
                 </div>
 
                 <div
                   className={`p-4 rounded-xl border space-y-1.5 ${
                     npkResult.evaluation.suitability === 'optimal'
-                      ? 'bg-[#EEF4EA]/60 dark:bg-[#142618] border-[#1C5D24]/35 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
-                      : 'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#B45309] dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
+                      ? 'bg-tp-primary-soft/60 border-tp-primary-border text-tp-primary-text'
+                      : 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2074,49 +2074,49 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     <span
                       className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${
                         npkResult.evaluation.suitability === 'optimal'
-                          ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                          : 'bg-[#B45309] dark:bg-[#9A4A0B] text-white'
+                          ? 'bg-tp-primary text-white'
+                          : 'bg-tp-accent text-white'
                       }`}
                     >
                       {npkResult.evaluation.badgeLabel}
                     </span>
                   </div>
-                  <p className="text-xs text-[#141815] dark:text-[#D5DFD6]">{npkResult.evaluation.summary}</p>
-                  <p className="text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]">
+                  <p className="text-xs text-tp-ink">{npkResult.evaluation.summary}</p>
+                  <p className="text-xs font-semibold text-tp-ink">
                     Rekomendasi: {npkResult.evaluation.recommendation}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5 min-w-0">
-                    <div className="text-xs font-bold uppercase text-[#57534E] dark:text-[#A4B2A6]">
+                  <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-2.5 min-w-0">
+                    <div className="text-xs font-bold uppercase text-tp-muted">
                       Jangkar Unsur Pembatas ({npkResult.limitingNutrient}) — Bebas Overdosis
                     </div>
-                    <div className="text-xl sm:text-2xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums break-words">
+                    <div className="text-xl sm:text-2xl font-extrabold text-tp-primary-text tabular-nums break-words">
                       {npkResult.npkKg} kg {npkResult.formulaLabel} ({npkResult.npkSacks} sak)
                     </div>
                     <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
-                      <div className="bg-white dark:bg-[#131914] rounded-lg p-2 border border-[#E5E2D9] dark:border-[#27332A]">
-                        <div className="text-[#57534E] dark:text-[#A4B2A6]">Cakupan N</div>
-                        <div className="font-extrabold text-[#141815] dark:text-[#F1F5F1]">{npkResult.coveragePct.N}%</div>
+                      <div className="bg-tp-surface rounded-lg p-2 border border-tp-border">
+                        <div className="text-tp-muted">Cakupan N</div>
+                        <div className="font-extrabold text-tp-ink">{npkResult.coveragePct.N}%</div>
                       </div>
-                      <div className="bg-white dark:bg-[#131914] rounded-lg p-2 border border-[#E5E2D9] dark:border-[#27332A]">
-                        <div className="text-[#57534E] dark:text-[#A4B2A6]">Cakupan P₂O₅</div>
-                        <div className="font-extrabold text-[#141815] dark:text-[#F1F5F1]">{npkResult.coveragePct.P2O5}%</div>
+                      <div className="bg-tp-surface rounded-lg p-2 border border-tp-border">
+                        <div className="text-tp-muted">Cakupan P₂O₅</div>
+                        <div className="font-extrabold text-tp-ink">{npkResult.coveragePct.P2O5}%</div>
                       </div>
-                      <div className="bg-white dark:bg-[#131914] rounded-lg p-2 border border-[#E5E2D9] dark:border-[#27332A]">
-                        <div className="text-[#57534E] dark:text-[#A4B2A6]">Cakupan K₂O</div>
-                        <div className="font-extrabold text-[#141815] dark:text-[#F1F5F1]">{npkResult.coveragePct.K2O}%</div>
+                      <div className="bg-tp-surface rounded-lg p-2 border border-tp-border">
+                        <div className="text-tp-muted">Cakupan K₂O</div>
+                        <div className="font-extrabold text-tp-ink">{npkResult.coveragePct.K2O}%</div>
                       </div>
                     </div>
-                    <div className="text-[11px] font-semibold text-[#141815] dark:text-[#D5DFD6] tabular-nums space-y-1">
+                    <div className="text-[11px] font-semibold text-tp-ink tabular-nums space-y-1">
                       <div>
                         {npkResult.suppliedByNpkKg.S > 0
                           ? `Suplai Sulfur bawaan: +${npkResult.suppliedByNpkKg.S} kg S (mencegah daun muda kuning pucat).`
                           : 'Formula ini 0% Sulfur — pantau daun muda dan siapkan ZA bila perlu.'}
                       </div>
                       {npkResult.suppliedByNpkKg.Zn > 0 && (
-                        <div className="text-[#1C5D24] dark:text-[#6EE07E] font-bold">
+                        <div className="text-tp-primary-text font-bold">
                           Suplai Seng (Zn) bawaan Phonska Plus: +{npkResult.suppliedByNpkKg.Zn} kg Zn murni (kredit zink aktif).
                         </div>
                       )}
@@ -2132,7 +2132,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               sourceNote: `Konversi Majemuk ${npkResult.formulaLabel} (${npkUseSplit ? '1x Split' : '1 Musim'})`,
                             })
                           }
-                          className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                          className="min-h-[42px] px-4 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs font-bold inline-flex items-center gap-1.5"
                         >
                           <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>Catat {npkResult.formulaLabel} ({npkResult.npkKg} kg)</span>
@@ -2141,11 +2141,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     )}
                   </div>
 
-                  <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5 min-w-0">
-                    <div className="text-xs font-bold uppercase text-[#57534E] dark:text-[#A4B2A6]">
+                  <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-2.5 min-w-0">
+                    <div className="text-xs font-bold uppercase text-tp-muted">
                       Kekurangan Hara Wajib Top-Up (Pupuk Tunggal)
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm tabular-nums text-[#141815] dark:text-[#F1F5F1]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm tabular-nums text-tp-ink">
                       <div>
                         Urea: <strong>{npkResult.topUpSingleKg.UREA} kg</strong> ({npkResult.topUpSacks.UREA} sak)
                       </div>
@@ -2167,7 +2167,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               sourceNote: `Top-up Urea pelengkap ${npkResult.formulaLabel}`,
                             })
                           }
-                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#131914] border border-[#1C5D24]/40 dark:border-[#2C5B35] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-tp-surface border border-tp-primary-border hover:bg-tp-primary hover:text-white text-[11px] font-bold text-tp-primary-text transition-colors"
                         >
                           Catat Top-Up Urea
                         </button>
@@ -2182,7 +2182,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               sourceNote: `Top-up SP-36 pelengkap ${npkResult.formulaLabel}`,
                             })
                           }
-                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#131914] border border-[#1C5D24]/40 dark:border-[#2C5B35] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-tp-surface border border-tp-primary-border hover:bg-tp-primary hover:text-white text-[11px] font-bold text-tp-primary-text transition-colors"
                         >
                           Catat Top-Up SP-36
                         </button>
@@ -2197,13 +2197,13 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               sourceNote: `Top-up KCl pelengkap ${npkResult.formulaLabel}`,
                             })
                           }
-                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#131914] border border-[#1C5D24]/40 dark:border-[#2C5B35] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-tp-surface border border-tp-primary-border hover:bg-tp-primary hover:text-white text-[11px] font-bold text-tp-primary-text transition-colors"
                         >
                           Catat Top-Up KCl
                         </button>
                       )}
                     </div>
-                    <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] pt-1 border-t border-[#E5E2D9] dark:border-[#27332A]">
+                    <p className="text-xs text-tp-muted pt-1 border-t border-tp-border">
                       Jika memerlukan Dolomit, aplikasikan minimal ≥21 hari sebelum Urea maupun NPK majemuk.
                     </p>
                   </div>
@@ -2216,25 +2216,25 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
 
       {/* Tab 3: Fertilization History */}
       {activeKebunTab === 'riwayat' && (
-        <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden">
-          <div className="px-4 sm:px-5 py-4 border-b border-[#E5E2D9] dark:border-[#27332A] flex flex-wrap items-center justify-between gap-3">
+        <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">
+          <div className="px-4 sm:px-5 py-4 border-b border-tp-border flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
+              <h2 className="text-base font-bold text-tp-ink">
                 Riwayat Realisasi Pemupukan Petak
               </h2>
-              <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums break-words">
-                Kepatuhan hara murni MT {selectedSeason}: <strong className="text-[#141815] dark:text-[#F1F5F1]">{seasonalElementalCompliance.overallPct}%</strong> · N {seasonalElementalCompliance.appliedN}/{seasonalElementalCompliance.targetN} kg ({seasonalElementalCompliance.nPct}%) · P₂O₅ {seasonalElementalCompliance.appliedP}/{seasonalElementalCompliance.targetP} kg ({seasonalElementalCompliance.pPct}%) · K₂O {seasonalElementalCompliance.appliedK}/{seasonalElementalCompliance.targetK} kg ({seasonalElementalCompliance.kPct}%)
+              <p className="text-xs text-tp-muted mt-0.5 tabular-nums break-words">
+                Kepatuhan hara murni MT {selectedSeason}: <strong className="text-tp-ink">{seasonalElementalCompliance.overallPct}%</strong> · N {seasonalElementalCompliance.appliedN}/{seasonalElementalCompliance.targetN} kg ({seasonalElementalCompliance.nPct}%) · P₂O₅ {seasonalElementalCompliance.appliedP}/{seasonalElementalCompliance.targetP} kg ({seasonalElementalCompliance.pPct}%) · K₂O {seasonalElementalCompliance.appliedK}/{seasonalElementalCompliance.targetK} kg ({seasonalElementalCompliance.kPct}%)
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="fert-season-filter" className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6]">
+              <label htmlFor="fert-season-filter" className="text-xs font-bold text-tp-muted">
                 Musim:
               </label>
               <select
                 id="fert-season-filter"
                 value={selectedSeason}
                 onChange={(e) => setSelectedSeason(Number(e.target.value))}
-                className="min-h-[38px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold text-[#141815] dark:text-[#F1F5F1]"
+                className="min-h-[38px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold text-tp-ink"
               >
                 {seasonOptions.map((sn) => (
                   <option key={sn} value={sn}>
@@ -2242,40 +2242,40 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   </option>
                 ))}
               </select>
-              <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+              <span className="text-xs font-semibold text-tp-muted tabular-nums">
                 {blockFerts.length} aplikasi
               </span>
             </div>
           </div>
           {blockFerts.length === 0 ? (
-            <div className="p-6 text-center text-sm text-[#57534E] dark:text-[#A4B2A6]">
+            <div className="p-6 text-center text-sm text-tp-muted">
               Belum ada catatan pemupukan untuk Musim Tanam ke-{selectedSeason} petak jagung ini.
             </div>
           ) : (
-            <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A]">
+            <div className="divide-y divide-tp-border">
               {blockFerts.map((f) => (
                 <div
                   key={f.id}
                   className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold text-[#141815] dark:text-[#F1F5F1] break-words">
+                    <div className="text-sm font-bold text-tp-ink break-words">
                       {FERTILIZER_LABELS[f.fertilizer_type]}
                     </div>
-                    <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums break-words">
+                    <div className="text-xs text-tp-muted mt-0.5 tabular-nums break-words">
                       MT {getRecordSeason(f)} · {f.date} · {f.split_phase}
                       {f.risk_override_confirmed && (
-                        <span className="text-[#9B2226] dark:text-[#FCA5A5] font-bold"> · Override Jeda Kimiawi</span>
+                        <span className="text-tp-danger-text font-bold"> · Override Jeda Kimiawi</span>
                       )}
                     </div>
-                    {f.notes && <div className="text-xs text-[#141815] dark:text-[#D5DFD6] mt-1 break-words">{f.notes}</div>}
+                    {f.notes && <div className="text-xs text-tp-ink mt-1 break-words">{f.notes}</div>}
                   </div>
                   <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto shrink-0">
                     <div className="text-left sm:text-right tabular-nums">
-                      <div className="text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                      <div className="text-sm font-extrabold text-tp-primary-text">
                         {f.sacks_used} sak ({f.total_kg} kg)
                       </div>
-                      <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
+                      <div className="text-xs text-tp-muted">
                         Pupuk {formatIdr(f.fertilizer_cost_idr)} · Upah {formatIdr(f.labor_cost_idr)}
                       </div>
                     </div>
@@ -2287,7 +2287,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                             type="button"
                             onClick={() => handleStartEditFert(f)}
                             aria-label={`Edit pemupukan ${f.date}`}
-                            className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1"
+                            className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs font-bold text-tp-ink flex items-center gap-1"
                           >
                             <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Edit</span>
@@ -2302,14 +2302,14 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                                   onDeleteFertilization(f.id);
                                   setConfirmDeleteFertId(null);
                                 }}
-                                className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white text-xs font-bold"
+                                className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-tp-danger text-white text-xs font-bold"
                               >
                                 Hapus?
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteFertId(null)}
-                                className="min-h-[38px] px-2 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]"
+                                className="min-h-[38px] px-2 py-1.5 rounded-lg border border-tp-border-strong text-xs font-semibold text-tp-muted"
                               >
                                 Batal
                               </button>
@@ -2319,7 +2319,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteFertId(f.id)}
                               aria-label={`Hapus pemupukan ${f.date}`}
-                              className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#9B2226]/35 dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-[#FDECEC]/80 dark:hover:bg-[#3B1B1E] text-xs font-bold text-[#9B2226] dark:text-[#FCA5A5] flex items-center gap-1"
+                              className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-tp-danger-border bg-tp-danger-soft hover:bg-tp-danger-soft/80 text-xs font-bold text-tp-danger-text flex items-center gap-1"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Hapus</span>
@@ -2343,17 +2343,17 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
           aria-labelledby="add-block-title"
           className="fixed inset-0 z-50 bg-[#141815]/60 dark:bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4"
         >
-          <div className="bg-white dark:bg-[#161D17] w-full md:max-w-2xl rounded-t-3xl md:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden max-h-[92dvh] flex flex-col">
-            <div className="md:hidden w-10 h-1 bg-[#D6D2C5] dark:bg-[#344438] rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
-            <div className="px-5 py-3.5 md:py-4 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between shrink-0">
-              <h2 id="add-block-title" className="text-lg font-bold text-[#141815] dark:text-[#F1F5F1]">
+          <div className="bg-tp-surface w-full md:max-w-2xl rounded-t-3xl md:rounded-2xl border border-tp-border overflow-hidden max-h-[92dvh] flex flex-col">
+            <div className="md:hidden w-10 h-1 bg-tp-border-strong rounded-md mx-auto mt-2.5 shrink-0" aria-hidden="true" />
+            <div className="px-5 py-3.5 md:py-4 border-b border-tp-border flex items-center justify-between shrink-0">
+              <h2 id="add-block-title" className="text-lg font-bold text-tp-ink">
                 Daftarkan Petak Jagung Baru
               </h2>
               <button
                 type="button"
                 onClick={() => setShowAddBlockModal(false)}
                 aria-label="Tutup form tambah petak"
-                className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]"
+                className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl text-tp-muted hover:bg-tp-note"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2366,7 +2366,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="nb-farmer" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-farmer" className="block text-xs font-bold text-tp-ink mb-1">
                     Nama Petani
                   </label>
                   <input
@@ -2376,11 +2376,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     value={newFarmerName}
                     onChange={(e) => setNewFarmerName(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
                   />
                 </div>
                 <div>
-                  <label htmlFor="nb-village" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-village" className="block text-xs font-bold text-tp-ink mb-1">
                     Nama Desa / Kecamatan
                   </label>
                   <input
@@ -2389,11 +2389,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     value={newVillageName}
                     onChange={(e) => setNewVillageName(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
                   />
                 </div>
                 <div>
-                  <label htmlFor="nb-group" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-group" className="block text-xs font-bold text-tp-ink mb-1">
                     Kode Kelompok Tani
                   </label>
                   <input
@@ -2402,11 +2402,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     value={newGroupCode}
                     onChange={(e) => setNewGroupCode(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-mono uppercase text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-mono uppercase text-tp-ink"
                   />
                 </div>
                 <div>
-                  <label htmlFor="nb-cohort" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-cohort" className="block text-xs font-bold text-tp-ink mb-1">
                     Kelompok Perlakuan Riset
                   </label>
                   <select
@@ -2420,7 +2420,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         setNewCohort(e.target.value as TreatmentCohort);
                       }
                     }}
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                   >
                     <option value="PERLAKUAN_BUDIDAYA_TERPADU">{COHORT_LABELS.PERLAKUAN_BUDIDAYA_TERPADU}</option>
                     <option value="DEMPLOT_PENDAMPINGAN">{COHORT_LABELS.DEMPLOT_PENDAMPINGAN}</option>
@@ -2448,7 +2448,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label htmlFor="nb-block" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-block" className="block text-xs font-bold text-tp-ink mb-1">
                     Nama Petak Lahan
                   </label>
                   <input
@@ -2458,11 +2458,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     value={newBlockName}
                     onChange={(e) => setNewBlockName(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
                   />
                 </div>
                 <div>
-                  <label htmlFor="nb-area" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-area" className="block text-xs font-bold text-tp-ink mb-1">
                     Luas (ha)
                   </label>
                   <input
@@ -2475,7 +2475,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     onChange={(e) =>
                       setNewAreaHa(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                     }
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1] tabular-nums"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink tabular-nums"
                   />
                 </div>
               </div>
@@ -2495,7 +2495,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="nb-date" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-date" className="block text-xs font-bold text-tp-ink mb-1">
                     Tanggal Tanam
                   </label>
                   <input
@@ -2504,11 +2504,11 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                     value={newPlantingDate}
                     onChange={(e) => setNewPlantingDate(e.target.value)}
                     required
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1] tabular-nums"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink tabular-nums"
                   />
                 </div>
                 <div>
-                  <label htmlFor="nb-spacing" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-spacing" className="block text-xs font-bold text-tp-ink mb-1">
                     Jarak Tanam
                   </label>
                   <select
@@ -2522,7 +2522,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         setNewSpacing(e.target.value as PlantingSpacingId);
                       }
                     }}
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
                   >
                     {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
                       <option key={sp.id} value={sp.id}>
@@ -2548,7 +2548,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label htmlFor="nb-soil" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-soil" className="block text-xs font-bold text-tp-ink mb-1">
                     Jenis Tanah
                   </label>
                   <select
@@ -2562,7 +2562,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         setNewSoilType(e.target.value as SoilType);
                       }
                     }}
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
                   >
                     <option value="mineral_fertile">Mineral Subur</option>
                     <option value="pmk">Lahan Kering Masam (PMK)</option>
@@ -2589,7 +2589,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   )}
                 </div>
                 <div>
-                  <label htmlFor="nb-topo" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-topo" className="block text-xs font-bold text-tp-ink mb-1">
                     Topografi
                   </label>
                   <select
@@ -2603,7 +2603,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         setNewTopography(e.target.value as Topography);
                       }
                     }}
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
                   >
                     <option value="flat">Datar (&lt;8%)</option>
                     <option value="undulating">Bergelombang (8–15%)</option>
@@ -2628,7 +2628,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   )}
                 </div>
                 <div>
-                  <label htmlFor="nb-seed" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="nb-seed" className="block text-xs font-bold text-tp-ink mb-1">
                     Status Benih
                   </label>
                   <select
@@ -2642,7 +2642,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                         setNewSeedStatus(e.target.value as SeedStatus);
                       }
                     }}
-                    className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
                   >
                     <option value="certified">Benih Unggul Bersertifikat</option>
                     <option value="non_certified">Turunan / Non-Sertifikat (75%)</option>
@@ -2676,7 +2676,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
               />
 
               {blockError && (
-                <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/30 dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5] text-sm font-semibold">
+                <div role="alert" className="p-3 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-tp-danger-text text-sm font-semibold">
                   {blockError}
                 </div>
               )}
@@ -2685,13 +2685,13 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddBlockModal(false)}
-                  className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]"
+                  className="min-h-[48px] px-4 py-2 rounded-xl border border-tp-border-strong text-sm font-semibold text-tp-ink hover:bg-tp-note"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[48px] px-5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold"
+                  className="min-h-[48px] px-5 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold"
                 >
                   Simpan Petak &amp; Hitung Dosis
                 </button>

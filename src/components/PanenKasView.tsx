@@ -308,12 +308,12 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+            <h1 className="text-lg sm:text-2xl font-extrabold text-tp-ink">
               Panen &amp; Buku Kas
             </h1>
             {availableSeasons.length > 1 && (
-              <div className="inline-flex items-center gap-1 bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] rounded-lg px-2 py-0.5 sm:py-1">
-                <Calendar className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1 bg-tp-surface border border-tp-border-strong rounded-lg px-2 py-0.5 sm:py-1">
+                <Calendar className="w-3.5 h-3.5 text-tp-primary-text shrink-0" aria-hidden="true" />
                 <label htmlFor="panen-season-select" className="sr-only">
                   Pilih Musim Tanam
                 </label>
@@ -321,10 +321,10 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   id="panen-season-select"
                   value={selectedSeason}
                   onChange={(e) => setSelectedSeason(Number(e.target.value))}
-                  className="bg-transparent text-xs font-bold text-[#141815] dark:text-[#F1F5F1] focus:outline-none"
+                  className="bg-transparent text-xs font-bold text-tp-ink focus:outline-none"
                 >
                   {availableSeasons.map((mt) => (
-                    <option key={mt} value={mt} className="bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]">
+                    <option key={mt} value={mt} className="bg-tp-surface text-tp-ink">
                       MT {mt} {mt === activeSeason ? '(Aktif)' : '(Arsip)'}
                     </option>
                   ))}
@@ -332,7 +332,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
               </div>
             )}
           </div>
-          <p className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 break-words">
+          <p className="text-[11px] sm:text-xs text-tp-muted mt-0.5 break-words">
             {block.farmer_name} · {block.block_name} · MT {selectedSeason}
             {selectedSeason === activeSeason ? ' (Aktif)' : ' (Arsip)'}
           </p>
@@ -342,7 +342,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           <button
             type="button"
             onClick={() => (showCashForm && !editingCashId ? setShowCashForm(false) : openNewExpenseForm())}
-            className="justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            className="justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note text-xs sm:text-sm font-bold text-tp-ink flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Catat Biaya</span>
@@ -350,7 +350,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           <button
             type="button"
             onClick={onOpenQuickHarvest}
-            className="justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            className="justify-center min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Catat Panen</span>
@@ -364,15 +364,15 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           <div
             className={`rounded-xl sm:rounded-2xl border p-2.5 sm:p-4 ${
               isProfitPositive
-                ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/35 dark:border-[#2C5B35]'
-                : 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E]'
+                ? 'bg-tp-primary-soft border-tp-primary-border'
+                : 'bg-tp-danger-soft border-tp-danger-border'
             }`}
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] sm:text-xs font-bold uppercase text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1 truncate">
+              <span className="text-[10px] sm:text-xs font-bold uppercase text-tp-ink flex items-center gap-1 truncate">
                 <TrendingUp
                   className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                    isProfitPositive ? 'text-[#1C5D24] dark:text-[#6EE07E]' : 'text-[#9B2226] dark:text-[#FCA5A5]'
+                    isProfitPositive ? 'text-tp-primary-text' : 'text-tp-danger-text'
                   }`}
                   aria-hidden="true"
                 />
@@ -381,8 +381,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
               <span
                 className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${
                   isProfitPositive
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'bg-[#9B2226] dark:bg-[#B91C1C] text-white'
+                    ? 'bg-tp-primary text-white'
+                    : 'bg-tp-danger text-white'
                 }`}
               >
                 {metrics.netMarginIdr > 0 ? 'Untung' : metrics.netMarginIdr < 0 ? 'Rugi' : 'Impas'}
@@ -390,56 +390,56 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
             </div>
             <div
               className={`text-sm sm:text-xl font-extrabold mt-0.5 sm:mt-1 tabular-nums truncate ${
-                isProfitPositive ? 'text-[#1C5D24] dark:text-[#6EE07E]' : 'text-[#9B2226] dark:text-[#FCA5A5]'
+                isProfitPositive ? 'text-tp-primary-text' : 'text-tp-danger-text'
               }`}
             >
               {formatIdr(metrics.netMarginIdr)}
             </div>
-            <div className="text-[10px] sm:text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums truncate">
+            <div className="text-[10px] sm:text-[11px] text-tp-muted mt-0.5 tabular-nums truncate">
               {metrics.totalIncomeIdr > 0 ? `Margin ${profitMarginPct.toFixed(1)}% · ` : ''}R/C {economics.rcRatio.toFixed(2)}
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#161D17] rounded-xl sm:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-2.5 sm:p-4">
-            <div className="text-[10px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase truncate">
+          <div className="bg-tp-surface rounded-xl sm:rounded-2xl border border-tp-border p-2.5 sm:p-4">
+            <div className="text-[10px] sm:text-xs font-bold text-tp-muted uppercase truncate">
               Masuk vs Biaya
             </div>
-            <div className="text-xs sm:text-sm font-extrabold text-[#1C5D24] dark:text-[#6EE07E] mt-0.5 sm:mt-1 tabular-nums truncate">
+            <div className="text-xs sm:text-sm font-extrabold text-tp-primary-text mt-0.5 sm:mt-1 tabular-nums truncate">
               + {formatIdr(metrics.totalIncomeIdr)}
             </div>
-            <div className="text-xs sm:text-sm font-bold text-[#9B2226] dark:text-[#FCA5A5] tabular-nums truncate">
+            <div className="text-xs sm:text-sm font-bold text-tp-danger-text tabular-nums truncate">
               − {formatIdr(metrics.totalExpenseIdr)}
             </div>
-            <div className="text-[10px] sm:text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums truncate">
+            <div className="text-[10px] sm:text-[11px] text-tp-muted mt-0.5 tabular-nums truncate">
               {blockHarvests.length} panen · {blockCash.length} kas
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#161D17] rounded-xl sm:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-2.5 sm:p-4">
-            <div className="text-[10px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase truncate">
+          <div className="bg-tp-surface rounded-xl sm:rounded-2xl border border-tp-border p-2.5 sm:p-4">
+            <div className="text-[10px] sm:text-xs font-bold text-tp-muted uppercase truncate">
               Pipilan 14% KA
             </div>
-            <div className="text-sm sm:text-xl font-extrabold text-[#141815] dark:text-[#F1F5F1] mt-0.5 sm:mt-1 tabular-nums truncate">
+            <div className="text-sm sm:text-xl font-extrabold text-tp-ink mt-0.5 sm:mt-1 tabular-nums truncate">
               {metrics.seasonalDryGrainKg.toLocaleString('id-ID')} kg
             </div>
-            <div className="text-[10px] sm:text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums truncate">
-              <strong className="text-[#141815] dark:text-[#F1F5F1]">{metrics.yieldTonHa.toFixed(2)} t/ha</strong> · KA {metrics.avgMoisturePct.toFixed(1)}%
+            <div className="text-[10px] sm:text-[11px] text-tp-muted mt-0.5 tabular-nums truncate">
+              <strong className="text-tp-ink">{metrics.yieldTonHa.toFixed(2)} t/ha</strong> · KA {metrics.avgMoisturePct.toFixed(1)}%
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#161D17] rounded-xl sm:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-2.5 sm:p-4">
-            <div className="text-[10px] sm:text-xs font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase truncate">
+          <div className="bg-tp-surface rounded-xl sm:rounded-2xl border border-tp-border p-2.5 sm:p-4">
+            <div className="text-[10px] sm:text-xs font-bold text-tp-muted uppercase truncate">
               HPP Kering 14%
             </div>
-            <div className="text-sm sm:text-xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] mt-0.5 sm:mt-1 tabular-nums truncate">
+            <div className="text-sm sm:text-xl font-extrabold text-tp-primary-text mt-0.5 sm:mt-1 tabular-nums truncate">
               {formatIdr(metrics.hppPerKgDryIdr)}/kg
             </div>
-            <div className="text-[10px] sm:text-[11px] text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums truncate">
+            <div className="text-[10px] sm:text-[11px] text-tp-muted mt-0.5 tabular-nums truncate">
               Jual {formatIdr(avgSellingPricePerDryKg)}/kg
               {metrics.seasonalDryGrainKg > 0 && (
                 <span
                   className={`font-bold ml-1 ${
-                    netMarginPerKg >= 0 ? 'text-[#1C5D24] dark:text-[#6EE07E]' : 'text-[#9B2226] dark:text-[#FCA5A5]'
+                    netMarginPerKg >= 0 ? 'text-tp-primary-text' : 'text-tp-danger-text'
                   }`}
                 >
                   ({netMarginPerKg >= 0 ? '+' : ''}{formatIdr(netMarginPerKg)})
@@ -466,7 +466,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       <div
         role="tablist"
         aria-label="Bagian Panen dan Buku Kas"
-        className="no-print grid grid-cols-3 bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#27332A] rounded-xl p-1 gap-1"
+        className="no-print grid grid-cols-3 bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1"
       >
         <button
           type="button"
@@ -475,8 +475,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           onClick={() => setActiveSubTab('riwayat')}
           className={`min-h-[42px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
             activeSubTab === 'riwayat'
-              ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-              : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+              ? 'bg-tp-primary text-white'
+              : 'text-tp-muted hover:bg-tp-note'
           }`}
         >
           <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -491,8 +491,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           onClick={() => setActiveSubTab('analisis')}
           className={`min-h-[42px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
             activeSubTab === 'analisis'
-              ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-              : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+              ? 'bg-tp-primary text-white'
+              : 'text-tp-muted hover:bg-tp-note'
           }`}
         >
           <Scale className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -507,8 +507,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           onClick={() => setActiveSubTab('grafik')}
           className={`min-h-[42px] px-2 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
             activeSubTab === 'grafik'
-              ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-              : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+              ? 'bg-tp-primary text-white'
+              : 'text-tp-muted hover:bg-tp-note'
           }`}
         >
           <BarChart3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -528,26 +528,26 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
           />
 
           {farmerMode === 'profesional' && (
-            <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-5">
-              <h2 className="text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
+            <section className="bg-tp-surface rounded-2xl border border-tp-border p-4 sm:p-5">
+              <h2 className="text-sm sm:text-base font-bold text-tp-ink">
                 Rincian Struktur HPP per kg Pipilan 14% (Mode Pakar)
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 mt-3 [&>div]:min-w-0">
-                <div className="p-3 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A]">
-                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Benih, Olah Tanah &amp; Pupuk</div>
-                  <div className="text-base sm:text-lg font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums mt-0.5 break-words">
+                <div className="p-3 rounded-xl bg-tp-note border border-tp-border">
+                  <div className="text-xs text-tp-muted">Benih, Olah Tanah &amp; Pupuk</div>
+                  <div className="text-base sm:text-lg font-extrabold text-tp-ink tabular-nums mt-0.5 break-words">
                     {formatIdr(hppBreakdown.seedAndFertPerKg)} / kg
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A]">
-                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Panen, Pipil, Jemur &amp; Angkut</div>
-                  <div className="text-base sm:text-lg font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums mt-0.5 break-words">
+                <div className="p-3 rounded-xl bg-tp-note border border-tp-border">
+                  <div className="text-xs text-tp-muted">Panen, Pipil, Jemur &amp; Angkut</div>
+                  <div className="text-base sm:text-lg font-extrabold text-tp-ink tabular-nums mt-0.5 break-words">
                     {formatIdr(hppBreakdown.harvestDryPerKg)} / kg
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A]">
-                  <div className="text-xs text-[#57534E] dark:text-[#A4B2A6]">Penyiangan &amp; Pengendalian OPT</div>
-                  <div className="text-base sm:text-lg font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums mt-0.5 break-words">
+                <div className="p-3 rounded-xl bg-tp-note border border-tp-border">
+                  <div className="text-xs text-tp-muted">Penyiangan &amp; Pengendalian OPT</div>
+                  <div className="text-base sm:text-lg font-extrabold text-tp-ink tabular-nums mt-0.5 break-words">
                     {formatIdr(hppBreakdown.otherPerKg)} / kg
                   </div>
                 </div>
@@ -576,15 +576,15 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
         <form
           onSubmit={handleSaveCash}
           noValidate
-          className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#1C5D24] dark:border-[#2C5B35] p-4 sm:p-5 space-y-4"
+          className="no-print bg-tp-surface rounded-2xl border border-tp-primary-border p-4 sm:p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#141815] dark:text-[#F1F5F1]">
+            <h2 className="text-base font-bold text-tp-ink">
               {editingCashId
                 ? 'Edit Transaksi Kas Manual'
                 : `Tambah Transaksi Kas Manual (MT ${selectedSeason})`}
             </h2>
-            <div className="inline-flex bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#344438] rounded-lg p-0.5 text-xs font-bold gap-0.5">
+            <div className="inline-flex bg-tp-note border border-tp-border rounded-lg p-0.5 text-xs font-bold gap-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -593,8 +593,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-md transition-colors ${
                   cashType === 'expense'
-                    ? 'bg-[#9B2226] dark:bg-[#B91C1C] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6]'
+                    ? 'bg-tp-danger text-white'
+                    : 'text-tp-muted'
                 }`}
               >
                 Pengeluaran
@@ -607,8 +607,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-md transition-colors ${
                   cashType === 'income'
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6]'
+                    ? 'bg-tp-primary text-white'
+                    : 'text-tp-muted'
                 }`}
               >
                 Pemasukan
@@ -618,7 +618,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 [&>div]:min-w-0">
             <div>
-              <label htmlFor="exp-date" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="exp-date" className="block text-xs font-bold text-tp-ink mb-1">
                 Tanggal
               </label>
               <input
@@ -627,11 +627,11 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 value={expDate}
                 onChange={(e) => setExpDate(e.target.value)}
                 required
-                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1] tabular-nums"
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="exp-category" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="exp-category" className="block text-xs font-bold text-tp-ink mb-1">
                 Kategori Transaksi
               </label>
               {cashType === 'income' ? (
@@ -640,7 +640,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   type="text"
                   readOnly
                   value="Pemasukan / Penjualan Hasil"
-                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-medium bg-[#F4F3EE] dark:bg-[#131914] text-[#57534E] dark:text-[#A4B2A6]"
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong text-sm font-medium bg-tp-note text-tp-muted"
                 />
               ) : (
                 <>
@@ -655,7 +655,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                         setExpCategory(e.target.value as Exclude<CashbookCategory, 'harvest'>);
                       }
                     }}
-                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-medium bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong text-sm font-medium bg-tp-surface text-tp-ink"
                   >
                     {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, label]) => (
                       <option key={k} value={k}>
@@ -672,14 +672,14 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                       placeholder="Contoh: Sewa lahan / BBM pompa / Karung"
                       value={customExpCatLabel}
                       onChange={(e) => setCustomExpCatLabel(e.target.value)}
-                      className="mt-2 w-full min-h-[40px] px-3 rounded-lg border border-[#1C5D24]/30 bg-[#F4F3EE] dark:bg-[#131914] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                      className="mt-2 w-full min-h-[40px] px-3 rounded-lg border border-tp-primary-border bg-tp-note text-xs font-semibold text-tp-ink"
                     />
                   )}
                 </>
               )}
             </div>
             <div>
-              <label htmlFor="exp-desc" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="exp-desc" className="block text-xs font-bold text-tp-ink mb-1">
                 Keterangan
               </label>
               <input
@@ -689,11 +689,11 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 value={expDesc}
                 onChange={(e) => setExpDesc(e.target.value)}
                 required
-                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm text-[#141815] dark:text-[#F1F5F1]"
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-sm text-tp-ink"
               />
             </div>
             <div>
-              <label htmlFor="exp-amount" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor="exp-amount" className="block text-xs font-bold text-tp-ink mb-1">
                 Nominal (Rp)
               </label>
               <input
@@ -706,13 +706,13 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 onChange={(e) =>
                   setExpAmount(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                 }
-                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink tabular-nums"
               />
             </div>
           </div>
 
           {expError && (
-            <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/30 dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5] text-sm font-semibold">
+            <div role="alert" className="p-3 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-tp-danger-text text-sm font-semibold">
               {expError}
             </div>
           )}
@@ -724,13 +724,13 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                 setEditingCashId(null);
                 setShowCashForm(false);
               }}
-              className="min-h-[48px] px-4 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]"
+              className="min-h-[48px] px-4 py-2 rounded-xl border border-tp-border-strong text-sm font-semibold text-tp-ink hover:bg-tp-note"
             >
               Tutup
             </button>
             <button
               type="submit"
-              className="min-h-[48px] px-5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold"
+              className="min-h-[48px] px-5 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold"
             >
               {editingCashId ? 'Simpan Perubahan Kas' : 'Simpan Transaksi'}
             </button>
@@ -742,14 +742,14 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       {activeSubTab === 'riwayat' && (
         <div className="no-print space-y-3">
           {/* Mobile quick toggle between Riwayat Panen and Buku Kas */}
-          <div className="grid grid-cols-2 lg:hidden bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#E5E2D9] dark:border-[#27332A] rounded-xl p-1 gap-1">
+          <div className="grid grid-cols-2 lg:hidden bg-tp-note border border-tp-border rounded-xl p-1 gap-1">
             <button
               type="button"
               onClick={() => setMobileLedgerTab('panen')}
               className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${
                 mobileLedgerTab === 'panen'
-                  ? 'bg-white dark:bg-[#161D17] text-[#1C5D24] dark:text-[#6EE07E] border border-[#D6D2C5] dark:border-[#344438]'
-                  : 'text-[#57534E] dark:text-[#A4B2A6]'
+                  ? 'bg-tp-surface text-tp-primary-text border border-tp-border-strong'
+                  : 'text-tp-muted'
               }`}
             >
               Riwayat Panen ({blockHarvests.length})
@@ -759,8 +759,8 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
               onClick={() => setMobileLedgerTab('kas')}
               className={`min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${
                 mobileLedgerTab === 'kas'
-                  ? 'bg-white dark:bg-[#161D17] text-[#1C5D24] dark:text-[#6EE07E] border border-[#D6D2C5] dark:border-[#344438]'
-                  : 'text-[#57534E] dark:text-[#A4B2A6]'
+                  ? 'bg-tp-surface text-tp-primary-text border border-tp-border-strong'
+                  : 'text-tp-muted'
               }`}
             >
               Buku Kas ({blockCash.length})
@@ -771,22 +771,22 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
             <section
               className={`${
                 mobileLedgerTab === 'panen' ? 'block' : 'hidden lg:block'
-              } bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden`}
+              } bg-tp-surface rounded-2xl border border-tp-border overflow-hidden`}
             >
-              <div className="px-4 py-3 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] min-w-0 truncate">
+              <div className="px-4 py-3 border-b border-tp-border flex items-center justify-between gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-tp-ink min-w-0 truncate">
                   Riwayat Panen Jagung (MT {selectedSeason})
                 </h2>
-                <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums shrink-0">
+                <span className="text-xs font-semibold text-tp-muted tabular-nums shrink-0">
                   {blockHarvests.length} catatan
                 </span>
               </div>
           {blockHarvests.length === 0 ? (
-            <div className="p-5 text-center text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6]">
+            <div className="p-5 text-center text-xs sm:text-sm text-tp-muted">
               Belum ada riwayat panen pada Musim Tanam {selectedSeason}. Tekan &ldquo;Catat Panen&rdquo; untuk memulai.
             </div>
           ) : (
-            <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] max-h-[420px] sm:max-h-[520px] overflow-y-auto">
+            <div className="divide-y divide-tp-border max-h-[420px] sm:max-h-[520px] overflow-y-auto">
               {blockHarvests.map((h) => (
                 <div
                   key={h.id}
@@ -796,32 +796,32 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
-                        <span className="text-sm sm:text-base font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+                        <span className="text-sm sm:text-base font-extrabold text-tp-ink">
                           {h.dry_shelled_14_kg.toLocaleString('id-ID')} kg
                         </span>
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <span className="text-[10px] sm:text-[11px] font-semibold text-tp-muted">
                           pipilan 14% KA
                         </span>
                       </div>
-                      <div className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums">
+                      <div className="text-[11px] sm:text-xs text-tp-muted mt-0.5 tabular-nums">
                         Bruto {h.gross_weight_kg.toLocaleString('id-ID')} kg · KA {h.moisture_pct}% ·{' '}
                         {HARVEST_FORM_LABELS[h.harvest_form].split(' (')[0]}
                       </div>
                     </div>
 
                     <div className="text-right shrink-0 tabular-nums">
-                      <div className="text-sm sm:text-base font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                      <div className="text-sm sm:text-base font-extrabold text-tp-primary-text">
                         {formatIdr(h.gross_revenue_idr)}
                       </div>
-                      <div className="text-[10px] sm:text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                      <div className="text-[10px] sm:text-[11px] text-tp-muted">
                         @ {formatIdr(h.price_per_kg_idr)}/kg
                       </div>
                     </div>
                   </div>
 
                   {/* Tier 2: Date/HST + Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F2EFE8] dark:border-[#202B22]">
-                    <div className="text-xs font-medium text-[#57534E] dark:text-[#A4B2A6] tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-tp-border/60">
+                    <div className="text-xs font-medium text-tp-muted tabular-nums">
                       {h.date}
                       {h.hst_at_harvest !== null ? ` · ${h.hst_at_harvest} HST` : ''}
                     </div>
@@ -833,7 +833,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                             type="button"
                             onClick={() => onEditHarvest(h)}
                             aria-label={`Edit panen ${h.date} ${h.gross_weight_kg} kg`}
-                            className="min-h-[36px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F0EFE9] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center justify-center gap-1.5 transition-colors"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink inline-flex items-center justify-center gap-1.5 transition-colors"
                           >
                             <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span>Edit</span>
@@ -848,14 +848,14 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                                   onDeleteHarvest(h.id);
                                   setConfirmDeleteHarvestId(null);
                                 }}
-                                className="min-h-[36px] px-2.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white text-xs font-bold"
+                                className="min-h-[36px] px-2.5 rounded-lg bg-tp-danger text-white text-xs font-bold"
                               >
                                 Yakin Hapus?
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteHarvestId(null)}
-                                className="min-h-[36px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]"
+                                className="min-h-[36px] px-2.5 rounded-lg border border-tp-border-strong text-xs font-semibold text-tp-muted"
                               >
                                 Batal
                               </button>
@@ -865,7 +865,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteHarvestId(h.id)}
                               aria-label={`Hapus panen ${h.date} ${h.gross_weight_kg} kg`}
-                              className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#E5E2D9] dark:border-[#7F292E] hover:border-[#9B2226] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] inline-flex items-center justify-center transition-colors"
+                              className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-tp-border dark:border-tp-danger-border hover:border-tp-danger-border hover:bg-tp-danger-soft text-tp-danger-text inline-flex items-center justify-center transition-colors"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -883,22 +883,22 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
             <section
               className={`${
                 mobileLedgerTab === 'kas' ? 'block' : 'hidden lg:block'
-              } bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden`}
+              } bg-tp-surface rounded-2xl border border-tp-border overflow-hidden`}
             >
-              <div className="px-4 py-3 border-b border-[#E5E2D9] dark:border-[#27332A] flex items-center justify-between gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] min-w-0 truncate">
+              <div className="px-4 py-3 border-b border-tp-border flex items-center justify-between gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-tp-ink min-w-0 truncate">
                   Buku Kas Usaha Tani (MT {selectedSeason})
                 </h2>
-                <span className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] tabular-nums shrink-0">
+                <span className="text-xs font-semibold text-tp-muted tabular-nums shrink-0">
                   {blockCash.length} transaksi
                 </span>
               </div>
           {blockCash.length === 0 ? (
-            <div className="p-5 text-center text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6]">
+            <div className="p-5 text-center text-xs sm:text-sm text-tp-muted">
               Belum ada transaksi kas pada Musim Tanam {selectedSeason}.
             </div>
           ) : (
-            <div className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] max-h-[420px] sm:max-h-[520px] overflow-y-auto">
+            <div className="divide-y divide-tp-border max-h-[420px] sm:max-h-[520px] overflow-y-auto">
               {blockCash.map((c) => {
                 const isLinked = Boolean(c.linked_ref_id);
                 return (
@@ -909,15 +909,15 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-start gap-2 min-w-0 flex-1">
                         {c.type === 'income' ? (
-                          <ArrowUpRight className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] mt-0.5 shrink-0" aria-hidden="true" />
+                          <ArrowUpRight className="w-4 h-4 text-tp-primary-text mt-0.5 shrink-0" aria-hidden="true" />
                         ) : (
-                          <ArrowDownRight className="w-4 h-4 text-[#9B2226] dark:text-[#FCA5A5] mt-0.5 shrink-0" aria-hidden="true" />
+                          <ArrowDownRight className="w-4 h-4 text-tp-danger-text mt-0.5 shrink-0" aria-hidden="true" />
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] leading-snug break-words">
+                          <div className="text-xs sm:text-sm font-semibold text-tp-ink leading-snug break-words">
                             {c.description}
                           </div>
-                          <div className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums">
+                          <div className="text-[11px] sm:text-xs text-tp-muted mt-0.5 tabular-nums">
                             {c.date} · {c.category === 'harvest' ? 'Penjualan Jagung' : EXPENSE_CATEGORY_LABELS[c.category]}
                             {isLinked ? ' · Otomatis' : ''}
                           </div>
@@ -926,7 +926,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
 
                       <div
                         className={`text-sm font-extrabold tabular-nums shrink-0 text-right ${
-                          c.type === 'income' ? 'text-[#1C5D24] dark:text-[#6EE07E]' : 'text-[#9B2226] dark:text-[#FCA5A5]'
+                          c.type === 'income' ? 'text-tp-primary-text' : 'text-tp-danger-text'
                         }`}
                       >
                         {c.type === 'income' ? '+' : '-'} {formatIdr(c.amount_idr)}
@@ -934,13 +934,13 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                     </div>
 
                     {!isLinked && (onUpdateCashEntry || onDeleteCashEntry) && (
-                      <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-[#F2EFE8] dark:border-[#202B22]">
+                      <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-tp-border/60">
                         {onUpdateCashEntry && (
                           <button
                             type="button"
                             onClick={() => openEditCashForm(c)}
                             aria-label={`Edit transaksi kas ${c.description}`}
-                            className="min-h-[34px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F0EFE9] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center justify-center gap-1"
+                            className="min-h-[34px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink inline-flex items-center justify-center gap-1"
                           >
                             <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Edit</span>
@@ -955,14 +955,14 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                                   onDeleteCashEntry(c.id);
                                   setConfirmDeleteCashId(null);
                                 }}
-                                className="min-h-[34px] px-2.5 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white text-xs font-bold"
+                                className="min-h-[34px] px-2.5 rounded-lg bg-tp-danger text-white text-xs font-bold"
                               >
                                 Hapus?
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteCashId(null)}
-                                className="min-h-[34px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]"
+                                className="min-h-[34px] px-2.5 rounded-lg border border-tp-border-strong text-xs font-semibold text-tp-muted"
                               >
                                 Batal
                               </button>
@@ -972,7 +972,7 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteCashId(c.id)}
                               aria-label={`Hapus transaksi kas ${c.description}`}
-                              className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[#E5E2D9] dark:border-[#7F292E] hover:border-[#9B2226] hover:bg-[#FDECEC] dark:hover:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5] inline-flex items-center justify-center"
+                              className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-tp-border dark:border-tp-danger-border hover:border-tp-danger-border hover:bg-tp-danger-soft text-tp-danger-text inline-flex items-center justify-center"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -991,15 +991,15 @@ export const PanenKasView: React.FC<PanenKasViewProps> = ({
       )}
 
       {role === 'farmer_binaan' && onRequestResearcherAccess && (
-        <div className="no-print rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs text-[#57534E] dark:text-[#A4B2A6] min-w-0">
-            <Lock className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+        <div className="no-print rounded-xl border border-tp-border bg-tp-surface px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-tp-muted min-w-0">
+            <Lock className="w-3.5 h-3.5 text-tp-primary-text shrink-0" aria-hidden="true" />
             <span className="truncate">Data panen &amp; kas hanya terlihat untuk lahan Anda sendiri.</span>
           </div>
           <button
             type="button"
             onClick={onRequestResearcherAccess}
-            className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-primary-text flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span>Akses Peneliti</span>

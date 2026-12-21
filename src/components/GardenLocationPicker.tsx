@@ -271,7 +271,7 @@ const InteractiveFreeMap: React.FC<{
         <div className="flex gap-1.5">
           <div className="relative flex-1 min-w-0">
             <Search
-              className="w-3.5 h-3.5 text-[#57534E] dark:text-[#A4B2A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-3.5 h-3.5 text-tp-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -283,7 +283,7 @@ const InteractiveFreeMap: React.FC<{
               }}
               placeholder="Cari desa, kecamatan, atau kabupaten (cth: Nganjuk)"
               aria-label="Cari nama desa, kecamatan, atau kabupaten"
-              className="w-full min-h-[40px] pl-8 pr-8 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-medium text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#78716C] dark:placeholder:text-[#7E8F80]"
+              className="w-full min-h-[40px] pl-8 pr-8 rounded-xl border border-tp-border-strong bg-tp-surface text-xs font-medium text-tp-ink placeholder:text-tp-muted/80"
             />
             {searchQuery && (
               <button
@@ -294,7 +294,7 @@ const InteractiveFreeMap: React.FC<{
                   setSearchError('');
                 }}
                 aria-label="Hapus pencarian lokasi"
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] absolute right-1 top-1/2 -translate-y-1/2"
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-tp-muted hover:bg-tp-note-hover absolute right-1 top-1/2 -translate-y-1/2"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -303,7 +303,7 @@ const InteractiveFreeMap: React.FC<{
           <button
             type="submit"
             disabled={searching}
-            className="min-h-[40px] px-3.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold shrink-0 flex items-center gap-1.5 disabled:opacity-60 transition-colors"
+            className="min-h-[40px] px-3.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs font-bold shrink-0 flex items-center gap-1.5 disabled:opacity-60 transition-colors"
           >
             {searching ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -315,7 +315,7 @@ const InteractiveFreeMap: React.FC<{
         </div>
 
         {searchError && (
-          <div className="text-[11px] font-medium text-[#9B2226] dark:text-[#FCA5A5]">
+          <div className="text-[11px] font-medium text-tp-danger-text">
             {searchError}
           </div>
         )}
@@ -324,16 +324,16 @@ const InteractiveFreeMap: React.FC<{
           <ul
             role="listbox"
             aria-label="Hasil pencarian wilayah"
-            className="rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] divide-y divide-[#E5E2D9] dark:divide-[#27332A] overflow-hidden shadow-sm"
+            className="rounded-xl border border-tp-border-strong bg-tp-surface divide-y divide-tp-border overflow-hidden shadow-sm"
           >
             {searchResults.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => handleSelectSearchResult(item)}
-                  className="w-full px-3 py-2 text-left text-xs text-[#141815] dark:text-[#F1F5F1] hover:bg-[#EEF4EA] dark:hover:bg-[#243027] flex items-start gap-2 transition-colors"
+                  className="w-full px-3 py-2 text-left text-xs text-tp-ink hover:bg-tp-primary-soft flex items-start gap-2 transition-colors"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0 mt-0.5" aria-hidden="true" />
+                  <MapPin className="w-3.5 h-3.5 text-tp-primary-text shrink-0 mt-0.5" aria-hidden="true" />
                   <span className="line-clamp-2 leading-snug">{item.label}</span>
                 </button>
               </li>
@@ -353,7 +353,7 @@ const InteractiveFreeMap: React.FC<{
           dragStateRef.current = null;
         }}
         onDoubleClick={handleDoubleClick}
-        className="relative h-64 sm:h-72 w-full rounded-xl overflow-hidden border border-[#D6D2C5] dark:border-[#344438] bg-[#DCE5D5] dark:bg-[#19221A] select-none touch-none cursor-crosshair"
+        className="relative h-64 sm:h-72 w-full rounded-xl overflow-hidden border border-tp-border-strong bg-tp-note select-none touch-none cursor-crosshair"
       >
         {/* Base Slippy Tile Layer */}
         <div className="absolute inset-0 pointer-events-none">
@@ -421,7 +421,7 @@ const InteractiveFreeMap: React.FC<{
         )}
 
         {allTilesFailed && (
-          <div className="absolute inset-x-3 top-3 z-20 pointer-events-none rounded-lg bg-[#FEF3C7]/95 dark:bg-[#2B200B]/95 border border-[#B45309]/40 dark:border-[#785315] px-2.5 py-1.5 text-[11px] font-semibold text-[#78350F] dark:text-[#FCD34D]">
+          <div className="absolute inset-x-3 top-3 z-20 pointer-events-none rounded-lg bg-tp-accent-soft/95 border border-tp-accent-border px-2.5 py-1.5 text-[11px] font-semibold text-tp-accent-text">
             Peta dasar sedang offline atau tidak terjangkau. Gunakan tombol GPS, sentra jagung, atau koordinat manual.
           </div>
         )}
@@ -443,7 +443,7 @@ const InteractiveFreeMap: React.FC<{
             style={{ left: `${pinOffset.left}px`, top: `${pinOffset.top}px` }}
           >
             <div className="flex flex-col items-center">
-              <div className="w-7 h-7 rounded-full bg-[#1C5D24] border-2 border-white shadow-md flex items-center justify-center text-white">
+              <div className="w-7 h-7 rounded-full bg-tp-primary border-2 border-white shadow-md flex items-center justify-center text-white">
                 <MapPin className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="w-1.5 h-1.5 rounded-full bg-[#141815]/60 mt-0.5" />
@@ -457,7 +457,7 @@ const InteractiveFreeMap: React.FC<{
             type="button"
             onClick={() => setZoom((z) => Math.min(MAX_MAP_ZOOM, z + 1))}
             aria-label="Perbesar peta"
-            className="w-9 h-9 rounded-lg bg-white/95 dark:bg-[#161D17]/95 border border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] shadow flex items-center justify-center hover:bg-[#EEF4EA] dark:hover:bg-[#243027]"
+            className="w-9 h-9 rounded-lg bg-tp-surface/95 border border-tp-border-strong text-tp-ink shadow flex items-center justify-center hover:bg-tp-primary-soft"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -465,24 +465,24 @@ const InteractiveFreeMap: React.FC<{
             type="button"
             onClick={() => setZoom((z) => Math.max(MIN_MAP_ZOOM, z - 1))}
             aria-label="Perkecil peta"
-            className="w-9 h-9 rounded-lg bg-white/95 dark:bg-[#161D17]/95 border border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] shadow flex items-center justify-center hover:bg-[#EEF4EA] dark:hover:bg-[#243027]"
+            className="w-9 h-9 rounded-lg bg-tp-surface/95 border border-tp-border-strong text-tp-ink shadow flex items-center justify-center hover:bg-tp-primary-soft"
           >
             <Minus className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Center Info Pill & Tile Attribution */}
-        <div className="absolute left-2.5 bottom-2.5 z-20 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-[#131914]/90 border border-[#D6D2C5] dark:border-[#344438] text-[11px] font-semibold text-[#141815] dark:text-[#F1F5F1] pointer-events-none">
+        <div className="absolute left-2.5 bottom-2.5 z-20 px-2.5 py-1 rounded-lg bg-tp-surface/90 border border-tp-border-strong text-[11px] font-semibold text-tp-ink pointer-events-none">
           Geser · Ketuk lahan · Zoom {zoom}x
         </div>
-        <div className="absolute right-2.5 bottom-2.5 z-20 px-2 py-0.5 rounded bg-white/85 dark:bg-[#131914]/85 text-[10px] font-medium text-[#57534E] dark:text-[#A4B2A6] pointer-events-none">
+        <div className="absolute right-2.5 bottom-2.5 z-20 px-2 py-0.5 rounded bg-tp-surface/85 text-[10px] font-medium text-tp-muted pointer-events-none">
           {mapTypeId === 'hybrid' ? '© Esri Satelit' : '© Esri Peta Jalan'}
         </div>
       </div>
 
       {/* Quick Region Jump Presets for fast maize-belt navigation */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] mr-1">
+        <span className="text-[11px] font-bold text-tp-muted mr-1">
           Lompat Sentra Jagung:
         </span>
         {INDONESIA_MAIZE_PRESETS.map((preset) => (
@@ -494,7 +494,7 @@ const InteractiveFreeMap: React.FC<{
               setZoom(13);
               onPickCoords({ lat: preset.lat, lng: preset.lng });
             }}
-            className="px-2 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#EEF4EA] dark:hover:bg-[#243027] text-[11px] font-semibold text-[#141815] dark:text-[#F1F5F1] transition-colors"
+            className="px-2 py-1 rounded-lg border border-tp-border-strong bg-tp-surface hover:bg-tp-primary-soft text-[11px] font-semibold text-tp-ink transition-colors"
           >
             {preset.label}
           </button>
@@ -630,19 +630,19 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
   const showMapSurface = activeOption === 'map' || activeOption === 'manual';
 
   return (
-    <div className="p-3.5 sm:p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-3">
+    <div className="p-3.5 sm:p-4 rounded-xl bg-tp-note border border-tp-border space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-xs font-extrabold uppercase tracking-wide text-[#1C5D24] dark:text-[#6EE07E]">
+          <div className="text-xs font-extrabold uppercase tracking-wide text-tp-primary-text">
             {title || 'Lokasi & Koordinat Lahan Jagung'}
           </div>
-          <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 break-words leading-relaxed">
+          <p className="text-xs text-tp-muted mt-0.5 break-words leading-relaxed">
             {helperText ||
               'Pilih titik lokasi lahan lewat GPS sekarang, cari nama desa atau ketuk langsung di peta satelit gratis, atau masukkan koordinat lahan.'}
           </p>
         </div>
         {coords && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF4EA] dark:bg-[#142618] border border-[#2E7D32]/30 dark:border-[#2C5B35] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] font-mono tabular-nums self-start sm:self-center max-w-full min-w-0 break-all">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-tp-primary-soft border border-tp-primary-border text-xs font-bold text-tp-primary-text font-mono tabular-nums self-start sm:self-center max-w-full min-w-0 break-all">
             {syncingWeather ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
             ) : (
@@ -661,7 +661,7 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           type="button"
           onClick={handleGetGps}
           disabled={gpsLoading}
-          className="min-h-[44px] px-3 py-2 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#EEF4EA] dark:hover:bg-[#243027] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] flex items-center justify-center gap-1.5 text-center disabled:opacity-60 transition-colors"
+          className="min-h-[44px] px-3 py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-primary-soft text-xs font-bold text-tp-primary-text flex items-center justify-center gap-1.5 text-center disabled:opacity-60 transition-colors"
         >
           {gpsLoading ? (
             <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
@@ -677,8 +677,8 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           aria-pressed={activeOption === 'map'}
           className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 text-center transition-colors ${
             activeOption === 'map'
-              ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
-              : 'bg-white dark:bg-[#1C251E] border-[#1C5D24]/40 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] hover:bg-[#EEF4EA] dark:hover:bg-[#243027]'
+              ? 'bg-tp-primary border-tp-primary text-white'
+              : 'bg-tp-surface border-tp-primary-border text-tp-primary-text hover:bg-tp-primary-soft'
           }`}
         >
           <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -691,8 +691,8 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
           aria-pressed={activeOption === 'manual'}
           className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 text-center transition-colors ${
             activeOption === 'manual'
-              ? 'bg-[#1C5D24] dark:bg-[#237A30] border-[#1C5D24] dark:border-[#237A30] text-white'
-              : 'bg-white dark:bg-[#1C251E] border-[#1C5D24]/40 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] hover:bg-[#EEF4EA] dark:hover:bg-[#243027]'
+              ? 'bg-tp-primary border-tp-primary text-white'
+              : 'bg-tp-surface border-tp-primary-border text-tp-primary-text hover:bg-tp-primary-soft'
           }`}
         >
           <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -704,28 +704,28 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
       {gpsFallbackNotice && (
         <div
           role="status"
-          className="p-3 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] text-xs font-medium text-[#78350F] dark:text-[#FCD34D] flex items-start gap-2 leading-relaxed"
+          className="p-3 rounded-xl bg-tp-accent-soft border border-tp-accent-border text-xs font-medium text-tp-accent-text flex items-start gap-2 leading-relaxed"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FBBF24]" aria-hidden="true" />
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-tp-accent-icon" aria-hidden="true" />
           <span>{gpsFallbackNotice}</span>
         </div>
       )}
 
       {/* Option 3: Direct Coordinate Input (supports paste from Google Maps links) */}
       {activeOption === 'manual' && (
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] space-y-3">
+        <div className="p-3.5 rounded-xl bg-tp-surface border border-tp-border space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+            <span className="text-xs font-bold text-tp-ink">
               Masukkan Koordinat Lahan (Desimal / Tempel Link Peta)
             </span>
-            <span className="text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+            <span className="text-[11px] text-tp-muted">
               Peta &amp; cuaca otomatis menyesuaikan titik koordinat
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor={`${uid}-lat`} className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor={`${uid}-lat`} className="block text-xs font-bold text-tp-ink mb-1">
                 Latitude (Lintang)
               </label>
               <input
@@ -735,11 +735,11 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
                 value={latInput}
                 onChange={(e) => handlePasteQuickCoord(e.target.value)}
                 placeholder="Contoh: -7.54120 atau tempel lat, lng"
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-mono font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-mono font-semibold text-tp-ink tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor={`${uid}-lng`} className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+              <label htmlFor={`${uid}-lng`} className="block text-xs font-bold text-tp-ink mb-1">
                 Longitude (Bujur)
               </label>
               <input
@@ -749,13 +749,13 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
                 value={lngInput}
                 onChange={(e) => handleCoordTextChange(latInput, e.target.value)}
                 placeholder="Contoh: 111.65320"
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-mono font-semibold text-[#141815] dark:text-[#F1F5F1] tabular-nums"
+                className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-mono font-semibold text-tp-ink tabular-nums"
               />
             </div>
           </div>
 
           {manualError && (
-            <div role="alert" className="text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5]">
+            <div role="alert" className="text-xs font-semibold text-tp-danger-text">
               {manualError}
             </div>
           )}
@@ -766,21 +766,21 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
       {showMapSurface && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="text-[#57534E] dark:text-[#A4B2A6] font-medium flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+            <div className="text-tp-muted font-medium flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-tp-primary-text shrink-0" aria-hidden="true" />
               <span>
                 Cari nama wilayah, ketuk area lahan di peta, atau pilih sentra jagung.
               </span>
             </div>
 
-            <div className="inline-flex bg-white dark:bg-[#1C251E] border border-[#D6D2C5] dark:border-[#344438] rounded-lg p-0.5 shrink-0">
+            <div className="inline-flex bg-tp-surface border border-tp-border-strong rounded-lg p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setMapTypeId('hybrid')}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 ${
                   mapTypeId === 'hybrid'
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#243027]'
+                    ? 'bg-tp-primary text-white'
+                    : 'text-tp-muted hover:bg-tp-note-hover'
                 }`}
               >
                 <Satellite className="w-3 h-3" aria-hidden="true" />
@@ -791,8 +791,8 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
                 onClick={() => setMapTypeId('roadmap')}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-bold ${
                   mapTypeId === 'roadmap'
-                    ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                    : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#243027]'
+                    ? 'bg-tp-primary text-white'
+                    : 'text-tp-muted hover:bg-tp-note-hover'
                 }`}
               >
                 Peta Jalan
@@ -810,9 +810,9 @@ export const GardenLocationPicker: React.FC<GardenLocationPickerProps> = ({
       )}
 
       {(syncingWeather || weatherSyncNotice || statusNotice) && (
-        <div className="text-xs font-medium text-[#57534E] dark:text-[#A4B2A6] break-words flex items-center gap-1.5">
+        <div className="text-xs font-medium text-tp-muted break-words flex items-center gap-1.5">
           {syncingWeather && (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-tp-primary-text shrink-0" aria-hidden="true" />
           )}
           <span>
             {syncingWeather

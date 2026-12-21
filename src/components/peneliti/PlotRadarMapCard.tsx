@@ -144,7 +144,7 @@ const FreeRadarMap: React.FC<{
       onPointerCancel={() => {
         dragRef.current = null;
       }}
-      className="relative h-[230px] sm:h-[300px] w-full rounded-xl overflow-hidden border border-[#D6D2C5] dark:border-[#344438] bg-[#DCE5D5] dark:bg-[#19221A] select-none touch-none cursor-grab active:cursor-grabbing"
+      className="relative h-[230px] sm:h-[300px] w-full rounded-xl overflow-hidden border border-tp-border-strong bg-tp-note select-none touch-none cursor-grab active:cursor-grabbing"
     >
       <div className="absolute inset-0 pointer-events-none">
         {tiles.map((t) => {
@@ -212,7 +212,7 @@ const FreeRadarMap: React.FC<{
       {tiles.length > 0 &&
         tiles.every((t) => Boolean(failedTiles[`${mapTypeId}-${t.z}-${t.x}-${t.y}`])) &&
         !tiles.some((t) => Boolean(loadedTiles[`${mapTypeId}-${t.z}-${t.x}-${t.y}`])) && (
-          <div className="absolute inset-x-3 top-3 z-20 pointer-events-none rounded-lg bg-[#FEF3C7]/95 dark:bg-[#2B200B]/95 border border-[#B45309]/40 dark:border-[#785315] px-2.5 py-1.5 text-[11px] font-semibold text-[#78350F] dark:text-[#FCD34D]">
+          <div className="absolute inset-x-3 top-3 z-20 pointer-events-none rounded-lg bg-tp-accent-soft/95 border border-tp-accent-border px-2.5 py-1.5 text-[11px] font-semibold text-tp-accent-text">
             Peta dasar offline atau tidak terjangkau. Pin petak tetap dapat diketuk.
           </div>
         )}
@@ -260,7 +260,7 @@ const FreeRadarMap: React.FC<{
           type="button"
           onClick={() => setZoom((z) => Math.min(MAX_MAP_ZOOM, z + 1))}
           aria-label="Perbesar peta radar"
-          className="w-8 h-8 rounded-lg bg-white/95 dark:bg-[#161D17]/95 border border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] shadow flex items-center justify-center"
+          className="w-8 h-8 rounded-lg bg-tp-surface/95 border border-tp-border-strong text-tp-ink shadow flex items-center justify-center"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -268,13 +268,13 @@ const FreeRadarMap: React.FC<{
           type="button"
           onClick={() => setZoom((z) => Math.max(MIN_MAP_ZOOM, z - 1))}
           aria-label="Perkecil peta radar"
-          className="w-8 h-8 rounded-lg bg-white/95 dark:bg-[#161D17]/95 border border-[#D6D2C5] dark:border-[#344438] text-[#141815] dark:text-[#F1F5F1] shadow flex items-center justify-center"
+          className="w-8 h-8 rounded-lg bg-tp-surface/95 border border-tp-border-strong text-tp-ink shadow flex items-center justify-center"
         >
           <Minus className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="absolute right-2.5 bottom-2 z-20 px-2 py-0.5 rounded bg-white/85 dark:bg-[#131914]/85 text-[10px] font-medium text-[#57534E] dark:text-[#A4B2A6] pointer-events-none">
+      <div className="absolute right-2.5 bottom-2 z-20 px-2 py-0.5 rounded bg-tp-surface/85 text-[10px] font-medium text-tp-muted pointer-events-none">
         {mapTypeId === 'hybrid' ? '© Esri Satelit' : '© Esri Peta Jalan'}
       </div>
     </div>
@@ -330,55 +330,55 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
   return (
     <section
       aria-label="Peta Sebaran Petak dan Radar OPT Lintas Desa"
-      className="no-print bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden"
+      className="no-print bg-tp-surface rounded-2xl border border-tp-border overflow-hidden"
     >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="w-full px-3.5 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-left transition-colors"
+        className="w-full px-3.5 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2.5 bg-tp-note hover:bg-tp-note text-left transition-colors"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <MapIcon className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+          <MapIcon className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <h2 className="font-display text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+            <h2 className="font-display text-sm sm:text-base font-bold text-tp-ink leading-snug">
               Peta Sebaran Petak &amp; Radar OPT
             </h2>
-            <p className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 tabular-nums break-words">
+            <p className="text-[11px] sm:text-xs text-tp-muted mt-0.5 tabular-nums break-words">
               {geoRows.length}/{rows.length} petak ber-GPS ·{' '}
-              <span className="font-bold text-[#1C5D24] dark:text-[#6EE07E]">{counts.HIJAU}H</span> ·{' '}
-              <span className="font-bold text-[#B45309] dark:text-[#FCD34D]">{counts.KUNING}K</span> ·{' '}
-              <span className="font-bold text-[#9B2226] dark:text-[#FCA5A5]">{counts.MERAH}M</span>
+              <span className="font-bold text-tp-primary-text">{counts.HIJAU}H</span> ·{' '}
+              <span className="font-bold text-tp-accent-text">{counts.KUNING}K</span> ·{' '}
+              <span className="font-bold text-tp-danger-text">{counts.MERAH}M</span>
             </p>
           </div>
         </div>
         {expanded ? (
-          <ChevronUp className="w-5 h-5 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
+          <ChevronUp className="w-5 h-5 text-tp-muted shrink-0" aria-hidden="true" />
         ) : (
-          <ChevronDown className="w-5 h-5 text-[#57534E] dark:text-[#A4B2A6] shrink-0" aria-hidden="true" />
+          <ChevronDown className="w-5 h-5 text-tp-muted shrink-0" aria-hidden="true" />
         )}
       </button>
 
       {expanded && (
-        <div className="p-3.5 sm:p-4 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-3">
+        <div className="p-3.5 sm:p-4 border-t border-tp-border space-y-3">
           {geoRows.length === 0 ? (
-            <div className="p-3.5 rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] text-xs text-[#57534E] dark:text-[#A4B2A6]">
+            <div className="p-3.5 rounded-xl bg-tp-note border border-tp-border text-xs text-tp-muted">
               Belum ada petak pada filter aktif yang menyimpan koordinat GPS. Petani dapat menandai titik petak melalui menu{' '}
-              <strong className="text-[#141815] dark:text-[#F1F5F1]">Profil &amp; Lokasi Lahan</strong>.
+              <strong className="text-tp-ink">Profil &amp; Lokasi Lahan</strong>.
             </div>
           ) : (
             <>
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-tp-muted">
                   <span>Ketuk pin peta atau nama petak di bawah untuk fokus lokasi.</span>
-                  <div className="inline-flex bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#D6D2C5] dark:border-[#344438] rounded-lg p-0.5 shrink-0">
+                  <div className="inline-flex bg-tp-note border border-tp-border-strong rounded-lg p-0.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => setMapTypeId('hybrid')}
                       className={`px-2 py-0.5 rounded-md text-[11px] font-bold flex items-center gap-1 ${
                         mapTypeId === 'hybrid'
-                          ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                          : 'text-[#57534E] dark:text-[#A4B2A6]'
+                          ? 'bg-tp-primary text-white'
+                          : 'text-tp-muted'
                       }`}
                     >
                       <Satellite className="w-3 h-3" aria-hidden="true" />
@@ -389,8 +389,8 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                       onClick={() => setMapTypeId('roadmap')}
                       className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                         mapTypeId === 'roadmap'
-                          ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white'
-                          : 'text-[#57534E] dark:text-[#A4B2A6]'
+                          ? 'bg-tp-primary text-white'
+                          : 'text-tp-muted'
                       }`}
                     >
                       Jalan
@@ -407,37 +407,37 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
 
               {/* Selected Plot Detail Strip */}
               {selectedRow && (
-                <div className="p-3 sm:p-3.5 rounded-xl bg-[#F4F3EE] dark:bg-[#1C251E] border border-[#D6D2C5] dark:border-[#344438] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="p-3 sm:p-3.5 rounded-xl bg-tp-note border border-tp-border-strong flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs sm:text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1] break-words">
+                      <span className="text-xs sm:text-sm font-extrabold text-tp-ink break-words">
                         {selectedRow.block.farmer_name} — {selectedRow.block.block_name}
                       </span>
                       <span
                         className={`text-[11px] font-extrabold ${
                           selectedRow.metrics.healthStatus === 'HIJAU'
-                            ? 'text-[#1C5D24] dark:text-[#6EE07E]'
+                            ? 'text-tp-primary-text'
                             : selectedRow.metrics.healthStatus === 'KUNING'
-                              ? 'text-[#B45309] dark:text-[#FCD34D]'
-                              : 'text-[#9B2226] dark:text-[#FCA5A5]'
+                              ? 'text-tp-accent-text'
+                              : 'text-tp-danger-text'
                         }`}
                       >
                         · {selectedRow.metrics.healthStatus} ({selectedRow.healthLabel})
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] font-mono tabular-nums break-words">
+                    <div className="text-[11px] text-tp-muted font-mono tabular-nums break-words">
                       {selectedRow.block.village_name} · {selectedRow.block.center_lat?.toFixed(4)},{' '}
                       {selectedRow.block.center_lng?.toFixed(4)} · {selectedRow.metrics.yieldTonHa.toFixed(1)} t/ha ·{' '}
                       Kepatuhan {selectedRow.metrics.compliancePct}%
                     </div>
-                    <div className="text-[11px] text-[#141815] dark:text-[#D5DFD6] break-words">
+                    <div className="text-[11px] text-tp-ink break-words">
                       {selectedRow.metrics.healthReasons[0]}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onInspectBlock(selectedRow.block.id)}
-                    className="min-h-[38px] sm:min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold whitespace-nowrap shrink-0 w-full sm:w-auto transition-colors"
+                    className="min-h-[38px] sm:min-h-[40px] px-3.5 py-1.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs font-bold whitespace-nowrap shrink-0 w-full sm:w-auto transition-colors"
                   >
                     Buka Petak Ini
                   </button>
@@ -451,10 +451,10 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                     const active = selectedRow?.block.id === row.block.id;
                     const dotColor =
                       row.metrics.healthStatus === 'MERAH'
-                        ? 'bg-[#9B2226] dark:bg-[#F87171]'
+                        ? 'bg-tp-danger-text'
                         : row.metrics.healthStatus === 'KUNING'
-                          ? 'bg-[#B45309] dark:bg-[#FBBF24]'
-                          : 'bg-[#1C5D24] dark:bg-[#4ADE80]';
+                          ? 'bg-tp-accent-icon'
+                          : 'bg-tp-primary-text';
                     return (
                       <button
                         key={row.block.id}
@@ -462,12 +462,12 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                         onClick={() => setSelectedId(row.block.id)}
                         className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 sm:shrink max-w-[240px] ${
                           active
-                            ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white border-[#1C5D24] dark:border-[#237A30]'
-                            : 'bg-white dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438] hover:bg-[#F4F3EE] dark:hover:bg-[#243027]'
+                            ? 'bg-tp-primary text-white border-tp-primary'
+                            : 'bg-tp-surface text-tp-ink border-tp-border-strong hover:bg-tp-note-hover'
                         }`}
                       >
                         <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${active ? 'bg-[#FEF3C7]' : dotColor}`}
+                          className={`w-2 h-2 rounded-full shrink-0 ${active ? 'bg-tp-accent-soft' : dotColor}`}
                           aria-hidden="true"
                         />
                         <MapPin className="w-3 h-3 shrink-0 opacity-75" aria-hidden="true" />
@@ -479,7 +479,7 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                   })}
                 </div>
                 {chipPaged.totalPages > 1 && (
-                  <div className="flex items-center justify-between text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                  <div className="flex items-center justify-between text-[11px] text-tp-muted">
                     <span className="tabular-nums">
                       Pin peta halaman {chipPaged.page}/{chipPaged.totalPages} ({geoRows.length} petak GPS)
                     </span>
@@ -488,7 +488,7 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                         type="button"
                         disabled={chipPaged.page <= 1}
                         onClick={() => setChipPage((p) => Math.max(1, p - 1))}
-                        className="px-2 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] disabled:opacity-40 font-bold"
+                        className="px-2 py-1 rounded-lg border border-tp-border-strong disabled:opacity-40 font-bold"
                       >
                         Prev
                       </button>
@@ -496,7 +496,7 @@ export const PlotRadarMapCard: React.FC<PlotRadarMapCardProps> = ({
                         type="button"
                         disabled={chipPaged.page >= chipPaged.totalPages}
                         onClick={() => setChipPage((p) => Math.min(chipPaged.totalPages, p + 1))}
-                        className="px-2 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] disabled:opacity-40 font-bold"
+                        className="px-2 py-1 rounded-lg border border-tp-border-strong disabled:opacity-40 font-bold"
                       >
                         Next
                       </button>

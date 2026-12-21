@@ -14,16 +14,17 @@ const app = initializeApp(firebaseConfig);
 
 function createResilientFirestore(): Firestore {
   const databaseId = firebaseConfig.firestoreDatabaseId;
-  // Use memoryLocalCache + experimentalForceLongPolling:
+  // Use memoryLocalCache + experimentalAutoDetectLongPolling:
   // 1) Avoids Firestore JS SDK IndexedDB multi-tab watch-target corruption (ID: ca9 / b815)
   //    on Safari/WebKit and preview reloads.
-  // 2) Forced long polling avoids WebChannel stream resets on Cloud Run/iframe proxies and prevents false "client is offline" stalls.
+  // 2) Auto-detect uses healthy native WebChannel streams by default and falls back to
+  //    long-polling only behind restrictive proxies (avoiding forced long-poll handshake stalls).
   // 3) Offline-first persistence & pending write queueing are already handled by useFarmStore localStorage + outbox.
   try {
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
+        experimentalAutoDetectLongPolling: true,
         localCache: memoryLocalCache(),
       },
       databaseId
@@ -50,25 +51,83 @@ export async function ensureFirestoreNetworkEnabled(): Promise<void> {
   return;
 }
 
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientOfflineError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code).toLowerCase()
+      : '';
+  return (
+    code === 'unavailable' ||
+    msg.includes('the client is offline') ||
+    msg.includes('unavailable') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror')
+  );
+}
+
 let startupConnectionPromise: Promise<boolean> | null = null;
 
-export function testConnection(): Promise<boolean> {
-  if (!startupConnectionPromise) {
-    startupConnectionPromise = (async () => {
+export function testConnection(options?: { force?: boolean }): Promise<boolean> {
+  if (!options?.force && startupConnectionPromise) {
+    return startupConnectionPromise;
+  }
+
+  const isBrowserOffline = () =>
+    typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  if (isBrowserOffline()) {
+    startupConnectionPromise = null;
+    return Promise.resolve(false);
+  }
+
+  const clearIfCurrent = (target: Promise<boolean>) => {
+    if (startupConnectionPromise === target) {
+      startupConnectionPromise = null;
+    }
+  };
+
+  let probeRef: Promise<boolean> | null = null;
+  const probe = (async () => {
+    const retryDelays = [0, 800, 1800];
+    for (let attempt = 0; attempt < retryDelays.length; attempt++) {
+      if (retryDelays[attempt] > 0) {
+        await waitMs(retryDelays[attempt]);
+        if (isBrowserOffline()) {
+          if (probeRef) clearIfCurrent(probeRef);
+          return false;
+        }
+      }
       try {
         await getDocFromServer(doc(db, 'test', 'connection'));
         return true;
       } catch (error) {
-        if (error instanceof Error && error.message.includes('the client is offline')) {
-          console.error('Please check your Firebase configuration.');
+        if (!isTransientOfflineError(error)) {
+          // Non-network errors (e.g. permission-denied on default-deny test doc) confirm server reachability
+          return true;
+        }
+        if (isBrowserOffline()) {
+          if (probeRef) clearIfCurrent(probeRef);
           return false;
         }
-        // Other errors (e.g. permission-denied on default-deny test doc) confirm server reachability
-        return true;
+        if (attempt === retryDelays.length - 1) {
+          if (probeRef) clearIfCurrent(probeRef);
+          if (error instanceof Error && error.message.includes('the client is offline')) {
+            console.error('Please check your Firebase configuration.');
+          }
+          return false;
+        }
       }
-    })();
-  }
-  return startupConnectionPromise;
-}
+    }
+    if (probeRef) clearIfCurrent(probeRef);
+    return false;
+  })();
 
-void testConnection();
+  probeRef = probe;
+  startupConnectionPromise = probe;
+  return probe;
+}

@@ -210,13 +210,13 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
 
   return (
     <>
-      <div className="no-print bg-white dark:bg-[#161D17] rounded-xl sm:rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] px-3 sm:px-4 py-2 sm:py-3 space-y-2">
+      <div className="no-print bg-tp-surface rounded-xl sm:rounded-2xl border border-tp-border px-3 sm:px-4 py-2 sm:py-3 space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="min-w-0 flex items-baseline justify-between gap-2 sm:block">
-            <div className="text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
+            <div className="text-xs sm:text-sm font-bold text-tp-ink">
               Laporan &amp; Ekspor MT {seasonNumber}
             </div>
-            <div className="hidden sm:block text-xs text-[#57534E] dark:text-[#A4B2A6]">
+            <div className="hidden sm:block text-xs text-tp-muted">
               Unduh PDF eksekutif bergrafik, salin ringkasan WA, atau ekspor Excel (.xlsx).
             </div>
           </div>
@@ -225,7 +225,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             <button
               type="button"
               onClick={handleOpenPdfModal}
-              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl border border-[#1C5D24]/35 dark:border-[#2C5B35] bg-[#EEF4EA] dark:bg-[#142618] hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
+              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl border border-tp-primary-border bg-tp-primary-soft hover:bg-tp-primary-soft-hover text-xs font-bold text-tp-primary-text inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
               {notice?.kind === 'pdf' && notice.ok ? (
                 <>
@@ -244,16 +244,16 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             <button
               type="button"
               onClick={handleCopySummary}
-              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] hover:bg-[#F4F3EE] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
+              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
-                  <span className="text-[#1C5D24] dark:text-[#6EE07E]">Tersalin</span>
+                  <Check className="w-3.5 h-3.5 text-tp-primary-text shrink-0" aria-hidden="true" />
+                  <span className="text-tp-primary-text">Tersalin</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <Copy className="w-3.5 h-3.5 text-tp-primary-text shrink-0" aria-hidden="true" />
                   <span className="sm:hidden">Salin WA</span>
                   <span className="hidden sm:inline">Salin Ringkasan WA</span>
                 </>
@@ -264,7 +264,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
               type="button"
               onClick={handleDownloadXlsx}
               disabled={exportingXlsx}
-              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-65 text-white text-xs font-bold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
+              className="min-h-[38px] sm:min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-65 text-white text-xs font-bold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors"
             >
               {exportingXlsx ? (
                 <>
@@ -292,8 +292,8 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             role="status"
             className={`rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 ${
               notice.ok
-                ? 'bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
-                : 'bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/30 dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
+                ? 'bg-tp-primary-soft border border-tp-primary-border text-tp-primary-text'
+                : 'bg-tp-danger-soft border border-tp-danger-border text-tp-danger-text'
             }`}
           >
             <span className="truncate">{notice.message}</span>
@@ -309,16 +309,16 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
         )}
 
         {fallbackText && (
-          <div className="rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#131914] p-3 space-y-2">
+          <div className="rounded-xl border border-tp-border-strong bg-tp-note p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+              <span className="text-xs font-bold text-tp-ink">
                 Salin teks ringkasan berikut ke WhatsApp:
               </span>
               <button
                 type="button"
                 onClick={() => setFallbackText(null)}
                 aria-label="Tutup pratinjau ringkasan"
-                className="p-1 text-[#57534E] dark:text-[#A4B2A6] hover:text-[#141815] dark:hover:text-[#F1F5F1]"
+                className="p-1 text-tp-muted hover:text-tp-ink"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -328,7 +328,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
               rows={6}
               value={fallbackText}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] p-2.5 text-xs font-mono text-[#141815] dark:text-[#F1F5F1]"
+              className="w-full rounded-lg border border-tp-border-strong bg-tp-surface p-2.5 text-xs font-mono text-tp-ink"
             />
           </div>
         )}
@@ -345,25 +345,25 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="pdf-signoff-title"
-            className="w-full max-w-xl rounded-2xl border border-[#D6D2C5] dark:border-[#2E3C31] bg-white dark:bg-[#161D17] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            className="w-full max-w-xl rounded-2xl border border-tp-border-strong bg-tp-surface shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#E5E2D9] dark:border-[#27332A] bg-[#F7FAF6] dark:bg-[#131A14] shrink-0">
+            <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-tp-border bg-tp-note shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <PenLine className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E] shrink-0" aria-hidden="true" />
+                  <PenLine className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
                   <h2
                     id="pdf-signoff-title"
-                    className="text-sm sm:text-base font-bold text-[#141815] dark:text-[#F1F5F1] truncate"
+                    className="text-sm sm:text-base font-bold text-tp-ink truncate"
                   >
                     Pengesahan Laporan PDF
                   </h2>
-                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-[#EEF4EA] dark:bg-[#1C3320] text-[#1C5D24] dark:text-[#6EE07E] border border-[#1C5D24]/20 shrink-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-tp-primary-soft text-tp-primary-text border border-tp-primary-border shrink-0">
                     Opsional
                   </span>
                 </div>
-                <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-1">
+                <p className="text-xs text-tp-muted mt-1">
                   Tambahkan satu atau beberapa penanda tangan jika diperlukan. Jika dibiarkan kosong, bagian pengesahan tidak akan muncul di PDF.
                 </p>
               </div>
@@ -371,7 +371,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                 type="button"
                 onClick={() => setShowSignOffModal(false)}
                 aria-label="Tutup form pengesahan PDF"
-                className="p-1.5 rounded-lg text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#E5E2D9]/60 dark:hover:bg-[#243027] shrink-0"
+                className="p-1.5 rounded-lg text-tp-muted hover:bg-tp-border/60 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -385,24 +385,24 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                 {/* Dynamic Signatories List */}
                 <div className="space-y-2.5">
                   {signers.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[#CBD5CB] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#121813] p-4 text-center text-xs text-[#57534E] dark:text-[#A4B2A6]">
+                    <div className="rounded-xl border border-dashed border-tp-border-strong bg-tp-canvas p-4 text-center text-xs text-tp-muted">
                       Belum ada penanda tangan. Klik tombol tambah di bawah jika ingin menyertakan kolom pengesahan.
                     </div>
                   ) : (
                     signers.map((signer, index) => (
                       <div
                         key={signer.id}
-                        className="rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#121813] p-3 space-y-2"
+                        className="rounded-xl border border-tp-border bg-tp-canvas p-3 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#1C5D24] dark:text-[#6EE07E]">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-tp-primary-text">
                             Penanda Tangan #{index + 1}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleRemoveSigner(signer.id)}
                             aria-label={`Hapus penanda tangan ${index + 1}`}
-                            className="p-1 rounded-lg text-[#78716C] hover:text-[#9B2226] hover:bg-[#FDECEC] dark:text-[#8FA091] dark:hover:text-[#FCA5A5] dark:hover:bg-[#2E1517] transition-colors"
+                            className="p-1 rounded-lg text-tp-muted hover:text-tp-danger-text hover:bg-tp-danger-soft transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -411,7 +411,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                           <div className="space-y-1">
                             <label
                               htmlFor={`signer-name-${signer.id}`}
-                              className="block text-[11px] font-semibold text-[#141815] dark:text-[#E2EAE3]"
+                              className="block text-[11px] font-semibold text-tp-ink"
                             >
                               Nama
                             </label>
@@ -428,13 +428,13 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                                   ? `Contoh: ${block.farmer_name}`
                                   : 'Contoh: Nama Lengkap'
                               }
-                              className="w-full h-9 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] px-2.5 text-xs text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#8E8A80] dark:placeholder:text-[#6E7D70] focus:outline-none focus:ring-2 focus:ring-[#1C5D24]/40"
+                              className="w-full h-9 rounded-lg border border-tp-border-strong bg-tp-surface px-2.5 text-xs text-tp-ink placeholder:text-tp-muted/75 focus:outline-none focus:ring-2 focus:ring-tp-primary/40"
                             />
                           </div>
                           <div className="space-y-1">
                             <label
                               htmlFor={`signer-role-${signer.id}`}
-                              className="block text-[11px] font-semibold text-[#141815] dark:text-[#E2EAE3]"
+                              className="block text-[11px] font-semibold text-tp-ink"
                             >
                               Peran / Jabatan
                             </label>
@@ -451,7 +451,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                                   ? 'Contoh: Petani Pengelola'
                                   : 'Contoh: Pendamping / Peneliti'
                               }
-                              className="w-full h-9 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] px-2.5 text-xs text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#8E8A80] dark:placeholder:text-[#6E7D70] focus:outline-none focus:ring-2 focus:ring-[#1C5D24]/40"
+                              className="w-full h-9 rounded-lg border border-tp-border-strong bg-tp-surface px-2.5 text-xs text-tp-ink placeholder:text-tp-muted/75 focus:outline-none focus:ring-2 focus:ring-tp-primary/40"
                             />
                           </div>
                         </div>
@@ -462,7 +462,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                   <button
                     type="button"
                     onClick={handleAddSigner}
-                    className="w-full h-9 rounded-xl border border-dashed border-[#1C5D24]/50 dark:border-[#3C6E45] bg-[#EEF4EA]/60 dark:bg-[#142618]/70 hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full h-9 rounded-xl border border-dashed border-tp-primary-border bg-tp-primary-soft/60 hover:bg-tp-primary-soft-hover text-xs font-bold text-tp-primary-text inline-flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Tambah Penanda Tangan</span>
@@ -471,19 +471,19 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
 
                 {/* Live Signature Preview */}
                 {filledSigners.length > 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#CBD5CB] dark:border-[#344438] bg-[#F8FAF7] dark:bg-[#101611] px-3 py-2.5">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wide text-[#64748B] dark:text-[#8FA091] mb-3">
+                  <div className="rounded-xl border border-dashed border-tp-border-strong bg-tp-note px-3 py-2.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wide text-tp-muted mb-3">
                       <span>Pratinjau Pengesahan ({filledSigners.length} TTD)</span>
                       <span>{todayStr}</span>
                     </div>
                     <div className={`grid gap-x-3 gap-y-4 text-center ${previewGridCols}`}>
                       {filledSigners.map((signer, idx) => (
                         <div key={`prev-${idx}`} className="min-w-0">
-                          <div className="border-t border-[#94A3B8] dark:border-[#4B5E4F] mx-2 pt-1.5 text-xs font-bold text-[#141815] dark:text-[#F1F5F1] truncate">
+                          <div className="border-t border-tp-border-strong mx-2 pt-1.5 text-xs font-bold text-tp-ink truncate">
                             {signer.name || '\u00A0'}
                           </div>
                           {signer.role && (
-                            <div className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] truncate">
+                            <div className="text-[11px] text-tp-muted truncate">
                               {signer.role}
                             </div>
                           )}
@@ -492,24 +492,24 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl bg-[#F4F3EE] dark:bg-[#121813] border border-[#E5E2D9] dark:border-[#27332A] px-3 py-2 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
-                    Kosong — PDF akan diunduh <strong className="text-[#141815] dark:text-[#F1F5F1]">tanpa</strong> bagian Pengesahan Laporan Musim Tanam.
+                  <div className="rounded-xl bg-tp-note border border-tp-border px-3 py-2 text-[11px] text-tp-muted">
+                    Kosong — PDF akan diunduh <strong className="text-tp-ink">tanpa</strong> bagian Pengesahan Laporan Musim Tanam.
                   </div>
                 )}
               </div>
 
               {/* Footer Actions */}
-              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-[#E5E2D9] dark:border-[#27332A] bg-[#F7FAF6] dark:bg-[#131A14] shrink-0">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-tp-border bg-tp-note shrink-0">
                 <button
                   type="button"
                   onClick={() => executePdfDownload([])}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] hover:bg-[#F1EFE9] dark:hover:bg-[#243027] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] whitespace-nowrap transition-colors"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs font-bold text-tp-ink whitespace-nowrap transition-colors"
                 >
                   Unduh Tanpa Pengesahan
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  className="min-h-[38px] px-4 py-1.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
                 >
                   <FileDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
@@ -525,15 +525,15 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
       )}
 
       {/* Dedicated Print-Only Formal Season Report */}
-      <article className="hidden print:block bg-white text-[#141815] p-2 space-y-4">
-        <div className="border-b-2 border-[#1C5D24] pb-3 flex items-start justify-between gap-4">
+      <article className="hidden print:block bg-tp-surface text-tp-ink p-2 space-y-4">
+        <div className="border-b-2 border-tp-primary pb-3 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <BrandEmblem size="lg" framed={false} />
             <div>
-              <h1 className="text-xl font-extrabold text-[#1C5D24]">
+              <h1 className="text-xl font-extrabold text-tp-primary-text">
                 LAPORAN AGRONOMI &amp; BUKU KAS USAHA TANI JAGUNG
               </h1>
-              <p className="text-xs text-[#57534E] mt-0.5">
+              <p className="text-xs text-tp-muted mt-0.5">
                 Jagung Pintar (Budidaya Jagung Presisi) · Musim Tanam {seasonNumber} · Dicetak {todayStr}
               </p>
             </div>
@@ -546,28 +546,28 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 text-xs border border-[#D6D2C5] rounded-lg p-3">
+        <div className="grid grid-cols-2 gap-3 text-xs border border-tp-border-strong rounded-lg p-3">
           <div>
-            <span className="text-[#57534E]">Luas &amp; Varietas:</span>{' '}
+            <span className="text-tp-muted">Luas &amp; Varietas:</span>{' '}
             <strong>
               {block.area_ha} ha · {block.variety_name || block.variety_type}
             </strong>
           </div>
           <div>
-            <span className="text-[#57534E]">Fase &amp; Umur Tanaman:</span>{' '}
+            <span className="text-tp-muted">Fase &amp; Umur Tanaman:</span>{' '}
             <strong>
               {hstDays} HST ({phaseLabel})
             </strong>
           </div>
           <div>
-            <span className="text-[#57534E]">Kepatuhan Hara N-P-K:</span>{' '}
+            <span className="text-tp-muted">Kepatuhan Hara N-P-K:</span>{' '}
             <strong>
               {metrics.compliancePct}% (N {metrics.complianceBreakdown.nPct}% · P{' '}
               {metrics.complianceBreakdown.pPct}% · K {metrics.complianceBreakdown.kPct}%)
             </strong>
           </div>
           <div>
-            <span className="text-[#57534E]">Hasil Setara KA 14%:</span>{' '}
+            <span className="text-tp-muted">Hasil Setara KA 14%:</span>{' '}
             <strong>
               {metrics.seasonalDryGrainKg.toLocaleString('id-ID')} kg ({metrics.yieldTonHa.toFixed(2)} ton/ha)
             </strong>
@@ -575,20 +575,20 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
         </div>
 
         <div className="grid grid-cols-4 gap-2 text-xs">
-          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
-            <div className="text-[#57534E]">Pemasukan</div>
+          <div className="border border-tp-border-strong rounded-lg p-2.5">
+            <div className="text-tp-muted">Pemasukan</div>
             <div className="font-bold font-mono mt-0.5">{formatIdr(metrics.totalIncomeIdr)}</div>
           </div>
-          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
-            <div className="text-[#57534E]">Pengeluaran</div>
+          <div className="border border-tp-border-strong rounded-lg p-2.5">
+            <div className="text-tp-muted">Pengeluaran</div>
             <div className="font-bold font-mono mt-0.5">{formatIdr(metrics.totalExpenseIdr)}</div>
           </div>
-          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
-            <div className="text-[#57534E]">Margin Bersih</div>
+          <div className="border border-tp-border-strong rounded-lg p-2.5">
+            <div className="text-tp-muted">Margin Bersih</div>
             <div className="font-bold font-mono mt-0.5">{formatIdr(metrics.netMarginIdr)}</div>
           </div>
-          <div className="border border-[#D6D2C5] rounded-lg p-2.5">
-            <div className="text-[#57534E]">HPP / R/C Ratio</div>
+          <div className="border border-tp-border-strong rounded-lg p-2.5">
+            <div className="text-tp-muted">HPP / R/C Ratio</div>
             <div className="font-bold font-mono mt-0.5">
               {formatIdr(economics.hppPerKgDryIdr)}/kg · R/C {economics.rcRatio.toFixed(2)}
             </div>
@@ -596,11 +596,11 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
         </div>
 
         <div className="text-xs space-y-1.5">
-          <h2 className="font-bold uppercase text-[#141815]">
+          <h2 className="font-bold uppercase text-tp-ink">
             Ringkasan Catatan Panen ({seasonHarvests.length} kali)
           </h2>
           {seasonHarvests.length === 0 ? (
-            <p className="text-[#57534E]">Belum ada catatan panen pada musim ini.</p>
+            <p className="text-tp-muted">Belum ada catatan panen pada musim ini.</p>
           ) : (
             <table className="w-full border-collapse text-xs">
               <thead>
@@ -612,7 +612,7 @@ export const SeasonReportActions: React.FC<SeasonReportActionsProps> = ({
                   <th className="py-1.5 pl-2 text-right">Nilai Jual</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E2D9]">
+              <tbody className="divide-y divide-tp-border">
                 {seasonHarvests.map((h) => (
                   <tr key={h.id}>
                     <td className="py-1 pr-2 font-mono">{h.date}</td>

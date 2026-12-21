@@ -7,7 +7,6 @@ import {
   Lock,
   LogOut,
   MapPin,
-  Moon,
   ShieldCheck,
   Sprout,
   Sun,
@@ -17,12 +16,13 @@ import {
   PLANTING_SPACING_PRESETS,
 } from '../data/fertilizerKnowledge';
 import type { UserCoordinates } from '../store/useFarmStore';
-import type { AppTheme } from '../hooks/useTheme';
+import type { AppTheme, ThemeMode } from '../hooks/useTheme';
 import { GardenLocationPicker, type LocationPickSource } from './GardenLocationPicker';
 import { CornVarietySelector } from './pupuk/CornVarietySelector';
 import { CustomSpacingFields } from './common/CustomSpacingFields';
 import { CustomEnumNoteField } from './common/CustomEnumNoteField';
 import { BrandEmblem } from './BrandLogo';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import { fetchOpenMeteoWeather } from '../utils/weatherService';
 import { parseNumericInput, sanitizeNumericInput } from '../utils/numericInput';
 import {
@@ -56,7 +56,9 @@ interface OnboardingSetupViewProps {
   isFirebaseAdmin: boolean;
   initialCoords: UserCoordinates | null;
   theme: AppTheme;
-  onToggleTheme: () => void;
+  mode: ThemeMode;
+  onSelectTheme: (next: AppTheme) => void;
+  onSelectMode: (next: ThemeMode) => void;
   onCompleteLocation: (
     status: WeatherWindowStatus,
     rainfall7d: number,
@@ -88,14 +90,15 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   isFirebaseAdmin,
   initialCoords,
   theme,
-  onToggleTheme,
+  mode,
+  onSelectTheme,
+  onSelectMode,
   onCompleteLocation,
   onCreateBlock,
   onBackToLocation,
   onOpenResearcherAuth,
   onSignOut,
 }) => {
-  const isDark = theme === 'dark';
   const [syncingWeather, setSyncingWeather] = useState(false);
   const [weatherNotice, setWeatherNotice] = useState('');
   const [weatherPreview, setWeatherPreview] = useState<WeatherPreview | null>(null);
@@ -282,20 +285,20 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   };
 
   const inputCls =
-    'w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#57534E]/70 dark:placeholder:text-[#A4B2A6]/70';
+    'w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink placeholder:text-tp-muted/70';
 
   if (!initialCloudLoaded) {
     return (
-      <div className="min-h-dvh bg-[#FAFAF7] dark:bg-[#0E130F] flex items-center justify-center p-4 sm:p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] transition-colors">
-        <div className="max-w-md w-full bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-6 sm:p-8 text-center space-y-3">
+      <div className="min-h-dvh bg-tp-canvas flex items-center justify-center p-4 sm:p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] transition-colors">
+        <div className="max-w-md w-full bg-tp-surface rounded-2xl border border-tp-border p-6 sm:p-8 text-center space-y-3">
           <div className="relative w-16 h-16 mx-auto flex items-center justify-center">
             <BrandEmblem size="xl" />
-            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#1C5D24] dark:bg-[#237A30] text-white flex items-center justify-center border-2 border-white dark:border-[#161D17]">
+            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-tp-primary text-white flex items-center justify-center border-2 border-tp-surface">
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             </span>
           </div>
-          <h1 className="font-display text-xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">Jagung Pintar</h1>
-          <p className="text-sm text-[#57534E] dark:text-[#A4B2A6]">
+          <h1 className="font-display text-xl font-extrabold text-tp-primary-text">Jagung Pintar</h1>
+          <p className="text-sm text-tp-muted">
             Menyiapkan data petak lahan jagung dan profil akun Google Anda...
           </p>
         </div>
@@ -387,40 +390,29 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
   const totalSteps = hasBlocks ? 1 : 2;
 
   return (
-    <div className="min-h-dvh bg-[#FAFAF7] dark:bg-[#0E130F] text-[#141815] dark:text-[#F1F5F1] flex flex-col justify-between px-3 sm:px-4 md:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-colors">
+    <div className="min-h-dvh bg-tp-canvas text-tp-ink flex flex-col justify-between px-3 sm:px-4 md:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-colors">
       <div className="max-w-2xl w-full mx-auto space-y-5 my-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#57534E] dark:text-[#A4B2A6]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-tp-muted">
           <div className="flex flex-wrap items-center gap-2 font-semibold min-w-0">
             <BrandEmblem size="sm" />
-            <span className="font-display text-sm text-[#1C5D24] dark:text-[#6EE07E] font-extrabold shrink-0">Jagung Pintar</span>
+            <span className="font-display text-sm text-tp-primary-text font-extrabold shrink-0">Jagung Pintar</span>
             <span aria-hidden="true">·</span>
             <span className="break-all">{userEmail || userDisplayName}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] font-semibold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 transition-colors"
-            >
-              {isDark ? (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" aria-hidden="true" />
-                  <span>Terang</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-[#1C5D24] shrink-0" aria-hidden="true" />
-                  <span>Gelap</span>
-                </>
-              )}
-            </button>
+            <ThemeSwitcher
+              theme={theme}
+              mode={mode}
+              onSelectTheme={onSelectTheme}
+              onSelectMode={onSelectMode}
+              variant="compact"
+            />
             {isFirebaseAdmin && (
               <button
                 type="button"
                 onClick={onOpenResearcherAuth}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white font-bold flex items-center gap-1.5 text-left transition-colors"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white font-bold flex items-center gap-1.5 text-left transition-colors"
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Pemantauan Peneliti / Owner</span>
@@ -429,7 +421,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] font-semibold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 transition-colors"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note font-semibold text-tp-ink flex items-center gap-1.5 transition-colors"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Keluar</span>
@@ -437,19 +429,19 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-6 md:p-8 space-y-6">
-          <div className="flex items-center justify-between gap-3 border-b border-[#E5E2D9] dark:border-[#27332A] pb-4">
+        <div className="bg-tp-surface rounded-2xl border border-tp-border p-4 sm:p-6 md:p-8 space-y-6">
+          <div className="flex items-center justify-between gap-3 border-b border-tp-border pb-4">
             <div className="min-w-0">
-              <div className="text-xs font-extrabold uppercase tracking-wide text-[#B45309] dark:text-[#FBBF24]">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-tp-accent-icon">
                 Langkah {stepNumber} dari {totalSteps}
               </div>
-              <h1 className="text-xl md:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1] mt-0.5">
+              <h1 className="text-xl md:text-2xl font-extrabold text-tp-ink mt-0.5">
                 {!locationConfigured
                   ? 'Aktifkan Lokasi & Kondisi Cuaca Setempat'
                   : 'Lengkapi Data Petak Lahan Jagung'}
               </h1>
             </div>
-            <div className="w-11 h-11 rounded-2xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-tp-primary-soft border border-tp-primary-border text-tp-primary-text flex items-center justify-center shrink-0">
               {!locationConfigured ? (
                 <MapPin className="w-5 h-5" aria-hidden="true" />
               ) : (
@@ -460,7 +452,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
 
           {!locationConfigured ? (
             <div className="space-y-5">
-              <p className="text-sm text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+              <p className="text-sm text-tp-muted leading-relaxed">
                 Tentukan lokasi lahan jagung Anda lewat <strong>GPS sekarang</strong>, <strong>cari wilayah atau ketuk langsung di peta satelit gratis</strong>, atau <strong>masukkan koordinat lahan</strong>. <em>Weather Gatekeeper</em> akan langsung membaca curah hujan 7 hari terakhir dan prakiraan 5 hari secara otomatis.
               </p>
 
@@ -480,10 +472,10 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   <div
                     className={`rounded-xl border p-4 space-y-2 ${
                       weatherPreview.status === 'OPTIMAL'
-                        ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/40 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
+                        ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
                         : weatherPreview.status === 'HEAVY_RAIN'
-                        ? 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
-                        : 'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#B45309] dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
+                        ? 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
+                        : 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
                     }`}
                   >
                     <div className="text-xs font-bold uppercase break-words">
@@ -509,7 +501,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmWeather}
-                    className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-colors"
+                    className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-colors"
                   >
                     <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                     <span>
@@ -521,11 +513,11 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
               )}
 
-              <div className="pt-2 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-3">
+              <div className="pt-2 border-t border-tp-border space-y-3">
                 <button
                   type="button"
                   onClick={() => setShowManualWeather((v) => !v)}
-                  className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] underline"
+                  className="text-xs font-bold text-tp-primary-text underline"
                 >
                   {showManualWeather
                     ? 'Sembunyikan pilihan cuaca manual'
@@ -537,7 +529,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSelectManualWeather('OPTIMAL', 48, 2)}
-                      className="min-h-[52px] p-3 rounded-xl border border-[#1C5D24]/40 dark:border-[#2C5B35] bg-[#EEF4EA] dark:bg-[#142618] hover:bg-[#E1ECDC] dark:hover:bg-[#1C3621] text-[#1C5D24] dark:text-[#6EE07E] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                      className="min-h-[52px] p-3 rounded-xl border border-tp-primary-border bg-tp-primary-soft hover:bg-tp-primary-soft-hover text-tp-primary-text text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Lembap / Optimal</span>
@@ -545,7 +537,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSelectManualWeather('HEAVY_RAIN', 148, 0)}
-                      className="min-h-[52px] p-3 rounded-xl border border-[#9B2226] dark:border-[#7F292E] bg-[#FDECEC] dark:bg-[#2E1517] hover:bg-red-100 dark:hover:bg-[#3F1C1F] text-[#9B2226] dark:text-[#FCA5A5] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                      className="min-h-[52px] p-3 rounded-xl border border-tp-danger-border bg-tp-danger-soft hover:bg-red-100 hover:bg-tp-danger-soft text-tp-danger-text text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                     >
                       <CloudRain className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Hujan Lebat (&gt;120 mm)</span>
@@ -553,7 +545,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleSelectManualWeather('DROUGHT', 4, 14)}
-                      className="min-h-[52px] p-3 rounded-xl border border-[#B45309] dark:border-[#785315] bg-[#FEF3C7] dark:bg-[#2B200B] hover:bg-amber-100 dark:hover:bg-[#3D2D0E] text-[#78350F] dark:text-[#FCD34D] text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+                      className="min-h-[52px] p-3 rounded-xl border border-tp-accent-border bg-tp-accent-soft hover:bg-amber-100 hover:bg-tp-accent-soft text-tp-accent-text text-xs font-bold flex items-center justify-center gap-2 transition-colors"
                     >
                       <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Kemarau / Kering</span>
@@ -568,19 +560,19 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 <button
                   type="button"
                   onClick={onBackToLocation}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E] inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-primary-text inline-flex items-center gap-1.5 transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Ubah Lokasi &amp; Cuaca Setempat</span>
                 </button>
               )}
-              <p className="text-sm text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">
+              <p className="text-sm text-tp-muted leading-relaxed">
                 Isi data petak jagung Anda. Perhitungan jadwal pupuk Dasar &amp; Susulan (berdasar HST), konversi panen pipilan kering 14% KA, buku kas, dan Field Log Dokter Jagung akan otomatis menyesuaikan data ini.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 [&>div]:min-w-0">
                 <div>
-                  <label htmlFor="onb-farmer" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-farmer" className="block text-xs font-bold text-tp-ink mb-1">
                     Nama Petani / Pemilik Lahan
                   </label>
                   <input
@@ -595,7 +587,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-block" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-block" className="block text-xs font-bold text-tp-ink mb-1">
                     Nama Petak / Lahan Jagung
                   </label>
                   <input
@@ -610,7 +602,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-village" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-village" className="block text-xs font-bold text-tp-ink mb-1">
                     Desa / Kecamatan Lahan
                   </label>
                   <input
@@ -625,7 +617,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-group" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-group" className="block text-xs font-bold text-tp-ink mb-1">
                     Kelompok Tani / Poktan
                   </label>
                   <input
@@ -655,7 +647,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-planting-date" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-planting-date" className="block text-xs font-bold text-tp-ink mb-1">
                     Tanggal Tanam
                   </label>
                   <input
@@ -669,7 +661,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-area" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-area" className="block text-xs font-bold text-tp-ink mb-1">
                     Luas Lahan (Hektar)
                   </label>
                   <input
@@ -685,7 +677,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-spacing" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-spacing" className="block text-xs font-bold text-tp-ink mb-1">
                     Jarak Tanam
                   </label>
                   <select
@@ -718,7 +710,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-plants" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-plants" className="block text-xs font-bold text-tp-ink mb-1">
                     Estimasi Populasi Tanaman
                   </label>
                   <input
@@ -736,7 +728,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-soil" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-soil" className="block text-xs font-bold text-tp-ink mb-1">
                     Jenis Tanah / Tipologi
                   </label>
                   <select
@@ -779,7 +771,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="onb-topo" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-topo" className="block text-xs font-bold text-tp-ink mb-1">
                     Topografi Lahan
                   </label>
                   <select
@@ -819,7 +811,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label htmlFor="onb-seed" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-seed" className="block text-xs font-bold text-tp-ink mb-1">
                     Mutu Benih
                   </label>
                   <select
@@ -857,7 +849,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label htmlFor="onb-cohort" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                  <label htmlFor="onb-cohort" className="block text-xs font-bold text-tp-ink mb-1">
                     Program Pendampingan
                   </label>
                   <select
@@ -908,7 +900,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
               {formError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-xs font-bold text-[#9B2226] dark:text-[#FCA5A5]"
+                  className="p-3 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-xs font-bold text-tp-danger-text"
                 >
                   {formError}
                 </div>
@@ -916,7 +908,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-colors"
               >
                 <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
                 <span>Simpan Data Lahan &amp; Mulai Aplikasi</span>
@@ -925,7 +917,7 @@ export const OnboardingSetupView: React.FC<OnboardingSetupViewProps> = ({
           )}
         </div>
 
-        <div className="text-center text-xs text-[#57534E] dark:text-[#A4B2A6] space-y-1">
+        <div className="text-center text-xs text-tp-muted space-y-1">
           <div className="flex items-center justify-center gap-1.5">
             <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Data lahan jagung Anda tersimpan pribadi pada akun Google Anda sendiri.</span>

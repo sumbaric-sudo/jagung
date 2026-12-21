@@ -40,18 +40,18 @@ export const CustomSpacingFields: React.FC<CustomSpacingFieldsProps> = ({
   );
 
   const cls =
-    'w-full min-h-[44px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]';
+    'w-full min-h-[44px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink';
 
   return (
-    <div className="mt-2 rounded-xl border border-[#1C5D24]/25 dark:border-[#6EE07E]/25 bg-[#F4F3EE] dark:bg-[#131914] p-3 space-y-2">
-      <div className="text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E]">
+    <div className="mt-2 rounded-xl border border-tp-primary-border bg-tp-note p-3 space-y-2">
+      <div className="text-[11px] font-bold text-tp-primary-text">
         Input Jarak Tanam Aktual
       </div>
       <div className="grid grid-cols-3 gap-2">
         <div>
           <label
             htmlFor={`${idPrefix}-custom-row`}
-            className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] mb-1"
+            className="block text-[10px] font-semibold text-tp-muted mb-1"
           >
             Antar baris (cm)
           </label>
@@ -69,7 +69,7 @@ export const CustomSpacingFields: React.FC<CustomSpacingFieldsProps> = ({
         <div>
           <label
             htmlFor={`${idPrefix}-custom-col`}
-            className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] mb-1"
+            className="block text-[10px] font-semibold text-tp-muted mb-1"
           >
             Dalam baris (cm)
           </label>
@@ -87,7 +87,7 @@ export const CustomSpacingFields: React.FC<CustomSpacingFieldsProps> = ({
         <div>
           <label
             htmlFor={`${idPrefix}-custom-seeds`}
-            className="block text-[10px] font-semibold text-[#57534E] dark:text-[#A4B2A6] mb-1"
+            className="block text-[10px] font-semibold text-tp-muted mb-1"
           >
             Biji / lubang
           </label>
@@ -104,14 +104,14 @@ export const CustomSpacingFields: React.FC<CustomSpacingFieldsProps> = ({
         </div>
       </div>
       {showPopulationSummary && (
-        <p className="text-[11px] text-[#57534E] dark:text-[#A4B2A6] tabular-nums leading-snug">
+        <p className="text-[11px] text-tp-muted tabular-nums leading-snug">
           {result ? (
             <>
-              Estimasi: <strong className="text-[#141815] dark:text-[#F1F5F1]">{result.plantsPerHa.toLocaleString('id-ID')} tan/ha</strong>
+              Estimasi: <strong className="text-tp-ink">{result.plantsPerHa.toLocaleString('id-ID')} tan/ha</strong>
               {areaHa > 0 && (
                 <>
                   {' '}· total petak{' '}
-                  <strong className="text-[#1C5D24] dark:text-[#6EE07E]">
+                  <strong className="text-tp-primary-text">
                     {result.totalPlants.toLocaleString('id-ID')} tanaman
                   </strong>
                 </>

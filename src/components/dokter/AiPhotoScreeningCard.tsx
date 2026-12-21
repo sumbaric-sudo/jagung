@@ -39,11 +39,11 @@ interface AiPhotoScreeningCardProps {
 
 const CONFIDENCE_STYLE: Record<AiPhotoScreeningResult['confidence'], string> = {
   tinggi:
-    'bg-[#EEF5E9] dark:bg-[#142618] border-[#1C5D24]/35 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]',
+    'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text',
   sedang:
-    'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#D97706]/45 dark:border-[#785315] text-[#92400E] dark:text-[#FCD34D]',
+    'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text',
   rendah:
-    'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226]/35 dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]',
+    'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text',
 };
 
 const CATEGORY_LABEL: Record<AiPhotoScreeningResult['primaryCategory'], string> = {
@@ -247,17 +247,17 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
   return (
     <section
       aria-label="Foto dan Skrining Gejala Lapangan"
-      className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 space-y-3"
+      className="bg-tp-surface rounded-2xl border border-tp-border p-4 space-y-3"
     >
       <div className="flex items-start gap-2.5">
-        <div className="w-9 h-9 rounded-xl bg-[#EEF5E9] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] flex items-center justify-center shrink-0">
-          <Sparkles className="w-4 h-4 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
+        <div className="w-9 h-9 rounded-xl bg-tp-primary-soft border border-tp-primary-border flex items-center justify-center shrink-0">
+          <Sparkles className="w-4 h-4 text-tp-primary-text" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-sm font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+          <h3 className="text-sm font-extrabold text-tp-ink leading-snug">
             Foto &amp; Skrining Gejala Lapangan
           </h3>
-          <p className="text-xs text-[#57534E] dark:text-[#A4B2A6] mt-0.5 leading-relaxed">
+          <p className="text-xs text-tp-muted mt-0.5 leading-relaxed">
             Unggah foto untuk skrining awal berbantuan AI sebelum verifikasi sensus.
           </p>
         </div>
@@ -279,18 +279,18 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={compressing}
-          className="w-full min-h-[46px] px-3 py-2.5 rounded-xl border-[1.5px] border-dashed border-[#B45309]/50 dark:border-[#D97706]/50 bg-[#FAFAF7] dark:bg-[#131914] hover:bg-[#FEF3C7]/40 dark:hover:bg-[#1C251E] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center justify-center gap-2 transition-colors"
+          className="w-full min-h-[46px] px-3 py-2.5 rounded-xl border-[1.5px] border-dashed border-tp-accent-border bg-tp-note hover:bg-tp-accent-soft text-xs font-bold text-tp-ink flex items-center justify-center gap-2 transition-colors"
         >
           {compressing ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#B45309]" aria-hidden="true" />
+            <Loader2 className="w-4 h-4 animate-spin text-tp-accent-icon" aria-hidden="true" />
           ) : (
-            <Camera className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24]" aria-hidden="true" />
+            <Camera className="w-4 h-4 text-tp-accent-icon" aria-hidden="true" />
           )}
           <span>{compressing ? 'Memproses foto...' : 'Pilih / Ambil Foto Gejala Jagung'}</span>
         </button>
       ) : (
         <div className="space-y-2.5">
-          <div className="relative rounded-xl overflow-hidden border border-[#D6D2C5] dark:border-[#344438] bg-[#F4F3EE] dark:bg-[#131914]">
+          <div className="relative rounded-xl overflow-hidden border border-tp-border-strong bg-tp-note">
             <img
               src={state.previewDataUrl}
               alt="Pratinjau foto gejala tanaman jagung"
@@ -300,7 +300,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="min-h-[32px] px-2.5 rounded-lg bg-white/95 dark:bg-[#161D17]/95 border border-[#D6D2C5] dark:border-[#344438] text-[11px] font-bold text-[#141815] dark:text-[#F1F5F1] hover:bg-white"
+                className="min-h-[32px] px-2.5 rounded-lg bg-tp-surface/95 border border-tp-border-strong text-[11px] font-bold text-tp-ink hover:bg-tp-surface"
               >
                 Ganti
               </button>
@@ -308,7 +308,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
                 type="button"
                 onClick={onClear}
                 aria-label="Hapus foto skrining AI"
-                className="min-h-[32px] min-w-[32px] rounded-lg bg-white/95 dark:bg-[#161D17]/95 border border-[#D6D2C5] dark:border-[#344438] text-[#9B2226] dark:text-[#FCA5A5] flex items-center justify-center hover:bg-[#FDECEC]"
+                className="min-h-[32px] min-w-[32px] rounded-lg bg-tp-surface/95 border border-tp-border-strong text-tp-danger-text flex items-center justify-center hover:bg-tp-danger-soft"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -321,7 +321,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
             onChange={(e) => onUpdateState({ note: e.target.value })}
             placeholder="Catatan singkat (opsional, cth: daun bawah mulai kuning)"
             maxLength={300}
-            className="w-full min-h-[38px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs text-[#141815] dark:text-[#F1F5F1] placeholder:text-[#78716C] dark:placeholder:text-[#7E8F80]"
+            className="w-full min-h-[38px] px-3 rounded-xl border border-tp-border-strong bg-tp-note text-xs text-tp-ink placeholder:text-tp-muted/80"
           />
 
           <button
@@ -330,7 +330,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
               void handleAnalyze();
             }}
             disabled={state.loading}
-            className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
           >
             {state.loading ? (
               <>
@@ -350,7 +350,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
       {state.error && (
         <div
           role="alert"
-          className="p-2.5 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226]/35 dark:border-[#7F292E] text-xs text-[#9B2226] dark:text-[#FCA5A5] flex items-start gap-2 leading-relaxed"
+          className="p-2.5 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-xs text-tp-danger-text flex items-start gap-2 leading-relaxed"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{state.error}</span>
@@ -358,9 +358,9 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
       )}
 
       {result && (
-        <div className="p-3 rounded-xl bg-[#FAFAF7] dark:bg-[#131914] border border-[#D6D2C5] dark:border-[#344438] space-y-2.5 text-xs">
+        <div className="p-3 rounded-xl bg-tp-note border border-tp-border-strong space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+            <span className="font-extrabold text-tp-ink">
               {CATEGORY_LABEL[result.primaryCategory]}
             </span>
             <span
@@ -370,18 +370,18 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
             </span>
           </div>
 
-          <p className="text-[#141815]/90 dark:text-[#D5DFD6] leading-relaxed">{result.summary}</p>
+          <p className="text-tp-ink/90 leading-relaxed">{result.summary}</p>
 
           {!result.isCornPlant && (
-            <p className="text-[#9B2226] dark:text-[#FCA5A5] font-semibold">
+            <p className="text-tp-danger-text font-semibold">
               Foto belum terlihat jelas sebagai tanaman jagung. {result.photoQualityNote}
             </p>
           )}
 
           {result.observedSigns.length > 0 && (
             <div className="space-y-1">
-              <div className="font-bold text-[#141815] dark:text-[#F1F5F1]">Tanda terlihat:</div>
-              <ul className="list-disc pl-4 space-y-0.5 text-[#57534E] dark:text-[#A4B2A6]">
+              <div className="font-bold text-tp-ink">Tanda terlihat:</div>
+              <ul className="list-disc pl-4 space-y-0.5 text-tp-muted">
                 {result.observedSigns.map((s, idx) => (
                   <li key={idx}>{s}</li>
                 ))}
@@ -390,18 +390,18 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
           )}
 
           {result.differentialCaution && (
-            <p className="text-[#92400E] dark:text-[#FCD34D] bg-[#FEF3C7]/60 dark:bg-[#2B200B] border border-[#D97706]/30 dark:border-[#785315] rounded-lg px-2.5 py-1.5 leading-relaxed">
+            <p className="text-tp-accent-text bg-tp-accent-soft/60 border border-tp-accent-border rounded-lg px-2.5 py-1.5 leading-relaxed">
               <strong>Pembeda:</strong> {result.differentialCaution}
             </p>
           )}
 
           {result.nextStepChecklist.length > 0 && (
             <div className="space-y-1">
-              <div className="font-bold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
+              <div className="font-bold text-tp-ink flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-tp-primary-text" aria-hidden="true" />
                 <span>Cek langsung di lapangan:</span>
               </div>
-              <ul className="list-disc pl-4 space-y-0.5 text-[#57534E] dark:text-[#A4B2A6]">
+              <ul className="list-disc pl-4 space-y-0.5 text-tp-muted">
                 {result.nextStepChecklist.map((step, idx) => (
                   <li key={idx}>{step}</li>
                 ))}
@@ -414,7 +414,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
               <button
                 type="button"
                 onClick={() => onJumpToOpt(matchedOpt.id)}
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#EEF5E9] dark:bg-[#142618] border border-[#1C5D24]/35 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] font-bold flex items-center justify-between gap-2 hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] transition-colors"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-tp-primary-soft border border-tp-primary-border text-tp-primary-text font-bold flex items-center justify-between gap-2 hover:bg-tp-primary-soft-hover transition-colors"
               >
                 <span className="truncate">Buka Kartu: {matchedOpt.name}</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -424,7 +424,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
               <button
                 type="button"
                 onClick={() => onJumpToHara(matchedHara.id)}
-                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#EEF5E9] dark:bg-[#142618] border border-[#1C5D24]/35 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] font-bold flex items-center justify-between gap-2 hover:bg-[#E1ECE0] dark:hover:bg-[#1B3321] transition-colors"
+                className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-tp-primary-soft border border-tp-primary-border text-tp-primary-text font-bold flex items-center justify-between gap-2 hover:bg-tp-primary-soft-hover transition-colors"
               >
                 <span className="truncate">Buka Kartu: {matchedHara.name}</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -433,7 +433,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
             <button
               type="button"
               onClick={() => onProceedValidasi(result, state.note)}
-              className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] font-bold flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-tp-border-strong bg-tp-surface hover:bg-tp-note text-tp-ink font-bold flex items-center justify-center gap-1.5 transition-colors"
             >
               <span>Lanjut Validasi 5 Langkah</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

@@ -41,7 +41,7 @@ import {
 import type { ActiveTab, HarvestLog, UserRole } from './types/agronomy';
 
 export default function App() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, mode, setTheme, setMode } = useTheme();
   const {
     user,
     authReady,
@@ -319,7 +319,9 @@ export default function App() {
         userEmail={user?.email}
         authError={authError}
         theme={theme}
-        onToggleTheme={toggleTheme}
+        mode={mode}
+        onSelectTheme={setTheme}
+        onSelectMode={setMode}
         onClearError={clearAuthError}
         onSignInWithGoogle={() => {
           void signInWithGoogle();
@@ -338,7 +340,9 @@ export default function App() {
         userEmail={user.email || ''}
         config={appLockConfig}
         theme={theme}
-        onToggleTheme={toggleTheme}
+        mode={mode}
+        onSelectTheme={setTheme}
+        onSelectMode={setMode}
         onUnlocked={(updatedConfig) => {
           if (updatedConfig) setAppLockConfig(updatedConfig);
           lastActiveAtMsRef.current = Date.now();
@@ -372,7 +376,9 @@ export default function App() {
           isFirebaseAdmin={isFirebaseAdmin}
           initialCoords={state.userCoords}
           theme={theme}
-          onToggleTheme={toggleTheme}
+          mode={mode}
+          onSelectTheme={setTheme}
+          onSelectMode={setMode}
           onCompleteLocation={completeLocationOnboarding}
           onCreateBlock={(blockInput) => {
             addBlock(blockInput);
@@ -412,7 +418,9 @@ export default function App() {
     isActiveBlockInCloud,
     cloudSyncing,
     theme,
-    onToggleTheme: toggleTheme,
+    mode,
+    onSelectTheme: setTheme,
+    onSelectMode: setMode,
     onChangeRole: handleRequestRoleChange,
     onLockResearcher: lockResearcherSession,
     onLockAppNow: handleLockAppNow,
@@ -444,10 +452,20 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#FAFAF7] dark:bg-[#0E130F] text-[#141815] dark:text-[#F1F5F1] flex flex-col lg:flex-row transition-colors duration-150">
+    <div
+      className={`min-h-dvh bg-tp-canvas text-tp-ink flex transition-colors duration-150 ${
+        theme === 'senja' ? 'flex-col' : 'flex-col lg:flex-row'
+      }`}
+    >
       <SidebarRail {...navProps} />
 
-      <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
+      <div
+        className={`flex-1 min-w-0 flex flex-col ${
+          theme === 'senja'
+            ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-10'
+            : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8'
+        }`}
+      >
         <HeaderBar {...navProps} />
         <OfflineBanner
           isOfflineMode={state.isOffline}
@@ -459,7 +477,7 @@ export default function App() {
           <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
             <div
               role="status"
-              className="rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] px-4 py-3 text-xs sm:text-sm font-semibold text-[#78350F] dark:text-[#FCD34D]"
+              className="rounded-xl bg-tp-accent-soft border border-tp-accent-border px-4 py-3 text-xs sm:text-sm font-semibold text-tp-accent-text"
             >
               Sebagian koleksi cloud mencapai batas pemuatan halaman maksimum. Gunakan filter atau ekspor per periode agar hasil analitik tetap akurat.
             </div>
@@ -470,7 +488,7 @@ export default function App() {
           <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
             <div
               role="alert"
-              className="rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#78350F] dark:text-[#FCD34D]"
+              className="rounded-xl bg-tp-accent-soft border border-tp-accent-border px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-tp-accent-text"
             >
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
@@ -492,7 +510,7 @@ export default function App() {
           <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
             <div
               role="status"
-              className="rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/35 dark:border-[#2C5B35] px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#1C5D24] dark:text-[#6EE07E]"
+              className="rounded-xl bg-tp-primary-soft border border-tp-primary-border px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-tp-primary-text"
             >
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
@@ -502,7 +520,7 @@ export default function App() {
               type="button"
               onClick={() => setProfileSavedNotice('')}
               aria-label="Tutup pemberitahuan profil"
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-[#E1ECE0] dark:hover:bg-[#1D3922] shrink-0"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-tp-primary-soft-hover shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -514,7 +532,7 @@ export default function App() {
         <div className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-3">
           <div
             role="alert"
-            className="rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#9B2226] dark:text-[#FCA5A5]"
+            className="rounded-xl bg-tp-danger-soft border border-tp-danger-border px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-tp-danger-text"
           >
             <div className="flex items-start sm:items-center gap-2 min-w-0">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
@@ -527,7 +545,7 @@ export default function App() {
                 clearAuthError();
               }}
               aria-label="Tutup pemberitahuan galat"
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-red-100 dark:hover:bg-[#421D20] shrink-0"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg hover:bg-tp-danger-soft shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -535,12 +553,16 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6">
+      <main
+        className={`flex-1 w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 ${
+          theme === 'ladang' ? 'max-w-6xl' : 'max-w-7xl'
+        }`}
+      >
         {state.activeTab === 'peneliti' && isFirebaseAdmin && (
           effectiveRole === 'researcher_admin' ? (
             <Suspense
               fallback={
-                <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                <div className="bg-tp-surface rounded-2xl border border-tp-border p-8 text-center text-sm font-semibold text-tp-muted">
                   Memuat dasbor penelitian...
                 </div>
               }
@@ -568,20 +590,20 @@ export default function App() {
               />
             </Suspense>
           ) : (
-            <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] flex items-center justify-center mx-auto">
+            <section className="bg-tp-surface rounded-2xl border border-tp-border p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-tp-primary-soft border border-tp-primary-border text-tp-primary-text flex items-center justify-center mx-auto">
                 <Lock className="w-6 h-6" aria-hidden="true" />
               </div>
-              <h1 className="text-xl font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+              <h1 className="text-xl font-extrabold text-tp-ink">
                 Dasbor Peneliti Dilindungi Password
               </h1>
-              <p className="text-sm text-[#57534E] dark:text-[#A4B2A6]">
+              <p className="text-sm text-tp-muted">
                 Demi kerahasiaan data antar-petani, hanya Peneliti / Owner yang dapat memantau seluruh petak jagung binaan.
               </p>
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
+                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold transition-colors"
               >
                 Masukkan Password Peneliti
               </button>
@@ -590,20 +612,20 @@ export default function App() {
         )}
 
         {state.activeTab !== 'peneliti' && !activeBlock && (
-          <section className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
+          <section className="bg-tp-surface rounded-2xl border border-tp-border p-5 sm:p-8 text-center max-w-lg mx-auto space-y-4">
             {archivedBlocks.length > 0 ? (
-              <div className="w-12 h-12 rounded-2xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-tp-primary-soft border border-tp-primary-border text-tp-primary-text flex items-center justify-center mx-auto">
                 <Archive className="w-6 h-6" aria-hidden="true" />
               </div>
             ) : (
               <BrandEmblem size="lg" className="mx-auto" />
             )}
-            <h1 className="text-xl font-extrabold text-[#141815] dark:text-[#F1F5F1]">
+            <h1 className="text-xl font-extrabold text-tp-ink">
               {archivedBlocks.length > 0
                 ? 'Semua Petak Lahan Sedang Diarsipkan'
                 : 'Belum Ada Petak Lahan Jagung Terdaftar'}
             </h1>
-            <p className="text-sm text-[#57534E] dark:text-[#A4B2A6]">
+            <p className="text-sm text-tp-muted">
               {archivedBlocks.length > 0
                 ? `Anda memiliki ${archivedBlocks.length} petak di arsip. Pulihkan salah satu petak melalui Profil & Data Lahan agar dapat melanjutkan pencatatan.`
                 : isFirebaseAdmin
@@ -618,7 +640,7 @@ export default function App() {
                     setProfileSavedNotice('');
                     setProfileModalOpen(true);
                   }}
-                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold transition-colors"
                 >
                   Kelola &amp; Pulihkan Petak ({archivedBlocks.length})
                 </button>
@@ -626,7 +648,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('peneliti')}
-                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold transition-colors"
                 >
                   Kembali ke Monitoring Riset
                 </button>
@@ -634,7 +656,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={resetLocationOnboarding}
-                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold transition-colors"
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold transition-colors"
                 >
                   Tambah Petak Lahan
                 </button>
@@ -652,6 +674,7 @@ export default function App() {
             fertilizations={state.fertilizations}
             cashbook={state.cashbook}
             diagnostics={state.diagnostics}
+            theme={theme}
             onChangeWeather={setWeatherCondition}
             onRefreshWeatherNow={refreshWeatherNow}
             onSyncLocationAndWeather={syncBlockLocationAndWeather}
@@ -663,7 +686,7 @@ export default function App() {
         {state.activeTab === 'kebun' && activeBlock && (
           <Suspense
             fallback={
-              <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+              <div className="bg-tp-surface rounded-2xl border border-tp-border p-8 text-center text-sm font-semibold text-tp-muted">
                 Memuat modul kebun &amp; pupuk...
               </div>
             }
@@ -689,7 +712,7 @@ export default function App() {
         {state.activeTab === 'dokter' && activeBlock && (
           <Suspense
             fallback={
-              <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+              <div className="bg-tp-surface rounded-2xl border border-tp-border p-8 text-center text-sm font-semibold text-tp-muted">
                 Memuat Dokter Jagung...
               </div>
             }
@@ -710,7 +733,7 @@ export default function App() {
         {state.activeTab === 'panen' && activeBlock && (
           <Suspense
             fallback={
-              <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+              <div className="bg-tp-surface rounded-2xl border border-tp-border p-8 text-center text-sm font-semibold text-tp-muted">
                 Memuat modul panen &amp; kas...
               </div>
             }
@@ -737,14 +760,14 @@ export default function App() {
         )}
       </main>
 
-      <footer className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-4 pb-6 border-t border-[#E5E2D9] dark:border-[#27332A] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#57534E] dark:text-[#A4B2A6]">
+      <footer className="max-w-6xl w-full mx-auto px-3 sm:px-4 lg:px-6 pt-4 pb-6 border-t border-tp-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-tp-muted">
         <div className="flex items-center gap-2.5 text-center sm:text-left">
           <BrandEmblem size="sm" className="hidden sm:flex" />
           <div className="space-y-0.5">
             <div>
-              <strong className="text-[#1C5D24] dark:text-[#6EE07E]">Jagung Pintar</strong> · Budidaya Jagung Presisi · Program Penelitian Agronomi &amp; Pengabdian Masyarakat
+              <strong className="text-tp-primary-text">Jagung Pintar</strong> · Budidaya Jagung Presisi · Program Penelitian Agronomi &amp; Pengabdian Masyarakat
             </div>
-            <div className="font-semibold text-[#141815] dark:text-[#F1F5F1]">
+            <div className="font-semibold text-tp-ink">
               Created and developed by Pebri Adrianto Prasetia
             </div>
           </div>
@@ -755,7 +778,7 @@ export default function App() {
             void refreshFromCloud();
           }}
           disabled={cloudSyncing}
-          className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] font-semibold text-[#141815] dark:text-[#F1F5F1] flex items-center gap-1.5 disabled:opacity-60 transition-colors shrink-0"
+          className="min-h-[40px] px-3 py-1.5 rounded-lg border border-tp-border-strong bg-tp-surface hover:bg-tp-note font-semibold text-tp-ink flex items-center gap-1.5 disabled:opacity-60 transition-colors shrink-0"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`}
@@ -769,6 +792,7 @@ export default function App() {
       <BottomNav
         role={effectiveRole}
         activeTab={state.activeTab}
+        theme={theme}
         onChangeTab={handleTabChange}
         onOpenFabMenu={() => openQuickModal('menu')}
       />
@@ -781,6 +805,7 @@ export default function App() {
           selectedBlockId={activeBlock.id}
           harvests={state.harvests}
           editingHarvest={editingHarvest}
+          theme={theme}
           onClose={() => {
             setQuickModalOpen(false);
             setEditingHarvest(null);

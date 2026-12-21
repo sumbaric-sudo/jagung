@@ -318,16 +318,16 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
   return (
     <section
       aria-label="Rekomendasi Pemupukan Jagung Dual-Mode"
-      className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] overflow-hidden"
+      className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden"
     >
       {/* Header & Polished Symmetrical Mode Switch */}
-      <div className="p-4 sm:p-5 border-b border-[#E5E2D9] dark:border-[#27332A] flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#F4F3EE] dark:bg-[#131914]">
+      <div className="p-4 sm:p-5 border-b border-tp-border flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-tp-note">
         <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-[#1C5D24] dark:text-[#6EE07E]">
+          <div className="flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-tp-primary-text">
             <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Rekomendasi Pemupukan Jagung Dual-Mode (Balitsereal)</span>
           </div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#141815] dark:text-[#F1F5F1] leading-snug">
+          <h2 className="text-lg sm:text-xl font-extrabold text-tp-ink leading-snug">
             {advisoryMode === 'sederhana'
               ? 'Panduan Pupuk & Jadwal Tabur Petani'
               : 'Mode Pakar — Kalibrasi BWD, PUTK & Gerbang Cuaca Presisi'}
@@ -337,7 +337,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
         <div
           role="group"
           aria-label="Mode Rekomendasi Pupuk Jagung"
-          className="grid grid-cols-2 w-full sm:w-auto sm:inline-grid sm:min-w-[300px] bg-white dark:bg-[#161D17] border border-[#D6D2C5] dark:border-[#344438] rounded-xl p-1 gap-1 shrink-0"
+          className="grid grid-cols-2 w-full sm:w-auto sm:inline-grid sm:min-w-[300px] bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1 shrink-0"
         >
           <button
             type="button"
@@ -348,8 +348,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             aria-pressed={advisoryMode === 'sederhana'}
             className={`min-h-[44px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors ${
               advisoryMode === 'sederhana'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white shadow-xs'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                ? 'bg-tp-primary text-white shadow-xs'
+                : 'text-tp-muted hover:bg-tp-note'
             }`}
           >
             <Leaf className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -364,8 +364,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             aria-pressed={advisoryMode === 'pakar'}
             className={`min-h-[44px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors ${
               advisoryMode === 'pakar'
-                ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white shadow-xs'
-                : 'text-[#57534E] dark:text-[#A4B2A6] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E]'
+                ? 'bg-tp-primary text-white shadow-xs'
+                : 'text-tp-muted hover:bg-tp-note'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -392,7 +392,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
               <div>
-                <label htmlFor="dm-soil" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="dm-soil" className="block text-xs font-bold text-tp-ink mb-1">
                   Tipe Lahan Jagung
                 </label>
                 <select
@@ -406,7 +406,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       setSimpleSoil(e.target.value as SimpleSoilKind);
                     }
                   }}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                 >
                   <option value="mineral_subur">Mineral Subur / Irigasi (S1)</option>
                   <option value="kering_masam">Lahan Kering Masam / PMK (S2)</option>
@@ -434,7 +434,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               </div>
 
               <div>
-                <label htmlFor="dm-spacing" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="dm-spacing" className="block text-xs font-bold text-tp-ink mb-1">
                   Jarak Tanam
                 </label>
                 <select
@@ -448,7 +448,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       setSimpleSpacing(e.target.value as PlantingSpacingId);
                     }
                   }}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                 >
                   {Object.values(PLANTING_SPACING_PRESETS).map((sp) => (
                     <option key={sp.id} value={sp.id}>
@@ -499,7 +499,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               </div>
 
               <div>
-                <label htmlFor="dm-area" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="dm-area" className="block text-xs font-bold text-tp-ink mb-1">
                   Luas Petak (ha)
                 </label>
                 <input
@@ -512,22 +512,22 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                   onChange={(e) =>
                     setSimpleAreaHa(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                   }
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-bold tabular-nums text-tp-ink"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
-                <div className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">Pilihan Pupuk yang Dipakai</div>
+              <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-2.5">
+                <div className="text-xs font-bold text-tp-ink">Pilihan Pupuk yang Dipakai</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setSimpleScheme('tunggal')}
                     className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border transition-colors text-center ${
                       simpleScheme === 'tunggal'
-                        ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white border-[#1C5D24] dark:border-[#237A30]'
-                        : 'bg-white dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438]'
+                        ? 'bg-tp-primary text-white border-tp-primary'
+                        : 'bg-tp-surface text-tp-ink border-tp-border-strong'
                     }`}
                   >
                     Pupuk Tunggal (Urea + SP-36 + KCl)
@@ -537,8 +537,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                     onClick={() => setSimpleScheme('majemuk')}
                     className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border transition-colors text-center ${
                       simpleScheme === 'majemuk'
-                        ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white border-[#1C5D24] dark:border-[#237A30]'
-                        : 'bg-white dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438]'
+                        ? 'bg-tp-primary text-white border-tp-primary'
+                        : 'bg-tp-surface text-tp-ink border-tp-border-strong'
                     }`}
                   >
                     Pupuk NPK + Tambahan Urea/KCl
@@ -558,7 +558,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                         }
                       }}
                       aria-label="Pilih formula NPK majemuk"
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-xs sm:text-sm font-semibold text-tp-ink"
                     >
                       {Object.values(COMPOUND_FORMULA_SPECS).map((cf) => (
                         <option key={cf.id} value={cf.id}>
@@ -568,31 +568,31 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input komposisi NPK manual)...</option>
                     </select>
                     {simpleCustomNpk && (
-                      <div className="rounded-lg border border-[#1C5D24]/25 bg-white dark:bg-[#161D17] p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
+                      <div className="rounded-lg border border-tp-primary-border bg-tp-surface p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
                         <input
                           type="text"
                           placeholder="Nama NPK kios (mis. NPK 12-12-17)"
                           value={simpleCustomNpkName}
                           onChange={(e) => setSimpleCustomNpkName(e.target.value)}
-                          className="col-span-2 sm:col-span-4 min-h-[36px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                          className="col-span-2 sm:col-span-4 min-h-[36px] px-2.5 rounded-md border border-tp-border-strong bg-tp-note text-xs font-semibold text-tp-ink"
                         />
-                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <label className="font-semibold text-tp-muted">
                           N (%)
-                          <input type="text" inputMode="decimal" value={simpleCustomN} onChange={(e) => setSimpleCustomN(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={simpleCustomN} onChange={(e) => setSimpleCustomN(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-tp-border-strong bg-tp-note text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
-                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <label className="font-semibold text-tp-muted">
                           P₂O₅ (%)
-                          <input type="text" inputMode="decimal" value={simpleCustomP} onChange={(e) => setSimpleCustomP(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={simpleCustomP} onChange={(e) => setSimpleCustomP(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-tp-border-strong bg-tp-note text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
-                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <label className="font-semibold text-tp-muted">
                           K₂O (%)
-                          <input type="text" inputMode="decimal" value={simpleCustomK} onChange={(e) => setSimpleCustomK(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={simpleCustomK} onChange={(e) => setSimpleCustomK(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-tp-border-strong bg-tp-note text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
-                        <label className="font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                        <label className="font-semibold text-tp-muted">
                           Sak (kg)
-                          <input type="text" inputMode="decimal" value={simpleCustomSackKg} onChange={(e) => setSimpleCustomSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]" />
+                          <input type="text" inputMode="decimal" value={simpleCustomSackKg} onChange={(e) => setSimpleCustomSackKg(sanitizeNumericInput(e.target.value, { allowDecimal: true }))} className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-tp-border-strong bg-tp-note text-xs font-bold tabular-nums text-tp-ink" />
                         </label>
-                        <p className="col-span-2 sm:col-span-4 text-[11px] text-[#57534E] dark:text-[#A4B2A6]">
+                        <p className="col-span-2 sm:col-span-4 text-[11px] text-tp-muted">
                           Tercatat: <strong>{simpleCustomNpkName || 'NPK Kustom'}</strong> ({clampCustomNutrientPct(parseNumericOr(simpleCustomN, 0))}-{clampCustomNutrientPct(parseNumericOr(simpleCustomP, 0))}-{clampCustomNutrientPct(parseNumericOr(simpleCustomK, 0))}, {parseNumericOr(simpleCustomSackKg, 50)} kg/sak). Untuk hitung konversi sak akurat gunakan tab <strong>Konversi Kios</strong>.
                         </p>
                       </div>
@@ -601,8 +601,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                     <div
                       className={`p-3 rounded-lg border text-xs space-y-1 ${
                         selectedCompoundSpec.subsidyStatus === 'SUBSIDI'
-                          ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/30 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
-                          : 'bg-[#FEF3C7]/80 dark:bg-[#2B200B] border-[#B45309]/40 dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
+                          ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                          : 'bg-tp-accent-soft/80 border-tp-accent-border text-tp-accent-text'
                       }`}
                     >
                       <div className="font-extrabold flex flex-wrap items-center justify-between gap-2">
@@ -611,7 +611,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                           {selectedCompoundSpec.granuleColor} · {selectedCompoundSpec.sackWeightKg} kg/sak
                         </span>
                       </div>
-                      <p className="leading-relaxed text-[#141815] dark:text-[#D5DFD6]">
+                      <p className="leading-relaxed text-tp-ink">
                         {selectedCompoundSpec.subsidyNote}
                       </p>
                     </div>
@@ -619,19 +619,19 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 )}
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
-                <label className="flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
+              <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-2.5">
+                <label className="flex items-center gap-2.5 cursor-pointer text-xs sm:text-sm font-bold text-tp-ink">
                   <input
                     type="checkbox"
                     checked={simpleHasManure}
                     onChange={(e) => setSimpleHasManure(e.target.checked)}
-                    className="w-4 h-4 accent-[#1C5D24]"
+                    className="w-4 h-4 accent-tp-primary"
                   />
                   <span>Memakai Pupuk Kandang / Kompos Matang Saat Olah Tanah</span>
                 </label>
                 {simpleHasManure && (
                   <div className="flex items-center gap-3">
-                    <label htmlFor="dm-manure" className="text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                    <label htmlFor="dm-manure" className="text-xs font-semibold text-tp-muted">
                       Dosis kompos (ton/ha):
                     </label>
                     <input
@@ -646,11 +646,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                           sanitizeNumericInput(e.target.value, { allowDecimal: true })
                         )
                       }
-                      className="w-24 min-h-[40px] px-2.5 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                      className="w-24 min-h-[40px] px-2.5 rounded-lg border border-tp-border-strong bg-tp-surface text-sm font-bold tabular-nums text-tp-ink"
                     />
                   </div>
                 )}
-                <p className="text-xs text-[#57534E] dark:text-[#A4B2A6]">
+                <p className="text-xs text-tp-muted">
                   Pupuk kandang/kompos matang membantu menghemat Urea, SP-36, dan KCl sekaligus membuat tanah lebih gembur dan subur.
                 </p>
               </div>
@@ -658,33 +658,33 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
 
             {/* Summary KPIs */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
-              <div className="p-4 rounded-xl bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35]">
-                <div className="text-xs font-bold text-[#1C5D24] dark:text-[#6EE07E]">Perkiraan Hasil Pipilan Kering</div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#1C5D24] dark:text-[#6EE07E] tabular-nums mt-1 break-words">
+              <div className="p-4 rounded-xl bg-tp-primary-soft border border-tp-primary-border">
+                <div className="text-xs font-bold text-tp-primary-text">Perkiraan Hasil Pipilan Kering</div>
+                <div className="text-xl sm:text-2xl font-extrabold text-tp-primary-text tabular-nums mt-1 break-words">
                   {simplePlan.targetYieldTonHa.toFixed(1)} ton/ha
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A]">
-                <div className="text-xs font-bold text-[#57534E] dark:text-[#A4B2A6]">Perkiraan Jumlah Batang</div>
-                <div className="text-xl sm:text-2xl font-extrabold text-[#141815] dark:text-[#F1F5F1] tabular-nums mt-1 break-words">
+              <div className="p-4 rounded-xl bg-tp-note border border-tp-border">
+                <div className="text-xs font-bold text-tp-muted">Perkiraan Jumlah Batang</div>
+                <div className="text-xl sm:text-2xl font-extrabold text-tp-ink tabular-nums mt-1 break-words">
                   {simplePlan.populationTotal.toLocaleString('id-ID')} batang
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-[#FEF3C7]/70 dark:bg-[#2B200B] border border-[#B45309]/35 dark:border-[#785315]">
-                <div className="text-xs font-bold text-[#78350F] dark:text-[#FCD34D]">Jadwal Tabur Pupuk</div>
-                <div className="text-sm font-extrabold text-[#78350F] dark:text-[#FCD34D] mt-1 break-words">
+              <div className="p-4 rounded-xl bg-tp-accent-soft/70 border border-tp-accent-border">
+                <div className="text-xs font-bold text-tp-accent-text">Jadwal Tabur Pupuk</div>
+                <div className="text-sm font-extrabold text-tp-accent-text mt-1 break-words">
                   {simplePlan.splitBadge}
                 </div>
               </div>
             </div>
 
             {/* Collapsible Split Schedule & Season Totals Table */}
-            <div className="border border-[#E5E2D9] dark:border-[#27332A] rounded-xl overflow-hidden">
+            <div className="border border-tp-border rounded-xl overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowSimpleDoseTable((v) => !v)}
                 aria-expanded={showSimpleDoseTable}
-                className="w-full px-4 py-3 bg-[#F4F3EE] dark:bg-[#131914] hover:bg-[#EAE7DE] dark:hover:bg-[#1C251E] flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1] transition-colors text-left"
+                className="w-full px-4 py-3 bg-tp-note hover:bg-tp-note-hover flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-tp-ink transition-colors text-left"
               >
                 <span>Tabel Dosis &amp; Panduan Lapangan</span>
                 {showSimpleDoseTable ? (
@@ -695,18 +695,18 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               </button>
 
               {showSimpleDoseTable && (
-                <div className="p-3 sm:p-4 border-t border-[#E5E2D9] dark:border-[#27332A] space-y-2 bg-white dark:bg-[#161D17]">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#57534E] dark:text-[#A4B2A6] xl:hidden">
+                <div className="p-3 sm:p-4 border-t border-tp-border space-y-2 bg-tp-surface">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-tp-muted xl:hidden">
                     <span>Geser tabel ke samping untuk melihat dosis &amp; panduan lapang</span>
                   </div>
-                  <div className="overflow-x-auto border border-[#E5E2D9] dark:border-[#27332A] rounded-xl">
+                  <div className="overflow-x-auto border border-tp-border rounded-xl">
                     <table
                       className={`w-full ${
                         simpleScheme === 'majemuk' ? 'min-w-[880px] xl:min-w-0' : 'min-w-[820px] xl:min-w-0'
                       } text-left border-collapse text-xs sm:text-sm`}
                     >
                       <thead>
-                        <tr className="bg-[#F4F3EE] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] text-[10px] sm:text-[11px] font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
+                        <tr className="bg-tp-note border-b border-tp-border text-[10px] sm:text-[11px] font-bold text-tp-muted uppercase">
                           <th className="px-2.5 py-2.5 min-w-[115px] max-w-[155px]">Tahap Aplikasi</th>
                           {simpleScheme === 'majemuk' && (
                             <th className="px-1.5 py-2.5 text-right whitespace-nowrap w-[58px]">NPK</th>
@@ -717,12 +717,12 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                           <th className="px-1.5 py-2.5 text-right whitespace-nowrap w-[62px]">Dolomit</th>
                           <th className="px-1.5 py-2.5 text-right whitespace-nowrap w-[60px]">ZnSO₄</th>
                           <th className="px-2.5 py-2.5 min-w-[185px]">Panduan Lapang</th>
-                          <th className="px-2.5 py-2.5 min-w-[165px] w-[180px] border-l border-[#E5E2D9] dark:border-[#27332A]">
+                          <th className="px-2.5 py-2.5 min-w-[165px] w-[180px] border-l border-tp-border">
                             Total Musim &amp; Sak
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A] text-[#141815] dark:text-[#F1F5F1]">
+                      <tbody className="divide-y divide-tp-border text-tp-ink">
                         {simplePlan.stages.map((st, idx) => {
                           const quickStageItems: Array<{ label: string; type: FertilizerType; kg: number }> = [
                             ...(simpleScheme === 'majemuk' && st.npkKgBlock > 0
@@ -741,15 +741,15 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                             ...(st.znso4KgBlock > 0 ? [{ label: 'ZnSO₄', type: 'ZNSO4' as const, kg: st.znso4KgBlock }] : []),
                           ];
                           return (
-                            <tr key={st.stageTitle} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E] align-top">
-                              <td className="px-2.5 py-2.5 font-bold text-[#141815] dark:text-[#F1F5F1] min-w-[115px] max-w-[155px]">
+                            <tr key={st.stageTitle} className="hover:bg-tp-note align-top">
+                              <td className="px-2.5 py-2.5 font-bold text-tp-ink min-w-[115px] max-w-[155px]">
                                 <div>{st.stageTitle}</div>
-                                <div className="text-[11px] font-semibold text-[#1C5D24] dark:text-[#6EE07E] mt-0.5">
+                                <div className="text-[11px] font-semibold text-tp-primary-text mt-0.5">
                                   {st.hstWindow}
                                 </div>
                               </td>
                               {simpleScheme === 'majemuk' && (
-                                <td className="px-1.5 py-2.5 text-right font-bold tabular-nums whitespace-nowrap text-[#1C5D24] dark:text-[#6EE07E]">
+                                <td className="px-1.5 py-2.5 text-right font-bold tabular-nums whitespace-nowrap text-tp-primary-text">
                                   {st.npkKgBlock} kg
                                 </td>
                               )}
@@ -768,8 +768,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                               <td className="px-1.5 py-2.5 text-right tabular-nums whitespace-nowrap">
                                 {st.znso4KgBlock} kg
                               </td>
-                              <td className="px-2.5 py-2.5 min-w-[185px] text-xs text-[#57534E] dark:text-[#A4B2A6] space-y-2">
-                                <p className="leading-relaxed text-[#141815]/90 dark:text-[#D5DFD6]">
+                              <td className="px-2.5 py-2.5 min-w-[185px] text-xs text-tp-muted space-y-2">
+                                <p className="leading-relaxed text-tp-ink/90">
                                   {st.notes}
                                 </p>
                                 {onQuickLogFertilizer && quickStageItems.length > 0 && (
@@ -786,7 +786,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                                             sourceNote: `Dari Mode Sederhana: ${st.stageTitle}`,
                                           })
                                         }
-                                        className="min-h-[30px] px-2 py-1 rounded-lg bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] whitespace-nowrap transition-colors tabular-nums"
+                                        className="min-h-[30px] px-2 py-1 rounded-lg bg-tp-primary-soft border border-tp-primary-border hover:bg-tp-primary hover:text-white text-[11px] font-bold text-tp-primary-text whitespace-nowrap transition-colors tabular-nums"
                                       >
                                         Catat {qi.label} ({qi.kg} kg)
                                       </button>
@@ -797,18 +797,18 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                               {idx === 0 && (
                                 <td
                                   rowSpan={simplePlan.stages.length}
-                                  className="px-2.5 py-2.5 min-w-[165px] w-[180px] align-top border-l border-[#E5E2D9] dark:border-[#27332A] bg-[#FAFAF7] dark:bg-[#131914]"
+                                  className="px-2.5 py-2.5 min-w-[165px] w-[180px] align-top border-l border-tp-border bg-tp-note"
                                 >
                                   <div className="space-y-1.5">
                                     {simplePlan.sackSummary.map((s) => (
                                       <div
                                         key={s.label}
-                                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#161D17] border border-[#E5E2D9] dark:border-[#27332A] text-[11px] leading-snug tabular-nums"
+                                        className="px-2.5 py-1.5 rounded-lg bg-tp-surface border border-tp-border text-[11px] leading-snug tabular-nums"
                                       >
-                                        <div className="font-bold text-[#141815] dark:text-[#F1F5F1]">
+                                        <div className="font-bold text-tp-ink">
                                           {s.label}
                                         </div>
-                                        <div className="font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                                        <div className="font-extrabold text-tp-primary-text">
                                           {s.kg} kg ({s.sacks} sak @{s.sackKg} kg)
                                         </div>
                                       </div>
@@ -827,7 +827,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             </div>
 
             {simplePlan.notes.length > 0 && (
-              <ul className="space-y-1 text-xs text-[#57534E] dark:text-[#A4B2A6] list-disc list-inside">
+              <ul className="space-y-1 text-xs text-tp-muted list-disc list-inside">
                 {simplePlan.notes.map((n, i) => (
                   <li key={i}>{n}</li>
                 ))}
@@ -835,11 +835,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             )}
 
             {/* Collapsible Corn Growth Stages Table */}
-            <div className="border border-[#E5E2D9] dark:border-[#27332A] rounded-xl overflow-hidden">
+            <div className="border border-tp-border rounded-xl overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowStageRef((v) => !v)}
-                className="w-full px-4 py-3 bg-[#F4F3EE] dark:bg-[#131914] hover:bg-[#EAE7DE] dark:hover:bg-[#1C251E] flex items-center justify-between text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1] transition-colors"
+                className="w-full px-4 py-3 bg-tp-note hover:bg-tp-note-hover flex items-center justify-between text-xs sm:text-sm font-bold text-tp-ink transition-colors"
               >
                 <span>Tabel Referensi Fase Pertumbuhan Jagung (0–115 HST)</span>
                 {showStageRef ? (
@@ -849,25 +849,25 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 )}
               </button>
               {showStageRef && (
-                <div className="overflow-x-auto border-t border-[#E5E2D9] dark:border-[#27332A]">
+                <div className="overflow-x-auto border-t border-tp-border">
                   <table className="w-full min-w-[640px] text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-[#FAFAF7] dark:bg-[#131914] border-b border-[#E5E2D9] dark:border-[#27332A] font-bold text-[#57534E] dark:text-[#A4B2A6] uppercase">
+                      <tr className="bg-tp-note border-b border-tp-border font-bold text-tp-muted uppercase">
                         <th className="px-4 py-2.5">Rentang HST</th>
                         <th className="px-4 py-2.5">Fase</th>
                         <th className="px-4 py-2.5">Fokus Fisiologis</th>
                         <th className="px-4 py-2.5">Prioritas Hara &amp; Air</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E2D9] dark:divide-[#27332A]">
+                    <tbody className="divide-y divide-tp-border">
                       {CORN_GROWTH_STAGE_STANDARDS.map((row) => (
                         <tr key={row.phase}>
-                          <td className="px-4 py-2.5 font-bold text-[#1C5D24] dark:text-[#6EE07E] whitespace-nowrap">
+                          <td className="px-4 py-2.5 font-bold text-tp-primary-text whitespace-nowrap">
                             {row.hstRange}
                           </td>
-                          <td className="px-4 py-2.5 font-semibold text-[#141815] dark:text-[#F1F5F1]">{row.stageName}</td>
-                          <td className="px-4 py-2.5 text-[#57534E] dark:text-[#A4B2A6]">{row.physiologicalFocus}</td>
-                          <td className="px-4 py-2.5 text-[#141815] dark:text-[#D5DFD6]">{row.nutrientPriority}</td>
+                          <td className="px-4 py-2.5 font-semibold text-tp-ink">{row.stageName}</td>
+                          <td className="px-4 py-2.5 text-tp-muted">{row.physiologicalFocus}</td>
+                          <td className="px-4 py-2.5 text-tp-ink">{row.nutrientPriority}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -879,8 +879,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
         ) : (
           <>
             {/* Mode Pakar Controls */}
-            <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-3">
-              <div className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+            <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-3">
+              <div className="text-xs font-bold text-tp-ink">
                 Benchmark Petak Percontohan Jagung (Balitsereal)
               </div>
               <div className="flex flex-wrap gap-2">
@@ -891,8 +891,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                     onClick={() => handleSelectPilot(pb.code)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
                       pilotCode === pb.code
-                        ? 'bg-[#1C5D24] dark:bg-[#237A30] text-white border-[#1C5D24] dark:border-[#237A30]'
-                        : 'bg-white dark:bg-[#161D17] text-[#141815] dark:text-[#F1F5F1] border-[#D6D2C5] dark:border-[#344438] hover:bg-[#FAFAF7] dark:hover:bg-[#1C251E]'
+                        ? 'bg-tp-primary text-white border-tp-primary'
+                        : 'bg-tp-surface text-tp-ink border-tp-border-strong hover:bg-tp-note'
                     }`}
                   >
                     {pb.code} · {pb.variety} ({pb.typology})
@@ -915,7 +915,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 [&>div]:min-w-0">
               <div>
-                <label htmlFor="ex-slope" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="ex-slope" className="block text-xs font-bold text-tp-ink mb-1">
                   Tipologi Lahan
                 </label>
                 <select
@@ -929,7 +929,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       setExpertSlopeKind(e.target.value as ExpertSlopeKind);
                     }
                   }}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                 >
                   <option value="datar_irigasi">Datar Irigasi (S1)</option>
                   <option value="kering_tadah_hujan">Kering Tadah Hujan / PMK (S2)</option>
@@ -956,7 +956,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 )}
               </div>
               <div>
-                <label htmlFor="ex-p-src" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="ex-p-src" className="block text-xs font-bold text-tp-ink mb-1">
                   Sumber Fosfat Dasar
                 </label>
                 <select
@@ -970,36 +970,36 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       setExpertPhosphate(e.target.value as 'SP36' | 'TSP');
                     }
                   }}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-semibold text-tp-ink"
                 >
                   <option value="SP36">SP-36 (36% P₂O₅)</option>
                   <option value="TSP">TSP (46% P₂O₅)</option>
                   <option value={CUSTOM_OPTION_VALUE}>Lainnya (Input pupuk P manual)...</option>
                 </select>
                 {exCustomP && (
-                  <div className="mt-2 rounded-xl border border-[#1C5D24]/25 bg-[#F4F3EE] dark:bg-[#131914] p-2.5 grid grid-cols-2 gap-2 text-[10px]">
+                  <div className="mt-2 rounded-xl border border-tp-primary-border bg-tp-note p-2.5 grid grid-cols-2 gap-2 text-[10px]">
                     <input
                       type="text"
                       placeholder="Nama pupuk fosfat (mis. RP / SP-26)"
                       value={exCustomPName}
                       onChange={(e) => setExCustomPName(e.target.value)}
-                      className="col-span-2 min-h-[36px] px-2.5 rounded-md border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                      className="col-span-2 min-h-[36px] px-2.5 rounded-md border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
                     />
-                    <label className="col-span-2 font-semibold text-[#57534E] dark:text-[#A4B2A6]">
+                    <label className="col-span-2 font-semibold text-tp-muted">
                       Kadar P₂O₅ (%)
                       <input
                         type="text"
                         inputMode="decimal"
                         value={exCustomPPct}
                         onChange={(e) => setExCustomPPct(sanitizeNumericInput(e.target.value, { allowDecimal: true }))}
-                        className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                        className="mt-0.5 w-full min-h-[34px] px-2 rounded border border-tp-border-strong bg-tp-surface text-xs font-bold tabular-nums text-tp-ink"
                       />
                     </label>
                   </div>
                 )}
               </div>
               <div>
-                <label htmlFor="ex-area" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="ex-area" className="block text-xs font-bold text-tp-ink mb-1">
                   Luas Petak (ha) &amp; Benih
                 </label>
                 <div className="flex gap-2">
@@ -1013,7 +1013,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                     onChange={(e) =>
                       setExpertAreaHa(sanitizeNumericInput(e.target.value, { allowDecimal: true }))
                     }
-                    className="w-24 min-h-[48px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-24 min-h-[48px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-sm font-bold tabular-nums text-tp-ink"
                   />
                   <select
                     value={exCustomSeed ? CUSTOM_OPTION_VALUE : expertSeedStatus}
@@ -1026,7 +1026,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       }
                     }}
                     aria-label="Status benih"
-                    className="flex-1 min-w-0 min-h-[48px] px-2.5 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                    className="flex-1 min-w-0 min-h-[48px] px-2.5 rounded-xl border border-tp-border-strong bg-tp-surface text-xs font-semibold text-tp-ink"
                   >
                     <option value="certified">Benih Sertifikat</option>
                     <option value="non_certified">Turunan (75%)</option>
@@ -1052,11 +1052,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             </div>
 
             {/* BWD + PUTK Calibration Controls */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A]">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-tp-note border border-tp-border">
               <div>
-                <div className="flex items-center justify-between text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <div className="flex items-center justify-between text-xs font-bold text-tp-ink mb-1">
                   <label htmlFor="ex-bwd">Skor BWD Daun Jagung</label>
-                  <span className="font-mono text-[#1C5D24] dark:text-[#6EE07E]">{expertBwd.toFixed(1)}</span>
+                  <span className="font-mono text-tp-primary-text">{expertBwd.toFixed(1)}</span>
                 </div>
                 <input
                   id="ex-bwd"
@@ -1066,9 +1066,9 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                   step={0.1}
                   value={expertBwd}
                   onChange={(e) => setExpertBwd(Number(e.target.value))}
-                  className="w-full accent-[#1C5D24]"
+                  className="w-full accent-tp-primary"
                 />
-                <div className="flex justify-between text-[10px] text-[#57534E] dark:text-[#A4B2A6]">
+                <div className="flex justify-between text-[10px] text-tp-muted">
                   <span>2,0 (Kuning)</span>
                   <span>3,5–4,4 (Ideal)</span>
                   <span>5,0 (Pekat)</span>
@@ -1076,9 +1076,9 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               </div>
 
               <div>
-                <div className="flex items-center justify-between text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <div className="flex items-center justify-between text-xs font-bold text-tp-ink mb-1">
                   <label htmlFor="ex-ph">pH Tanah (PUTK)</label>
-                  <span className="font-mono text-[#1C5D24] dark:text-[#6EE07E]">{expertPh.toFixed(1)}</span>
+                  <span className="font-mono text-tp-primary-text">{expertPh.toFixed(1)}</span>
                 </div>
                 <input
                   id="ex-ph"
@@ -1088,9 +1088,9 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                   step={0.1}
                   value={expertPh}
                   onChange={(e) => setExpertPh(Number(e.target.value))}
-                  className="w-full accent-[#1C5D24]"
+                  className="w-full accent-tp-primary"
                 />
-                <div className="flex justify-between text-[10px] text-[#57534E] dark:text-[#A4B2A6]">
+                <div className="flex justify-between text-[10px] text-tp-muted">
                   <span>4,0 Masam</span>
                   <span>5,5–6,5 Ideal</span>
                   <span>7,5 Basa</span>
@@ -1098,7 +1098,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               </div>
 
               <div>
-                <label htmlFor="ex-putk-p" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="ex-putk-p" className="block text-xs font-bold text-tp-ink mb-1">
                   Status Fosfor Tanah (PUTK)
                 </label>
                 <select
@@ -1112,7 +1112,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       setExpertPutkP(e.target.value as PutkStatus);
                     }
                   }}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-xs sm:text-sm font-semibold text-tp-ink"
                 >
                   <option value="rendah">Rendah (+20% P)</option>
                   <option value="sedang">Sedang (Standar)</option>
@@ -1138,7 +1138,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
               </div>
 
               <div>
-                <label htmlFor="ex-putk-k" className="block text-xs font-bold text-[#141815] dark:text-[#F1F5F1] mb-1">
+                <label htmlFor="ex-putk-k" className="block text-xs font-bold text-tp-ink mb-1">
                   Status Kalium Tanah (PUTK)
                 </label>
                 <select
@@ -1152,7 +1152,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       setExpertPutkK(e.target.value as PutkStatus);
                     }
                   }}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-xs sm:text-sm font-semibold text-[#141815] dark:text-[#F1F5F1]"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-tp-border-strong bg-tp-surface text-xs sm:text-sm font-semibold text-tp-ink"
                 >
                   <option value="rendah">Rendah (+25% K)</option>
                   <option value="sedang">Sedang (Standar)</option>
@@ -1180,21 +1180,21 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
 
             {/* Weather & Manure Guard Toggles */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-white dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2">
-                <div className="text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+              <div className="p-4 rounded-xl bg-tp-surface border border-tp-border space-y-2">
+                <div className="text-xs font-bold text-tp-ink">
                   Simulasi Gerbang Cuaca &amp; Pencucian Hara
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs font-semibold">
-                  <label className="flex items-center gap-2 cursor-pointer text-[#141815] dark:text-[#F1F5F1]">
+                  <label className="flex items-center gap-2 cursor-pointer text-tp-ink">
                     <input
                       type="checkbox"
                       checked={weatherGuard}
                       onChange={(e) => setWeatherGuard(e.target.checked)}
-                      className="w-4 h-4 accent-[#1C5D24]"
+                      className="w-4 h-4 accent-tp-primary"
                     />
                     <span>Aktifkan Weather Gatekeeper</span>
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer text-[#9B2226] dark:text-[#FCA5A5]">
+                  <label className="flex items-center gap-2 cursor-pointer text-tp-danger-text">
                     <input
                       type="checkbox"
                       checked={heavyRain}
@@ -1202,11 +1202,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                         setHeavyRain(e.target.checked);
                         if (e.target.checked) setDrought(false);
                       }}
-                      className="w-4 h-4 accent-[#9B2226]"
+                      className="w-4 h-4 accent-tp-danger"
                     />
                     <span>Hujan Lebat &gt;120 mm</span>
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer text-[#B45309] dark:text-[#FBBF24]">
+                  <label className="flex items-center gap-2 cursor-pointer text-tp-accent-icon">
                     <input
                       type="checkbox"
                       checked={drought}
@@ -1214,20 +1214,20 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                         setDrought(e.target.checked);
                         if (e.target.checked) setHeavyRain(false);
                       }}
-                      className="w-4 h-4 accent-[#B45309]"
+                      className="w-4 h-4 accent-tp-accent"
                     />
                     <span>Kekeringan &gt;10 hari</span>
                   </label>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-white dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[#141815] dark:text-[#F1F5F1]">
+              <div className="p-4 rounded-xl bg-tp-surface border border-tp-border space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-tp-ink">
                   <input
                     type="checkbox"
                     checked={expertManure}
                     onChange={(e) => setExpertManure(e.target.checked)}
-                    className="w-4 h-4 accent-[#1C5D24]"
+                    className="w-4 h-4 accent-tp-primary"
                   />
                   <span>Kredit Mulsa Jerami / Pupuk Kandang (ton/ha)</span>
                 </label>
@@ -1244,25 +1244,25 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                         sanitizeNumericInput(e.target.value, { allowDecimal: true })
                       )
                     }
-                    className="w-28 min-h-[40px] px-3 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] text-sm font-bold tabular-nums text-[#141815] dark:text-[#F1F5F1]"
+                    className="w-28 min-h-[40px] px-3 rounded-lg border border-tp-border-strong bg-tp-surface text-sm font-bold tabular-nums text-tp-ink"
                   />
                 )}
               </div>
             </div>
 
             {/* Evidence Checklist */}
-            <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
+            <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs sm:text-sm font-bold text-[#141815] dark:text-[#F1F5F1]">
+                <span className="text-xs sm:text-sm font-bold text-tp-ink">
                   Checklist Kelengkapan Bukti Lapangan
                 </span>
                 <span
                   className={`text-xs font-extrabold px-2.5 py-1 rounded-lg ${
                     expertPlan.evidenceTier === 'TERVALIDASI_PRESISI'
-                      ? 'bg-[#EEF4EA] dark:bg-[#142618] text-[#1C5D24] dark:text-[#6EE07E]'
+                      ? 'bg-tp-primary-soft text-tp-primary-text'
                       : expertPlan.evidenceTier === 'PERLU_VALIDASI'
-                        ? 'bg-[#FEF3C7] dark:bg-[#2B200B] text-[#78350F] dark:text-[#FCD34D]'
-                        : 'bg-[#FDECEC] dark:bg-[#2E1517] text-[#9B2226] dark:text-[#FCA5A5]'
+                        ? 'bg-tp-accent-soft text-tp-accent-text'
+                        : 'bg-tp-danger-soft text-tp-danger-text'
                   }`}
                 >
                   {expertPlan.confidenceLabel}
@@ -1276,15 +1276,15 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                       key={ev.id}
                       className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs transition-colors ${
                         checked
-                          ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/40 dark:border-[#2C5B35] font-semibold text-[#1C5D24] dark:text-[#6EE07E]'
-                          : 'bg-white dark:bg-[#161D17] border-[#E5E2D9] dark:border-[#27332A] text-[#57534E] dark:text-[#A4B2A6]'
+                          ? 'bg-tp-primary-soft border-tp-primary-border font-semibold text-tp-primary-text'
+                          : 'bg-tp-surface border-tp-border text-tp-muted'
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleEvidenceItem(ev.id)}
-                        className="w-4 h-4 accent-[#1C5D24]"
+                        className="w-4 h-4 accent-tp-primary"
                       />
                       <span className="flex-1">{ev.label}</span>
                       <span className="font-mono text-[11px] font-bold">+{ev.weight}%</span>
@@ -1298,10 +1298,10 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             <div
               className={`p-4 rounded-xl border flex items-start gap-3 ${
                 expertPlan.weatherAction === 'LANJUT_APLIKASI'
-                  ? 'bg-[#EEF4EA] dark:bg-[#142618] border-[#1C5D24]/40 dark:border-[#2C5B35] text-[#1C5D24] dark:text-[#6EE07E]'
+                  ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
                   : expertPlan.weatherAction === 'TUNDA_HUJAN_LEBAT'
-                    ? 'bg-[#FDECEC] dark:bg-[#2E1517] border-[#9B2226] dark:border-[#7F292E] text-[#9B2226] dark:text-[#FCA5A5]'
-                    : 'bg-[#FEF3C7] dark:bg-[#2B200B] border-[#B45309] dark:border-[#785315] text-[#78350F] dark:text-[#FCD34D]'
+                    ? 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
+                    : 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
               }`}
             >
               {expertPlan.weatherAction === 'LANJUT_APLIKASI' ? (
@@ -1319,46 +1319,46 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
 
             {/* Precision Output Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-white dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5 min-w-0">
+              <div className="p-4 rounded-xl bg-tp-surface border border-tp-border space-y-2.5 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-[#57534E] dark:text-[#A4B2A6]">
+                  <span className="text-xs font-bold uppercase text-tp-muted">
                     Kebutuhan Hara Murni (kg/ha) &amp; Target Hasil
                   </span>
-                  <span className="text-xs font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+                  <span className="text-xs font-extrabold text-tp-primary-text">
                     Kelas {expertPlan.landClass} · Target {expertPlan.targetYieldTonHa.toFixed(1)} t/ha
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs tabular-nums text-[#141815] dark:text-[#F1F5F1]">
-                  <div className="p-2 rounded-lg bg-[#F4F3EE] dark:bg-[#1C251E]">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs tabular-nums text-tp-ink">
+                  <div className="p-2 rounded-lg bg-tp-note">
                     N: <strong>{expertPlan.pureNutrientsKgHa.N} kg</strong>
                   </div>
-                  <div className="p-2 rounded-lg bg-[#F4F3EE] dark:bg-[#1C251E]">
+                  <div className="p-2 rounded-lg bg-tp-note">
                     P₂O₅: <strong>{expertPlan.pureNutrientsKgHa.P2O5} kg</strong>
                   </div>
-                  <div className="p-2 rounded-lg bg-[#F4F3EE] dark:bg-[#1C251E]">
+                  <div className="p-2 rounded-lg bg-tp-note">
                     K₂O: <strong>{expertPlan.pureNutrientsKgHa.K2O} kg</strong>
                   </div>
-                  <div className="p-2 rounded-lg bg-[#F4F3EE] dark:bg-[#1C251E]">
+                  <div className="p-2 rounded-lg bg-tp-note">
                     MgO: <strong>{expertPlan.pureNutrientsKgHa.MgO} kg</strong>
                   </div>
-                  <div className="p-2 rounded-lg bg-[#F4F3EE] dark:bg-[#1C251E]">
+                  <div className="p-2 rounded-lg bg-tp-note">
                     Sulfur: <strong>{expertPlan.pureNutrientsKgHa.S} kg</strong>
                   </div>
-                  <div className="p-2 rounded-lg bg-[#F4F3EE] dark:bg-[#1C251E]">
+                  <div className="p-2 rounded-lg bg-tp-note">
                     Zn: <strong>{expertPlan.pureNutrientsKgHa.Zn} kg</strong>
                   </div>
                 </div>
-                <div className="text-xs text-[#57534E] dark:text-[#A4B2A6] pt-1">
-                  <strong className="text-[#141815] dark:text-[#F1F5F1]">Jadwal Split ({expertPlan.splits}×):</strong>{' '}
+                <div className="text-xs text-tp-muted pt-1">
+                  <strong className="text-tp-ink">Jadwal Split ({expertPlan.splits}×):</strong>{' '}
                   {expertPlan.splitDescription}
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F4F3EE] dark:bg-[#131914] border border-[#E5E2D9] dark:border-[#27332A] space-y-2.5">
-                <div className="text-xs font-bold uppercase text-[#57534E] dark:text-[#A4B2A6]">
+              <div className="p-4 rounded-xl bg-tp-note border border-tp-border space-y-2.5">
+                <div className="text-xs font-bold uppercase text-tp-muted">
                   Total Pupuk Petak ({expertAreaHa} ha) vs Dosis/ha
                 </div>
-                <div className="space-y-2 text-xs sm:text-sm tabular-nums text-[#141815] dark:text-[#F1F5F1]">
+                <div className="space-y-2 text-xs sm:text-sm tabular-nums text-tp-ink">
                   {(
                     [
                       {
@@ -1409,7 +1409,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                                 sourceNote: `Dari Mode Pakar (${row.label})`,
                               })
                             }
-                            className="min-h-[36px] px-3 py-1 rounded-lg bg-[#EEF4EA] dark:bg-[#142618] border border-[#1C5D24]/30 dark:border-[#2C5B35] hover:bg-[#1C5D24] dark:hover:bg-[#237A30] hover:text-white text-[11px] font-bold text-[#1C5D24] dark:text-[#6EE07E] transition-colors shrink-0"
+                            className="min-h-[36px] px-3 py-1 rounded-lg bg-tp-primary-soft border border-tp-primary-border hover:bg-tp-primary hover:text-white text-[11px] font-bold text-tp-primary-text transition-colors shrink-0"
                           >
                             Catat
                           </button>
@@ -1422,8 +1422,8 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             </div>
 
             {expertPlan.calibrationNotes.length > 0 && (
-              <div className="p-4 rounded-xl bg-[#EEF4EA]/80 dark:bg-[#142618] border border-[#1C5D24]/25 dark:border-[#2C5B35] space-y-1.5 text-xs text-[#141815] dark:text-[#D5DFD6]">
-                <div className="font-extrabold text-[#1C5D24] dark:text-[#6EE07E]">
+              <div className="p-4 rounded-xl bg-tp-primary-soft/80 border border-tp-primary-border space-y-1.5 text-xs text-tp-ink">
+                <div className="font-extrabold text-tp-primary-text">
                   Catatan Kalibrasi Presisi (BWD, PUTK &amp; Varietas):
                 </div>
                 <ul className="list-disc list-inside space-y-0.5">
@@ -1437,16 +1437,16 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
         )}
 
         {/* Collapsible Guardrails Footer — Compact style matching Growth Stage Reference Table */}
-        <div className="border border-[#E5E2D9] dark:border-[#27332A] rounded-xl overflow-hidden">
+        <div className="border border-tp-border rounded-xl overflow-hidden">
           <button
             type="button"
             onClick={() => setShowGuardrails((v) => !v)}
             aria-expanded={showGuardrails}
-            className="w-full px-4 py-3 bg-[#FEF3C7]/55 dark:bg-[#2B200B] hover:bg-[#FEF3C7] dark:hover:bg-[#35270D] flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[#78350F] dark:text-[#FCD34D] transition-colors text-left"
+            className="w-full px-4 py-3 bg-tp-accent-soft/55 hover:bg-tp-accent-soft flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-tp-accent-text transition-colors text-left"
           >
             <span className="inline-flex items-center gap-2 min-w-0">
               <ShieldAlert
-                className="w-4 h-4 shrink-0 text-[#B45309] dark:text-[#FBBF24]"
+                className="w-4 h-4 shrink-0 text-tp-accent-icon"
                 aria-hidden="true"
               />
               <span>Aturan Keselamatan Agronomi Jagung</span>
@@ -1459,7 +1459,7 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
           </button>
 
           {showGuardrails && (
-            <div className="p-3.5 sm:p-4 border-t border-[#E5E2D9] dark:border-[#27332A] bg-[#FEF3C7]/25 dark:bg-[#1B1508]/60">
+            <div className="p-3.5 sm:p-4 border-t border-tp-border bg-tp-accent-soft/40">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                 {[
                   {
@@ -1480,15 +1480,15 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
                 ].map((rule) => (
                   <div
                     key={rule.num}
-                    className="rounded-xl bg-white/90 dark:bg-[#161D17] border border-[#B45309]/25 dark:border-[#785315]/60 p-3 space-y-1 min-w-0"
+                    className="rounded-xl bg-tp-surface/90 border border-tp-accent-border p-3 space-y-1 min-w-0"
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#92400E] dark:text-[#FCD34D]">
-                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-[#FEF3C7] dark:bg-[#3A2B0E] border border-[#B45309]/30 dark:border-[#785315] font-mono text-[11px] shrink-0">
+                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-tp-accent-text">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-tp-accent-soft border border-tp-accent-border font-mono text-[11px] shrink-0">
                         {rule.num}
                       </span>
                       <span className="leading-snug">{rule.title}</span>
                     </div>
-                    <p className="text-xs text-[#78350F] dark:text-[#FDE68A]/90 leading-relaxed">
+                    <p className="text-xs text-tp-accent-text leading-relaxed">
                       {rule.body}
                     </p>
                   </div>

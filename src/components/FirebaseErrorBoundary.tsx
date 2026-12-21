@@ -24,19 +24,19 @@ export class FirebaseErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FAFAF7] dark:bg-[#0E130F] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white dark:bg-[#161D17] rounded-2xl border border-[#9B2226] dark:border-[#7F292E] p-6 space-y-4">
-            <div className="flex items-center gap-3 text-[#9B2226] dark:text-[#FCA5A5]">
+        <div className="min-h-screen bg-tp-canvas flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-tp-surface rounded-2xl border border-tp-danger-border p-6 space-y-4">
+            <div className="flex items-center gap-3 text-tp-danger-text">
               <AlertTriangle className="w-6 h-6 shrink-0" aria-hidden="true" />
               <h1 className="font-display text-lg font-extrabold">Gangguan Koneksi / Izin Data</h1>
             </div>
-            <p className="text-sm text-[#57534E] dark:text-[#A4B2A6] leading-relaxed">{this.state.message}</p>
+            <p className="text-sm text-tp-muted leading-relaxed">{this.state.message}</p>
             <button
               type="button"
               onClick={() => {
                 this.setState({ hasError: false, message: '' });
               }}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] text-white text-sm font-bold flex items-center gap-2 transition-colors"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold flex items-center gap-2 transition-colors"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Muat Ulang Tampilan</span>

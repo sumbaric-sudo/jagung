@@ -5,12 +5,10 @@ import {
   Fingerprint,
   KeyRound,
   LogOut,
-  Moon,
   ScanFace,
   ShieldCheck,
-  Sun,
 } from 'lucide-react';
-import type { AppTheme } from '../../hooks/useTheme';
+import type { AppTheme, ThemeMode } from '../../hooks/useTheme';
 import {
   getLockoutRemainingSeconds,
   isValidFourDigitPin,
@@ -23,6 +21,7 @@ import {
   type StoredAppLockConfig,
 } from '../../utils/appLock';
 import { BrandEmblem } from '../BrandLogo';
+import { ThemeSwitcher } from '../ThemeSwitcher';
 
 interface AppLockScreenProps {
   uid: string;
@@ -30,7 +29,9 @@ interface AppLockScreenProps {
   userEmail: string;
   config: StoredAppLockConfig;
   theme: AppTheme;
-  onToggleTheme: () => void;
+  mode: ThemeMode;
+  onSelectTheme: (next: AppTheme) => void;
+  onSelectMode: (next: ThemeMode) => void;
   onUnlocked: (updatedConfig: StoredAppLockConfig | null) => void;
   onSignOutAndResetLock: () => void;
 }
@@ -41,11 +42,12 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
   userEmail,
   config,
   theme,
-  onToggleTheme,
+  mode,
+  onSelectTheme,
+  onSelectMode,
   onUnlocked,
   onSignOutAndResetLock,
 }) => {
-  const isDark = theme === 'dark';
   const [pin, setPin] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -150,26 +152,15 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
         : 'PIN Keamanan 4 Digit';
 
   return (
-    <div className="min-h-dvh bg-[#FAFAF7] dark:bg-[#0E130F] text-[#141815] dark:text-[#F1F5F1] flex flex-col justify-between items-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] transition-colors">
-      <div className="w-full max-w-md flex justify-end pt-1">
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
-          className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] text-xs font-bold text-[#141815] dark:text-[#F1F5F1] inline-flex items-center gap-1.5 transition-colors"
-        >
-          {isDark ? (
-            <>
-              <Sun className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
-              <span>Terang</span>
-            </>
-          ) : (
-            <>
-              <Moon className="w-4 h-4 text-[#1C5D24] shrink-0" aria-hidden="true" />
-              <span>Gelap</span>
-            </>
-          )}
-        </button>
+    <div className="min-h-dvh bg-tp-canvas text-tp-ink flex flex-col justify-between items-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] transition-colors">
+      <div className="w-full max-w-2xl flex justify-end pt-1">
+        <ThemeSwitcher
+          theme={theme}
+          mode={mode}
+          onSelectTheme={onSelectTheme}
+          onSelectMode={onSelectMode}
+          variant="compact"
+        />
       </div>
 
       <section
@@ -181,23 +172,23 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           <div className="space-y-0.5">
             <h1
               id="app-lock-title"
-              className="font-display text-xl font-extrabold text-[#141815] dark:text-[#F1F5F1]"
+              className="font-display text-xl font-extrabold text-tp-ink"
             >
               Kunci Keamanan Akun
             </h1>
-            <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A4B2A6] break-words">
-              {userDisplayName || userEmail} · <strong className="text-[#1C5D24] dark:text-[#6EE07E]">{methodTitle}</strong>
+            <p className="text-xs sm:text-sm text-tp-muted break-words">
+              {userDisplayName || userEmail} · <strong className="text-tp-primary-text">{methodTitle}</strong>
             </p>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#161D17] rounded-2xl border border-[#E5E2D9] dark:border-[#27332A] p-4 sm:p-6 space-y-4 shadow-sm">
+        <div className="bg-tp-surface rounded-2xl border border-tp-border p-4 sm:p-6 space-y-4 shadow-sm">
           {hasBiometric && (
             <button
               type="button"
               onClick={() => void handleBiometricUnlock()}
               disabled={verifying || lockoutSeconds > 0}
-              className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-[#1C5D24] hover:bg-[#2E7D32] dark:bg-[#237A30] dark:hover:bg-[#2C933B] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2.5 transition-colors"
+              className="w-full min-h-[52px] px-4 py-3 rounded-xl bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2.5 transition-colors"
             >
               {biometricMethod === 'face_id' ? (
                 <ScanFace className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -215,8 +206,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           )}
 
           <div className="space-y-3">
-            <div className="flex items-center justify-center gap-2 text-xs font-bold text-[#57534E] dark:text-[#A4B2A6]">
-              <KeyRound className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
+            <div className="flex items-center justify-center gap-2 text-xs font-bold text-tp-muted">
+              <KeyRound className="w-3.5 h-3.5 text-tp-primary-text" aria-hidden="true" />
               <span>
                 {hasBiometric
                   ? 'Atau masukkan PIN 4 digit cadangan:'
@@ -233,8 +224,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                     key={idx}
                     className={`w-4 h-4 rounded-full border-2 transition-colors ${
                       filled
-                        ? 'bg-[#1C5D24] dark:bg-[#6EE07E] border-[#1C5D24] dark:border-[#6EE07E]'
-                        : 'bg-transparent border-[#D6D2C5] dark:border-[#344438]'
+                        ? 'bg-tp-primary-text border-tp-primary-text'
+                        : 'bg-transparent border-tp-border-strong'
                     }`}
                   />
                 );
@@ -261,7 +252,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   }
                 }}
                 placeholder="Ketik 4 angka PIN"
-                className="w-full min-h-[46px] px-3 text-center tracking-[0.5em] text-lg font-mono font-extrabold rounded-xl border border-[#D6D2C5] dark:border-[#344438] bg-[#FAFAF7] dark:bg-[#1C251E] text-[#141815] dark:text-[#F1F5F1] disabled:opacity-50"
+                className="w-full min-h-[46px] px-3 text-center tracking-[0.5em] text-lg font-mono font-extrabold rounded-xl border border-tp-border-strong bg-tp-note text-tp-ink disabled:opacity-50"
               />
             </div>
 
@@ -273,7 +264,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                   type="button"
                   disabled={verifying || lockoutSeconds > 0}
                   onClick={() => handleKeypadDigit(digit)}
-                  className="min-h-[48px] rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] active:scale-[0.98] disabled:opacity-50 text-lg font-extrabold font-mono text-[#141815] dark:text-[#F1F5F1] transition-all"
+                  className="min-h-[48px] rounded-xl border border-tp-border bg-tp-note hover:bg-tp-note-hover active:scale-[0.98] disabled:opacity-50 text-lg font-extrabold font-mono text-tp-ink transition-all"
                 >
                   {digit}
                 </button>
@@ -282,7 +273,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type="button"
                 disabled={verifying || pin.length === 0}
                 onClick={() => setPin('')}
-                className="min-h-[48px] rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] disabled:opacity-40 text-xs font-bold text-[#57534E] dark:text-[#A4B2A6]"
+                className="min-h-[48px] rounded-xl border border-tp-border bg-tp-surface hover:bg-tp-note disabled:opacity-40 text-xs font-bold text-tp-muted"
               >
                 Bersihkan
               </button>
@@ -290,7 +281,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 type="button"
                 disabled={verifying || lockoutSeconds > 0}
                 onClick={() => handleKeypadDigit('0')}
-                className="min-h-[48px] rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-[#F4F3EE] dark:bg-[#1C251E] hover:bg-[#EAE7DE] dark:hover:bg-[#243027] active:scale-[0.98] disabled:opacity-50 text-lg font-extrabold font-mono text-[#141815] dark:text-[#F1F5F1] transition-all"
+                className="min-h-[48px] rounded-xl border border-tp-border bg-tp-note hover:bg-tp-note-hover active:scale-[0.98] disabled:opacity-50 text-lg font-extrabold font-mono text-tp-ink transition-all"
               >
                 0
               </button>
@@ -299,7 +290,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
                 aria-label="Hapus satu angka PIN"
                 disabled={verifying || pin.length === 0}
                 onClick={handleKeypadBackspace}
-                className="min-h-[48px] rounded-xl border border-[#E5E2D9] dark:border-[#27332A] bg-white dark:bg-[#161D17] hover:bg-[#F4F3EE] dark:hover:bg-[#1C251E] disabled:opacity-40 flex items-center justify-center text-[#57534E] dark:text-[#A4B2A6]"
+                className="min-h-[48px] rounded-xl border border-tp-border bg-tp-surface hover:bg-tp-note disabled:opacity-40 flex items-center justify-center text-tp-muted"
               >
                 <Delete className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -309,7 +300,7 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           {(errorMsg || lockoutSeconds > 0) && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-[#FDECEC] dark:bg-[#2E1517] border border-[#9B2226] dark:border-[#7F292E] text-xs font-semibold text-[#9B2226] dark:text-[#FCA5A5] flex items-start gap-2"
+              className="p-3 rounded-xl bg-tp-danger-soft border border-tp-danger-border text-xs font-semibold text-tp-danger-text flex items-start gap-2"
             >
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
@@ -320,32 +311,32 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
             </div>
           )}
 
-          <div className="pt-2 border-t border-[#E5E2D9] dark:border-[#27332A]">
+          <div className="pt-2 border-t border-tp-border">
             {!confirmResetOut ? (
               <button
                 type="button"
                 onClick={() => setConfirmResetOut(true)}
-                className="w-full min-h-[40px] text-xs font-semibold text-[#57534E] dark:text-[#A4B2A6] hover:text-[#141815] dark:hover:text-[#F1F5F1] underline"
+                className="w-full min-h-[40px] text-xs font-semibold text-tp-muted hover:text-tp-ink underline"
               >
                 Lupa PIN? Keluar &amp; masuk ulang dengan akun Google
               </button>
             ) : (
-              <div className="p-3 rounded-xl bg-[#FEF3C7] dark:bg-[#2B200B] border border-[#B45309]/40 dark:border-[#785315] space-y-2.5 text-xs">
-                <p className="text-[#78350F] dark:text-[#FCD34D] font-semibold leading-relaxed">
+              <div className="p-3 rounded-xl bg-tp-accent-soft border border-tp-accent-border space-y-2.5 text-xs">
+                <p className="text-tp-accent-text font-semibold leading-relaxed">
                   Keluar dari akun Google akan menghapus kunci PIN/biometrik pada perangkat ini. Data lahan Anda di cloud tetap aman dan bisa diakses setelah login Google ulang.
                 </p>
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setConfirmResetOut(false)}
-                    className="min-h-[36px] px-3 py-1 rounded-lg border border-[#D6D2C5] dark:border-[#344438] bg-white dark:bg-[#1C251E] font-bold text-[#141815] dark:text-[#F1F5F1]"
+                    className="min-h-[36px] px-3 py-1 rounded-lg border border-tp-border-strong bg-tp-surface font-bold text-tp-ink"
                   >
                     Batal
                   </button>
                   <button
                     type="button"
                     onClick={onSignOutAndResetLock}
-                    className="min-h-[36px] px-3 py-1 rounded-lg bg-[#9B2226] dark:bg-[#B91C1C] text-white font-bold flex items-center gap-1.5"
+                    className="min-h-[36px] px-3 py-1 rounded-lg bg-tp-danger text-white font-bold flex items-center gap-1.5"
                   >
                     <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Keluar &amp; Reset Kunci</span>
@@ -356,8 +347,8 @@ export const AppLockScreen: React.FC<AppLockScreenProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 text-xs text-[#57534E] dark:text-[#A4B2A6]">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#1C5D24] dark:text-[#6EE07E]" aria-hidden="true" />
+        <div className="flex items-center justify-center gap-1.5 text-xs text-tp-muted">
+          <ShieldCheck className="w-3.5 h-3.5 text-tp-primary-text" aria-hidden="true" />
           <span>Data lahan jagung dan buku kas Anda dilindungi di perangkat ini.</span>
         </div>
       </section>
