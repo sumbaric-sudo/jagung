@@ -335,6 +335,13 @@ async function startServer() {
       }
 
       const now = Date.now();
+      if (aiScreenRateBuckets.size > 500) {
+        for (const [ip, timestamps] of aiScreenRateBuckets.entries()) {
+          const active = timestamps.filter((ts) => now - ts < AI_RATE_WINDOW_MS);
+          if (active.length === 0) aiScreenRateBuckets.delete(ip);
+          else aiScreenRateBuckets.set(ip, active);
+        }
+      }
       const clientIp = getClientIp(req);
       const history = (aiScreenRateBuckets.get(clientIp) ?? []).filter(
         (ts) => now - ts < AI_RATE_WINDOW_MS

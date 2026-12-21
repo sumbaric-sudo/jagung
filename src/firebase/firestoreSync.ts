@@ -358,6 +358,13 @@ function isMissingDocOrRuleRejectError(err: unknown): boolean {
   );
 }
 
+function isNotFoundError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = 'code' in err ? String((err as { code?: unknown }).code) : '';
+  const msg = err instanceof Error ? err.message : String(err);
+  return code === 'not-found' || /no document to update/i.test(msg);
+}
+
 const ALLOWED_BLOCK_KEYS = new Set<string>(BLOCK_ALLOWED_KEYS);
 
 function extractFirestoreCode(err: unknown): string {
@@ -412,7 +419,8 @@ async function upsertOrRepairBlockDoc(
   block: BlockProfile,
   fallbackOwnerUid: string,
   stage: string,
-  initialErrCode?: string
+  initialErrCode?: string,
+  options?: { preserveExistingOptional?: boolean }
 ): Promise<void> {
   let snap;
   let fromCache = false;
@@ -492,6 +500,38 @@ async function upsertOrRepairBlockDoc(
           ? Math.min(180, Math.max(-180, ex.center_lng))
           : null;
 
+    const preserveOptional = Boolean(options?.preserveExistingOptional);
+    const effectiveActiveSeason =
+      preserveOptional && typeof ex.active_season === 'number' && ex.active_season >= 1
+        ? ex.active_season
+        : preserveOptional && !('active_season' in ex)
+          ? undefined
+          : basePayload.active_season;
+    const effectiveArchived =
+      preserveOptional && typeof ex.archived === 'boolean'
+        ? ex.archived
+        : preserveOptional && !('archived' in ex)
+          ? undefined
+          : basePayload.archived;
+    const effectiveArchivedAt =
+      preserveOptional && ('archived_at' in ex)
+        ? (ex.archived_at ?? null)
+        : preserveOptional && !('archived_at' in ex)
+          ? undefined
+          : basePayload.archived_at;
+    const effectiveVarietyCode =
+      preserveOptional && ('variety_code' in ex)
+        ? (ex.variety_code ?? null)
+        : preserveOptional && !('variety_code' in ex)
+          ? undefined
+          : basePayload.variety_code;
+    const effectiveVarietyName =
+      preserveOptional && ('variety_name' in ex)
+        ? (ex.variety_name ?? null)
+        : preserveOptional && !('variety_name' in ex)
+          ? undefined
+          : basePayload.variety_name;
+
     const updatePayload: Record<string, unknown> = {
       farmer_name: basePayload.farmer_name,
       village_name: basePayload.village_name,
@@ -502,8 +542,8 @@ async function upsertOrRepairBlockDoc(
       planting_date: basePayload.planting_date,
       planting_spacing: basePayload.planting_spacing,
       variety_type: basePayload.variety_type,
-      variety_code: basePayload.variety_code,
-      variety_name: basePayload.variety_name,
+      ...(effectiveVarietyCode !== undefined ? { variety_code: effectiveVarietyCode } : {}),
+      ...(effectiveVarietyName !== undefined ? { variety_name: effectiveVarietyName } : {}),
       total_plants: basePayload.total_plants,
       soil_type: basePayload.soil_type,
       topography: basePayload.topography,
@@ -511,11 +551,11 @@ async function upsertOrRepairBlockDoc(
       center_lat: effectiveLat,
       center_lng: effectiveLng,
       lab_correction: effectiveLab,
-      active_season: basePayload.active_season,
+      ...(effectiveActiveSeason !== undefined ? { active_season: effectiveActiveSeason } : {}),
       season_archives: effectiveArchives,
       last_weather: basePayload.last_weather,
-      archived: basePayload.archived,
-      archived_at: basePayload.archived_at,
+      ...(effectiveArchived !== undefined ? { archived: effectiveArchived } : {}),
+      ...(effectiveArchivedAt !== undefined ? { archived_at: effectiveArchivedAt } : {}),
       updatedAt: serverTimestamp(),
     };
     if (ex.id !== preservedId) {
@@ -1027,7 +1067,8 @@ export async function updateBlockWeatherInFirestore(
           { ...fallbackBlock, last_weather: weather },
           resolvedOwner,
           'updateBlockWeather',
-          initialErrCode
+          initialErrCode,
+          { preserveExistingOptional: true }
         );
         return { synced: true };
       } catch (upsertErr) {
@@ -1119,7 +1160,7 @@ export async function updateHarvestInFirestore(
     }
     await batch.commit();
   } catch (err) {
-    if (isMissingDocOrRuleRejectError(err)) {
+    if (isNotFoundError(err)) {
       try {
         await saveHarvestToFirestore(harvest, cashEntry, ownerUid);
         return;
@@ -1248,7 +1289,7 @@ export async function updateFertilizationInFirestore(
 
     await batch.commit();
   } catch (err) {
-    if (isMissingDocOrRuleRejectError(err)) {
+    if (isNotFoundError(err)) {
       try {
         await saveFertilizationToFirestore(fert, cashEntries, ownerUid);
         return;
@@ -1315,7 +1356,7 @@ export async function updateCashbookInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    if (isMissingDocOrRuleRejectError(err)) {
+    if (isNotFoundError(err)) {
       try {
         await setDoc(cashRef, { ...payload, createdAt: serverTimestamp() });
         return;
@@ -1393,7 +1434,7 @@ export async function updateDiagnosticInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    if (isMissingDocOrRuleRejectError(err)) {
+    if (isNotFoundError(err)) {
       try {
         await setDoc(diagRef, { ...payload, createdAt: serverTimestamp() });
         return;
@@ -1537,16 +1578,18 @@ export async function grantCoAdminInFirestore(
 ): Promise<void> {
   const uid = sanitizeDocId(targetUid);
   try {
-    await setDoc(doc(db, 'admins', uid), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'admins', uid), {
       uid,
       email: (email || `${uid}@users.local`).slice(0, 200),
       grantedBy: grantedByUid.slice(0, 128),
       createdAt: serverTimestamp(),
     });
-    await updateDoc(doc(db, 'users', uid), {
+    batch.update(doc(db, 'users', uid), {
       role: 'researcher',
       updatedAt: serverTimestamp(),
     });
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `admins/${uid}`);
   }
@@ -1555,11 +1598,13 @@ export async function grantCoAdminInFirestore(
 export async function revokeCoAdminInFirestore(targetUid: string): Promise<void> {
   const uid = sanitizeDocId(targetUid);
   try {
-    await deleteDoc(doc(db, 'admins', uid));
-    await updateDoc(doc(db, 'users', uid), {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'admins', uid));
+    batch.update(doc(db, 'users', uid), {
       role: 'farmer',
       updatedAt: serverTimestamp(),
     });
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `admins/${uid}`);
   }

@@ -50,8 +50,23 @@ export function sanitizeDocId(raw: string): string {
 
 function clampString(val: string | undefined, maxLen: number, fallback = '-'): string {
   const trimmed = (val ?? '').trim();
-  if (!trimmed) return fallback.slice(0, maxLen);
-  return trimmed.slice(0, maxLen);
+  const base = trimmed || fallback;
+  if (typeof TextEncoder === 'undefined') {
+    return base.slice(0, maxLen);
+  }
+  const encoder = new TextEncoder();
+  if (encoder.encode(base).length <= maxLen && base.length <= maxLen) {
+    return base;
+  }
+  let out = '';
+  let bytes = 0;
+  for (const ch of base) {
+    const chBytes = encoder.encode(ch).length;
+    if (out.length + ch.length > maxLen || bytes + chBytes > maxLen) break;
+    out += ch;
+    bytes += chBytes;
+  }
+  return out;
 }
 
 function normalizeDate(raw: string | undefined): string {
