@@ -93,6 +93,39 @@ test('formatUserFacingFirestoreError preserves permission denial details and han
     'Operasi write ditolak (blocks/block-1): Missing or insufficient permissions.'
   );
 
+  const wrappedPermWithDiag = new Error(
+    JSON.stringify({
+      error: 'Missing or insufficient permissions.',
+      operationType: 'update',
+      path: 'blocks/blk-test',
+      diagnostic: {
+        stage: 'updateBlockProfile',
+        repairMethod: 'updateRepair',
+        errCode: 'permission-denied',
+        fromCache: false,
+        authTokenDiag: { tokenEmailVerified: true, emailMatchesAdminList: true, hasAdminDoc: false },
+        existingSchema: {
+          exists: true,
+          idMatchesDoc: true,
+          ownerMatchesAuth: true,
+          hasValidCreatedAtStr: true,
+          hasTimestampCreatedAt: true,
+          unknownKeys: [],
+          missingRequiredKeys: [],
+        },
+        existingRuleFailures: [],
+        incomingRuleFailures: ['last_weather.drying_window_label'],
+        changedKeys: ['block_name', 'updatedAt'],
+        immutability: { idEqual: true, ownerUidEqual: true, createdAtStrEqual: true },
+      },
+    })
+  );
+  const diagFormatted = formatUserFacingFirestoreError(wrappedPermWithDiag, '');
+  assert.equal(diagFormatted.includes('s=updateBlockProfile'), true);
+  assert.equal(diagFormatted.includes('auth=va'), true);
+  assert.equal(diagFormatted.includes('if=last_weather.drying_window_label'), true);
+  assert.equal(diagFormatted.includes('chg=block_name,updatedAt'), true);
+
   const quotaErr = new Error('Quota exceeded for Firestore.');
   assert.equal(
     formatUserFacingFirestoreError(quotaErr, '').includes('Batas kuota harian'),

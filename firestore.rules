@@ -191,13 +191,7 @@ service cloud.firestore {
     }
 
     function isValidExistingBlockSchema(data, blockId) {
-      return data.keys().hasAll([
-          'id', 'ownerUid', 'farmer_name', 'village_name', 'farmer_group_code',
-          'treatment_cohort', 'block_name', 'area_ha', 'planting_date',
-          'planting_spacing', 'variety_type', 'total_plants',
-          'soil_type', 'topography', 'seed_status', 'created_at', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
+      return data.keys().hasOnly([
           'id', 'ownerUid', 'farmer_name', 'village_name', 'farmer_group_code',
           'treatment_cohort', 'block_name', 'area_ha', 'planting_date',
           'planting_spacing', 'variety_type', 'variety_code', 'variety_name', 'total_plants',
@@ -212,6 +206,7 @@ service cloud.firestore {
         && data.ownerUid == incoming().ownerUid
         && ('created_at' in data)
         && data.created_at == incoming().created_at
+        && ('createdAt' in data)
         && data.createdAt is timestamp;
     }
 
@@ -439,9 +434,9 @@ service cloud.firestore {
         && isValidBlock(incoming())
         && (isBlockOwnerExisting(existing()) || isAdmin())
         && incoming().id == blockId
-        && (!('id' in existing()) || existing().id != blockId || incoming().id == existing().id)
-        && (!('ownerUid' in existing()) || !isValidId(existing().ownerUid) || incoming().ownerUid == existing().ownerUid)
-        && (!('created_at' in existing()) || !isValidDateStr(existing().created_at) || incoming().created_at == existing().created_at)
+        && (!('id' in existing()) || incoming().id == existing().id || existing().id != blockId)
+        && (!('ownerUid' in existing()) || incoming().ownerUid == existing().ownerUid || !isValidId(existing().ownerUid))
+        && (!('created_at' in existing()) || incoming().created_at == existing().created_at || !isValidDateStr(existing().created_at))
         && (
           (('createdAt' in existing()) && (existing().createdAt is timestamp) && incoming().createdAt == existing().createdAt) ||
           ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && incoming().createdAt == request.time)

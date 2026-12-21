@@ -2,6 +2,68 @@ export interface ParsedFirestoreErrorPayload {
   error?: string;
   operationType?: string;
   path?: string | null;
+  diagnostic?: Record<string, unknown>;
+}
+
+function formatCompactPermissionDiag(diag: Record<string, unknown> | undefined): string {
+  if (!diag || typeof diag !== 'object') return '';
+  const parts: string[] = [];
+  if (typeof diag.stage === 'string' && diag.stage) parts.push(`s=${diag.stage}`);
+  if (typeof diag.repairMethod === 'string' && diag.repairMethod) parts.push(`m=${diag.repairMethod}`);
+  if (typeof diag.errCode === 'string' && diag.errCode) parts.push(`c=${diag.errCode}`);
+  if (typeof diag.initialErrCode === 'string' && diag.initialErrCode) {
+    parts.push(`c0=${diag.initialErrCode}`);
+  }
+  if (typeof diag.minimalAttemptErrCode === 'string' && diag.minimalAttemptErrCode) {
+    parts.push(`cm=${diag.minimalAttemptErrCode}`);
+  }
+  if (typeof diag.fromCache === 'boolean') parts.push(`cache=${diag.fromCache ? 1 : 0}`);
+
+  const auth = diag.authTokenDiag as Record<string, unknown> | undefined;
+  if (auth && typeof auth === 'object') {
+    parts.push(
+      `auth=${auth.tokenEmailVerified ? 'v' : 'u'}${auth.emailMatchesAdminList ? 'a' : ''}${auth.hasAdminDoc ? 'd' : ''}`
+    );
+  }
+
+  const schema = diag.existingSchema as Record<string, unknown> | undefined;
+  if (schema && typeof schema === 'object') {
+    const flags = [
+      schema.exists ? 'e' : '!e',
+      schema.idMatchesDoc ? 'id' : '!id',
+      schema.ownerMatchesAuth ? 'ow' : '!ow',
+      schema.hasValidCreatedAtStr ? 'cs' : '!cs',
+      schema.hasTimestampCreatedAt ? 'ct' : '!ct',
+    ];
+    parts.push(`ex=${flags.join(',')}`);
+    if (Array.isArray(schema.unknownKeys) && schema.unknownKeys.length > 0) {
+      parts.push(`uk=${schema.unknownKeys.slice(0, 4).map(String).join(',')}`);
+    }
+    if (Array.isArray(schema.missingRequiredKeys) && schema.missingRequiredKeys.length > 0) {
+      parts.push(`mk=${schema.missingRequiredKeys.slice(0, 4).map(String).join(',')}`);
+    }
+  }
+
+  if (Array.isArray(diag.existingRuleFailures) && diag.existingRuleFailures.length > 0) {
+    parts.push(`ef=${diag.existingRuleFailures.slice(0, 5).map(String).join(',')}`);
+  }
+  if (Array.isArray(diag.incomingRuleFailures) && diag.incomingRuleFailures.length > 0) {
+    parts.push(`if=${diag.incomingRuleFailures.slice(0, 5).map(String).join(',')}`);
+  }
+
+  const imm = diag.immutability as Record<string, unknown> | undefined;
+  if (imm && typeof imm === 'object') {
+    const badImm = Object.entries(imm)
+      .filter(([, v]) => v === false)
+      .map(([k]) => k);
+    if (badImm.length > 0) parts.push(`imm!=${badImm.join(',')}`);
+  }
+
+  if (Array.isArray(diag.changedKeys) && diag.changedKeys.length > 0) {
+    parts.push(`chg=${diag.changedKeys.slice(0, 8).map(String).join(',')}`);
+  }
+
+  return parts.length > 0 ? ` [${parts.join('; ')}]` : '';
 }
 
 function extractRawErrorText(error: unknown): { code: string; message: string } {
@@ -87,7 +149,10 @@ export function formatUserFacingFirestoreError(
   }
 
   if (parsed?.error) {
-    return `Operasi ${parsed.operationType ?? 'database'} ditolak (${parsed.path ?? 'Firestore'}): ${parsed.error}`;
+    const diagSuffix = isFirestorePermissionError(err ?? innerMsg)
+      ? formatCompactPermissionDiag(parsed.diagnostic)
+      : '';
+    return `Operasi ${parsed.operationType ?? 'database'} ditolak (${parsed.path ?? 'Firestore'}): ${parsed.error}${diagSuffix}`;
   }
 
   return raw;

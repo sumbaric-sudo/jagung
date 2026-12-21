@@ -532,6 +532,36 @@ async function upsertOrRepairBlockDoc(
         updatePayload[key] = deleteField();
       }
     }
+    const updateDiagPreview = summarizeBlockUpdateDiag(
+      blockRef.id,
+      ex,
+      updatePayload,
+      { ...ex, ...updatePayload }
+    );
+    const hasUnknownKeys = Object.keys(ex).some((key) => !ALLOWED_BLOCK_KEYS.has(key));
+    const canTryMinimalDiff =
+      !hasUnknownKeys &&
+      ex.id === preservedId &&
+      Boolean(existingOwner) &&
+      hasValidExistingCreatedAtStr;
+
+    let minimalAttemptErrCode: string | undefined;
+    if (canTryMinimalDiff) {
+      const minimalPayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      for (const key of updateDiagPreview.changedKeys) {
+        if (key === 'updatedAt' || !ALLOWED_BLOCK_KEYS.has(key)) continue;
+        if (key in updatePayload) {
+          minimalPayload[key] = updatePayload[key];
+        }
+      }
+      try {
+        await updateDoc(blockRef, minimalPayload);
+        return;
+      } catch (minErr) {
+        minimalAttemptErrCode = extractFirestoreCode(minErr);
+      }
+    }
+
     try {
       await updateDoc(blockRef, updatePayload);
     } catch (writeErr) {
@@ -554,6 +584,7 @@ async function upsertOrRepairBlockDoc(
             repairMethod: 'updateRepair',
             errCode: extractFirestoreCode(writeErr),
             ...(initialErrCode ? { initialErrCode } : {}),
+            ...(minimalAttemptErrCode ? { minimalAttemptErrCode } : {}),
             fromCache,
             authTokenDiag,
             existingSchema: summarizeBlockSchemaForDiag(blockRef.id, auth.currentUser?.uid, ex),
@@ -664,6 +695,19 @@ export async function updateBlockLabInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    const initialErrCode = extractFirestoreCode(err);
+    if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
+      try {
+        await auth.currentUser.getIdToken(true);
+        await updateDoc(blockRef, {
+          lab_correction: sanitizeLabCorrection(lab),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch {
+        // Fall through to repair path below
+      }
+    }
     const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
     if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
       try {
@@ -672,7 +716,7 @@ export async function updateBlockLabInFirestore(
           { ...fallbackBlock, lab_correction: lab },
           resolvedOwner,
           'updateBlockLab',
-          extractFirestoreCode(err)
+          initialErrCode
         );
         return;
       } catch (upsertErr) {
@@ -792,12 +836,9 @@ export async function updateBlockCoordsInFirestore(
     const initialErrCode = extractFirestoreCode(err);
     if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
       try {
-        const tokenBefore = await auth.currentUser.getIdTokenResult(false);
-        if (tokenBefore.claims.email_verified !== true) {
-          await auth.currentUser.getIdToken(true);
-          await updateDoc(blockRef, payload);
-          return;
-        }
+        await auth.currentUser.getIdToken(true);
+        await updateDoc(blockRef, payload);
+        return;
       } catch {
         // Fall through to repair path below
       }
@@ -848,6 +889,20 @@ export async function updateBlockArchiveInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
+    const initialErrCode = extractFirestoreCode(err);
+    if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
+      try {
+        await auth.currentUser.getIdToken(true);
+        await updateDoc(blockRef, {
+          archived,
+          archived_at: archived && archivedAt ? archivedAt : null,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch {
+        // Fall through to repair path below
+      }
+    }
     const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
     if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
       try {
@@ -860,7 +915,7 @@ export async function updateBlockArchiveInFirestore(
           },
           resolvedOwner,
           'updateBlockArchive',
-          extractFirestoreCode(err)
+          initialErrCode
         );
         return;
       } catch (upsertErr) {
@@ -951,18 +1006,15 @@ export async function updateBlockWeatherInFirestore(
       return { synced: false, errorCode: 'offline' };
     }
     const initialErrCode = extractFirestoreCode(err);
-    // If the ID token is stale (missing email_verified claim while user is verified), refresh once and retry
+    // If the ID token is stale or claims changed, refresh once and retry
     if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
       try {
-        const tokenBefore = await auth.currentUser.getIdTokenResult(false);
-        if (tokenBefore.claims.email_verified !== true) {
-          await auth.currentUser.getIdToken(true);
-          await updateDoc(blockRef, {
-            last_weather: sanitizedWeather,
-            updatedAt: serverTimestamp(),
-          });
-          return { synced: true };
-        }
+        await auth.currentUser.getIdToken(true);
+        await updateDoc(blockRef, {
+          last_weather: sanitizedWeather,
+          updatedAt: serverTimestamp(),
+        });
+        return { synced: true };
       } catch {
         // Fall through to repair path below
       }
