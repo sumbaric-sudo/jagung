@@ -730,6 +730,12 @@ export function useFarmStore() {
       }
 
       const targetBlock = snapshotBefore.blocks.find((b) => b.id === targetId);
+      const isOwnedByCurrentUser = Boolean(
+        user &&
+          targetId &&
+          (targetBlock?.ownerUid === user.uid ||
+            (!targetBlock?.ownerUid && snapshotBefore.ownedBlockIds.includes(targetId)))
+      );
       const browserOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
       const cloudBlockedUntil = targetId ? weatherCloudBlockedUntilRef.current[targetId] ?? 0 : 0;
       if (
@@ -738,6 +744,7 @@ export function useFarmStore() {
         user &&
         user.emailVerified &&
         targetId &&
+        isOwnedByCurrentUser &&
         cloudBlockIdsRef.current.has(targetId) &&
         Date.now() >= cloudBlockedUntil
       ) {

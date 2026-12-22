@@ -1035,6 +1035,14 @@ export async function updateBlockWeatherInFirestore(
   const path = `blocks/${bid}`;
   const blockRef = doc(db, 'blocks', bid);
   const sanitizedWeather = sanitizeWeatherSnapshot(weather);
+  const coreWeather = sanitizedWeather
+    ? {
+        status: sanitizedWeather.status,
+        rainfall_7d_mm: sanitizedWeather.rainfall_7d_mm,
+        dry_days_consecutive: sanitizedWeather.dry_days_consecutive,
+        updated_at: sanitizedWeather.updated_at,
+      }
+    : null;
   try {
     await updateDoc(blockRef, {
       last_weather: sanitizedWeather,
@@ -1046,6 +1054,7 @@ export async function updateBlockWeatherInFirestore(
       return { synced: false, errorCode: 'offline' };
     }
     const initialErrCode = extractFirestoreCode(err);
+    let coreWeatherErrCode: string | undefined;
     // If the ID token is stale or claims changed, refresh once and retry
     if (initialErrCode === 'permission-denied' && auth.currentUser?.emailVerified) {
       try {
@@ -1056,11 +1065,30 @@ export async function updateBlockWeatherInFirestore(
         });
         return { synced: true };
       } catch {
-        // Fall through to repair path below
+        // Try compact 4-field weather payload to isolate nested forecast/label rejection
+        if (coreWeather) {
+          try {
+            await updateDoc(blockRef, {
+              last_weather: coreWeather,
+              updatedAt: serverTimestamp(),
+            });
+            return { synced: true };
+          } catch (coreErr) {
+            coreWeatherErrCode = extractFirestoreCode(coreErr);
+          }
+        }
       }
     }
     const resolvedOwner = fallbackBlock?.ownerUid || ownerUid || auth.currentUser?.uid;
-    if (fallbackBlock && resolvedOwner && isMissingDocOrRuleRejectError(err)) {
+    const isOwnedByCurrentUser = Boolean(
+      auth.currentUser?.uid && resolvedOwner === auth.currentUser.uid
+    );
+    if (
+      fallbackBlock &&
+      resolvedOwner &&
+      isOwnedByCurrentUser &&
+      isMissingDocOrRuleRejectError(err)
+    ) {
       try {
         await upsertOrRepairBlockDoc(
           blockRef,
@@ -1075,14 +1103,22 @@ export async function updateBlockWeatherInFirestore(
         if (isFirestoreOfflineError(upsertErr)) {
           return { synced: false, errorCode: 'offline' };
         }
-        const diag = readAttachedDiag(upsertErr, 'updateBlockWeather');
+        const diag = {
+          ...readAttachedDiag(upsertErr, 'updateBlockWeather'),
+          ...(coreWeatherErrCode ? { coreWeatherErrCode } : {}),
+        };
         console.warn('Weather cache cloud sync skipped (kept locally):', path, diag);
-        return { synced: false, errorCode: extractFirestoreCode(upsertErr) || initialErrCode || 'unknown' };
+        return {
+          synced: false,
+          errorCode: extractFirestoreCode(upsertErr) || initialErrCode || 'unknown',
+        };
       }
     }
     const diag = {
       ...readAttachedDiag(err, 'updateBlockWeather'),
       ...(initialErrCode ? { initialErrCode } : {}),
+      ...(coreWeatherErrCode ? { coreWeatherErrCode } : {}),
+      isOwnedByCurrentUser,
       authTokenDiag: await readAuthTokenDiag(),
     };
     console.warn('Weather cache cloud sync skipped (kept locally):', path, diag);
