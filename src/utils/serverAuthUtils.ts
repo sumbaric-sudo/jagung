@@ -165,3 +165,75 @@ export function resolveTrustProxySetting(
 
   return { value: false, invalid: true };
 }
+
+export interface ApprovalCheckResult {
+  approved: boolean;
+  reason?: 'pending' | 'rejected' | 'unreachable';
+}
+
+const VALID_DOC_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+/**
+ * Verifies via Firestore REST API using the caller's own verified Firebase ID token
+ * (respecting firestore.rules) that the caller is either an admin or has
+ * `users/{uid}.accessStatus === 'approved'`. Fails closed if missing or unapproved.
+ */
+export async function checkFirestoreAccessApproved(params: {
+  projectId: string;
+  databaseId: string;
+  uid: string;
+  email: string;
+  idToken: string;
+  bootstrappedAdminEmails: string[];
+}): Promise<ApprovalCheckResult> {
+  if (isAuthorizedOwnerEmail(params.email, params.bootstrappedAdminEmails)) {
+    return { approved: true };
+  }
+  if (!VALID_DOC_ID_RE.test(params.uid)) {
+    return { approved: false, reason: 'pending' };
+  }
+
+  const dbId = encodeURIComponent(params.databaseId.trim() || '(default)');
+  const projId = encodeURIComponent(params.projectId.trim());
+  const uid = encodeURIComponent(params.uid);
+  const baseUrl = `https://firestore.googleapis.com/v1/projects/${projId}/databases/${dbId}/documents`;
+  const headers = { Authorization: `Bearer ${params.idToken}` };
+
+  try {
+    const adminResp = await fetch(`${baseUrl}/admins/${uid}`, {
+      headers,
+      signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(5000) : undefined,
+    });
+    if (adminResp.ok) {
+      return { approved: true };
+    }
+    if (adminResp.status !== 404 && adminResp.status !== 403) {
+      return { approved: false, reason: 'unreachable' };
+    }
+
+    const userResp = await fetch(`${baseUrl}/users/${uid}`, {
+      headers,
+      signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(5000) : undefined,
+    });
+    if (userResp.status === 404 || userResp.status === 403) {
+      return { approved: false, reason: 'pending' };
+    }
+    if (!userResp.ok) {
+      return { approved: false, reason: 'unreachable' };
+    }
+
+    const payload = (await userResp.json()) as {
+      fields?: { accessStatus?: { stringValue?: string } };
+    };
+    const status = payload?.fields?.accessStatus?.stringValue;
+    if (status === 'approved') {
+      return { approved: true };
+    }
+    if (status === 'rejected') {
+      return { approved: false, reason: 'rejected' };
+    }
+    return { approved: false, reason: 'pending' };
+  } catch {
+    return { approved: false, reason: 'unreachable' };
+  }
+}

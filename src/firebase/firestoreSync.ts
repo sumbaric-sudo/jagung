@@ -756,7 +756,8 @@ export async function updateBlockLabInFirestore(
           { ...fallbackBlock, lab_correction: lab },
           resolvedOwner,
           'updateBlockLab',
-          initialErrCode
+          initialErrCode,
+          { preserveExistingOptional: true }
         );
         return;
       } catch (upsertErr) {
@@ -891,7 +892,8 @@ export async function updateBlockCoordsInFirestore(
           { ...fallbackBlock, center_lat: clampedLat, center_lng: clampedLng },
           resolvedOwner,
           'updateBlockCoords',
-          initialErrCode
+          initialErrCode,
+          { preserveExistingOptional: true }
         );
         return;
       } catch (upsertErr) {
@@ -1496,11 +1498,14 @@ export async function deleteDiagnosticInFirestore(
   }
 }
 
+export type UserAccessStatus = 'pending' | 'approved' | 'rejected';
+
 export interface AdminDirectoryUser {
   uid: string;
   displayName: string;
   email: string;
   role: 'farmer' | 'researcher';
+  accessStatus: UserAccessStatus;
   isAdmin: boolean;
   isBootstrapped: boolean;
 }
@@ -1584,6 +1589,13 @@ export async function fetchAdminDirectoryUsers(options?: {
       const isBootstrapped = Boolean(
         emailLower && BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower)
       );
+      const isAdminUser = isBootstrapped || adminEmailMap.has(uid);
+      const rawStatus = uData.accessStatus;
+      const accessStatus: UserAccessStatus = isAdminUser
+        ? 'approved'
+        : rawStatus === 'approved' || rawStatus === 'rejected'
+          ? rawStatus
+          : 'pending';
       return {
         uid,
         displayName: String(uData.displayName ?? email ?? uid),
@@ -1591,19 +1603,46 @@ export async function fetchAdminDirectoryUsers(options?: {
         role: (uData.role === 'researcher' ? 'researcher' : 'farmer') as
           | 'farmer'
           | 'researcher',
-        isAdmin: isBootstrapped || adminEmailMap.has(uid),
+        accessStatus,
+        isAdmin: isAdminUser,
         isBootstrapped,
       };
     });
 
     results.sort((a, b) => {
+      const aPending = a.accessStatus === 'pending' && !a.isAdmin;
+      const bPending = b.accessStatus === 'pending' && !b.isAdmin;
+      if (aPending !== bPending) return aPending ? -1 : 1;
       if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
+      if (a.accessStatus !== b.accessStatus) {
+        const rank: Record<UserAccessStatus, number> = {
+          pending: 0,
+          approved: 1,
+          rejected: 2,
+        };
+        return rank[a.accessStatus] - rank[b.accessStatus];
+      }
       return a.displayName.localeCompare(b.displayName);
     });
 
     return { users: results, truncated };
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'users');
+  }
+}
+
+export async function updateUserAccessStatusInFirestore(
+  targetUid: string,
+  accessStatus: UserAccessStatus
+): Promise<void> {
+  const uid = sanitizeDocId(targetUid);
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      accessStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
   }
 }
 
@@ -1623,6 +1662,7 @@ export async function grantCoAdminInFirestore(
     });
     batch.update(doc(db, 'users', uid), {
       role: 'researcher',
+      accessStatus: 'approved',
       updatedAt: serverTimestamp(),
     });
     await batch.commit();

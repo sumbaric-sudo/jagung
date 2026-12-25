@@ -36,6 +36,9 @@ function formatCompactPermissionDiag(diag: Record<string, unknown> | undefined):
       schema.hasTimestampCreatedAt ? 'ct' : '!ct',
     ];
     parts.push(`ex=${flags.join(',')}`);
+    if (typeof schema.updatedAtType === 'string' && schema.updatedAtType && schema.updatedAtType !== 'ts') {
+      parts.push(`ut=${schema.updatedAtType}`);
+    }
     if (Array.isArray(schema.unknownKeys) && schema.unknownKeys.length > 0) {
       parts.push(`uk=${schema.unknownKeys.slice(0, 4).map(String).join(',')}`);
     }

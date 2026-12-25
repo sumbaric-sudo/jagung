@@ -11,6 +11,7 @@ import {
   normalizeAiScreeningResponse,
 } from './src/utils/aiPhotoScreening.ts';
 import {
+  checkFirestoreAccessApproved,
   isAuthorizedOwnerEmail,
   parseMaxAgeSeconds,
   resolveTrustedClientIp,
@@ -100,7 +101,33 @@ function getAuthorizedOwnerEmails(): string[] {
   return Array.from(new Set([...DEFAULT_OWNER_EMAILS, ...fromEnv]));
 }
 
+function loadFirebaseDatabaseId(): string {
+  const envDb =
+    process.env.FIREBASE_DATABASE_ID?.trim() ||
+    process.env.VITE_FIREBASE_DATABASE_ID?.trim() ||
+    '';
+  if (envDb) return envDb;
+  try {
+    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+        firestoreDatabaseId?: string;
+      };
+      if (
+        typeof parsed.firestoreDatabaseId === 'string' &&
+        parsed.firestoreDatabaseId.trim()
+      ) {
+        return parsed.firestoreDatabaseId.trim();
+      }
+    }
+  } catch (err) {
+    console.warn('Warning: failed to read firestoreDatabaseId:', err);
+  }
+  return '(default)';
+}
+
 const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+const FIREBASE_DATABASE_ID = loadFirebaseDatabaseId();
 let cachedCerts: Record<string, string> | null = null;
 let cachedCertsExpiresAt = 0;
 
@@ -320,10 +347,29 @@ async function startServer() {
       const idToken = authHeader.slice(7).trim();
       try {
         const certsByKid = await fetchGooglePublicCerts();
-        verifyFirebaseIdTokenWithCerts(idToken, {
+        const verified = verifyFirebaseIdTokenWithCerts(idToken, {
           projectId: FIREBASE_PROJECT_ID,
           certsByKid,
         });
+        const approval = await checkFirestoreAccessApproved({
+          projectId: FIREBASE_PROJECT_ID,
+          databaseId: FIREBASE_DATABASE_ID,
+          uid: verified.uid,
+          email: verified.email,
+          idToken,
+          bootstrappedAdminEmails: getAuthorizedOwnerEmails(),
+        });
+        if (!approval.approved) {
+          res.status(approval.reason === 'unreachable' ? 503 : 403).json({
+            error:
+              approval.reason === 'unreachable'
+                ? 'Tidak dapat memverifikasi izin akun saat ini. Coba lagi sebentar.'
+                : approval.reason === 'rejected'
+                  ? 'Akses akun Anda belum disetujui atau telah dicabut oleh admin.'
+                  : 'Akun Anda masih menunggu persetujuan admin sebelum dapat memakai skrining AI.',
+          });
+          return;
+        }
       } catch (err) {
         res.status(401).json({
           error:
@@ -779,8 +825,22 @@ async function startServer() {
 
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith(`${path.sep}sw.js`)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          } else if (
+            filePath.endsWith(`${path.sep}index.html`) ||
+            filePath.endsWith(`${path.sep}manifest.webmanifest`)
+          ) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.use((_req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

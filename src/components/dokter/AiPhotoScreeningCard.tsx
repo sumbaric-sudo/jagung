@@ -158,6 +158,13 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
       });
       return;
     }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      onUpdateState({
+        error:
+          'Mode offline aktif. Skrining foto AI membutuhkan koneksi internet — silakan gunakan skrining manual Dokter Jagung yang bekerja penuh secara offline.',
+      });
+      return;
+    }
 
     const base64Part = state.previewDataUrl.split(',')[1] || '';
     if (!base64Part) {

@@ -149,6 +149,10 @@ function mergeById<T extends { id: string }>(preferred: T[], existing: T[]): T[]
   return [...preferred, ...existing.filter((item) => !seen.has(item.id))];
 }
 
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 function getFreshEmptyState(): AppPersistedState {
   return {
     role: 'farmer_binaan',
@@ -192,9 +196,11 @@ function getInitialState(uid?: string | null): AppPersistedState {
           selectedBlockId: safeSelectedId,
           ownedBlockIds,
           isOffline:
-            typeof navigator !== 'undefined' && navigator.onLine === true
-              ? false
-              : (parsed.isOffline ?? false),
+            isBrowserOffline()
+              ? true
+              : typeof navigator !== 'undefined' && navigator.onLine === true
+                ? false
+                : (parsed.isOffline ?? false),
           lastSyncedAt: parsed.lastSyncedAt ?? new Date().toISOString(),
           weather: parsed.weather ?? DEFAULT_WEATHER,
           userCoords: parsed.userCoords ?? null,
@@ -215,7 +221,7 @@ function getInitialState(uid?: string | null): AppPersistedState {
 }
 
 export function useFarmStore() {
-  const { user, authReady, isFirebaseAdmin } = useFirebase();
+  const { user, authReady, isFirebaseAdmin, accessStatus } = useFirebase();
   const activeUid = user?.emailVerified ? user.uid : null;
   const [state, setState] = useState<AppPersistedState>(() => getInitialState(activeUid));
   const [locationConfigured, setLocationConfigured] = useState<boolean>(() =>
@@ -273,7 +279,23 @@ export function useFarmStore() {
     }
   }, [state, activeUid]);
 
+  const handleBackgroundSyncError = useCallback((err: unknown) => {
+    if (isFirestoreOfflineError(err) || isBrowserOffline()) {
+      setState((prev) => (prev.isOffline ? prev : { ...prev, isOffline: true }));
+      setCloudSyncError(null);
+      return;
+    }
+    setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+  }, []);
+
   const applyCloudSnapshot = useCallback(async (uid: string, admin: boolean) => {
+    if (isBrowserOffline()) {
+      setState((prev) => (prev.isOffline ? prev : { ...prev, isOffline: true }));
+      setCloudSyncError(null);
+      setCloudSyncing(false);
+      setInitialCloudLoaded(true);
+      return;
+    }
     setCloudSyncing(true);
     try {
       await ensureFirestoreNetworkEnabled();
@@ -322,9 +344,14 @@ export function useFarmStore() {
         };
       });
     } catch (err) {
-      if (isFirestoreOfflineError(err) && stateRef.current.blocks.length > 0) {
-        // Offline-first resilience: keep cached plot data usable without alarming the user
-        setCloudSyncError(null);
+      if (isFirestoreOfflineError(err)) {
+        setState((prev) => (prev.isOffline ? prev : { ...prev, isOffline: true }));
+        if (stateRef.current.blocks.length > 0) {
+          // Offline-first resilience: keep cached plot data usable without alarming the user
+          setCloudSyncError(null);
+        } else {
+          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+        }
       } else {
         setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
       }
@@ -336,7 +363,7 @@ export function useFarmStore() {
 
   useEffect(() => {
     if (!authReady) return;
-    if (!user || !user.emailVerified) {
+    if (!user || !user.emailVerified || accessStatus !== 'approved') {
       loadedSessionKeyRef.current = null;
       setCloudBlockIds([]);
       setInitialCloudLoaded(false);
@@ -348,12 +375,12 @@ export function useFarmStore() {
     loadedSessionKeyRef.current = sessionKey;
 
     void applyCloudSnapshot(user.uid, isFirebaseAdmin);
-  }, [authReady, user, isFirebaseAdmin, applyCloudSnapshot]);
+  }, [authReady, user, isFirebaseAdmin, accessStatus, applyCloudSnapshot]);
 
   const refreshFromCloud = useCallback(async () => {
-    if (!user || !user.emailVerified) return;
+    if (!user || !user.emailVerified || accessStatus !== 'approved') return;
     await applyCloudSnapshot(user.uid, isFirebaseAdmin);
-  }, [user, isFirebaseAdmin, applyCloudSnapshot]);
+  }, [user, isFirebaseAdmin, accessStatus, applyCloudSnapshot]);
 
   const markOutboxItemsSynced = useCallback((syncedIds: Set<string>) => {
     if (syncedIds.size === 0) return;
@@ -783,7 +810,7 @@ export function useFarmStore() {
       error?: string;
     }> => {
       const current = stateRef.current;
-      if (current.isOffline) {
+      if (current.isOffline || isBrowserOffline()) {
         return { ok: false, error: 'Mode offline aktif.' };
       }
       const targetBlock =
@@ -833,7 +860,7 @@ export function useFarmStore() {
   useEffect(() => {
     const activeBlock =
       state.blocks.find((b) => b.id === state.selectedBlockId) ?? state.blocks[0];
-    if (!activeBlock || state.isOffline) return;
+    if (!activeBlock || state.isOffline || isBrowserOffline()) return;
     const lat = activeBlock.center_lat ?? state.userCoords?.lat ?? null;
     const lng = activeBlock.center_lng ?? state.userCoords?.lng ?? null;
     if (lat === null || lng === null) return;
@@ -855,6 +882,10 @@ export function useFarmStore() {
 
   const syncOutboxNow = useCallback(() => {
     if (syncingOutboxRef.current) return;
+    if (isBrowserOffline()) {
+      setState((prev) => (prev.isOffline ? prev : { ...prev, isOffline: true }));
+      return;
+    }
     const current = stateRef.current;
     const pendingItems = current.outbox.filter((o) => o.status === 'pending');
 
@@ -873,21 +904,30 @@ export function useFarmStore() {
             const { syncedIds, lastError } = await flushPendingOutboxToCloud(pendingItems, current);
             markOutboxItemsSynced(syncedIds);
             if (lastError) {
-              setCloudSyncError(lastError);
+              handleBackgroundSyncError(lastError);
             } else {
               setCloudSyncError(null);
             }
           }
-          await applyCloudSnapshot(user.uid, isFirebaseAdmin);
+          if (!isBrowserOffline()) {
+            await applyCloudSnapshot(user.uid, isFirebaseAdmin);
+          }
         } catch (err) {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         } finally {
           syncingOutboxRef.current = false;
           setCloudSyncing(false);
         }
       })();
     }
-  }, [user, isFirebaseAdmin, flushPendingOutboxToCloud, markOutboxItemsSynced, applyCloudSnapshot]);
+  }, [
+    user,
+    isFirebaseAdmin,
+    flushPendingOutboxToCloud,
+    markOutboxItemsSynced,
+    applyCloudSnapshot,
+    handleBackgroundSyncError,
+  ]);
 
   const toggleOfflineMode = useCallback(() => {
     const current = stateRef.current;
@@ -979,7 +1019,7 @@ export function useFarmStore() {
         ownerUid: user?.emailVerified ? user.uid : undefined,
         created_at: new Date().toISOString().slice(0, 10),
       };
-      const wasOffline = stateRef.current.isOffline;
+      const wasOffline = stateRef.current.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1010,7 +1050,7 @@ export function useFarmStore() {
             markOutboxItemsSynced(new Set([outboxId]));
           })
           .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+            handleBackgroundSyncError(err);
           })
           .finally(() => {
             if (inFlightBlockSavesRef.current.get(newId) === savePromise) {
@@ -1053,7 +1093,7 @@ export function useFarmStore() {
         blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
       };
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1092,7 +1132,7 @@ export function useFarmStore() {
           }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
 
@@ -1147,7 +1187,7 @@ export function useFarmStore() {
           blocks: snapshotBefore.blocks.map((b) => (b.id === targetBlock.id ? updatedBlock : b)),
         };
         const outboxId = makeUniqueId('ob');
-        const wasOffline = snapshotBefore.isOffline;
+        const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
         setState((prev) => {
           const outboxEntry: OutboxItem = {
@@ -1189,7 +1229,7 @@ export function useFarmStore() {
             }
             markOutboxItemsSynced(new Set([outboxId]));
           })().catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+            handleBackgroundSyncError(err);
           });
         }
       } else {
@@ -1207,7 +1247,7 @@ export function useFarmStore() {
   const updateBlockLabCorrection = useCallback(
     (blockId: string, lab: LabCorrection) => {
       const outboxId = makeUniqueId('ob');
-      const wasOffline = stateRef.current.isOffline;
+      const wasOffline = stateRef.current.isOffline || isBrowserOffline();
       const snapshotBefore = stateRef.current;
       const existingBlock = snapshotBefore.blocks.find((b) => b.id === blockId);
       const updatedBlock = existingBlock
@@ -1258,7 +1298,7 @@ export function useFarmStore() {
           }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1309,7 +1349,7 @@ export function useFarmStore() {
       };
 
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1340,7 +1380,7 @@ export function useFarmStore() {
           }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1365,7 +1405,7 @@ export function useFarmStore() {
         blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
       };
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const nextBlocks = prev.blocks.map((b) =>
@@ -1412,7 +1452,7 @@ export function useFarmStore() {
           }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1436,7 +1476,7 @@ export function useFarmStore() {
         blocks: snapshotBefore.blocks.map((b) => (b.id === blockId ? updatedBlock : b)),
       };
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const nextBlocks = prev.blocks.map((b) =>
@@ -1482,7 +1522,7 @@ export function useFarmStore() {
           }
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1503,7 +1543,7 @@ export function useFarmStore() {
       }
 
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
       const wasInCloud = cloudBlockIdsRef.current.has(blockId);
 
       setState((prev) => {
@@ -1544,7 +1584,7 @@ export function useFarmStore() {
             markOutboxItemsSynced(new Set([outboxId]));
           })
           .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+            handleBackgroundSyncError(err);
           });
       } else if (!wasInCloud) {
         markOutboxItemsSynced(new Set([outboxId]));
@@ -1577,7 +1617,7 @@ export function useFarmStore() {
         amount_idr: newHarvest.gross_revenue_idr,
         linked_ref_id: harvestId,
       };
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1611,7 +1651,7 @@ export function useFarmStore() {
           await saveHarvestToFirestore(newHarvest, cashEntry, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1644,7 +1684,7 @@ export function useFarmStore() {
       };
 
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const hasCashRow = prev.cashbook.some((c) => c.id === updatedCashEntry.id);
@@ -1683,7 +1723,7 @@ export function useFarmStore() {
           await updateHarvestInFirestore(updatedHarvest, updatedCashEntry, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1696,7 +1736,7 @@ export function useFarmStore() {
       const existingHrv = snapshotBefore.harvests.find((h) => h.id === harvestId);
       if (!existingHrv) return;
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1724,7 +1764,7 @@ export function useFarmStore() {
         void deleteHarvestInFirestore(existingHrv.block_id, harvestId)
           .then(() => markOutboxItemsSynced(new Set([outboxId])))
           .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+            handleBackgroundSyncError(err);
           });
       }
     },
@@ -1772,7 +1812,7 @@ export function useFarmStore() {
         });
       }
 
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1806,7 +1846,7 @@ export function useFarmStore() {
           await saveFertilizationToFirestore(newFert, newCashEntries, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1855,7 +1895,7 @@ export function useFarmStore() {
       }
 
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const filteredCash = prev.cashbook.filter(
@@ -1892,7 +1932,7 @@ export function useFarmStore() {
           await updateFertilizationInFirestore(updatedFert, desiredCash, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -1905,7 +1945,7 @@ export function useFarmStore() {
       const existingFert = snapshotBefore.fertilizations.find((f) => f.id === fertId);
       if (!existingFert) return;
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1936,7 +1976,7 @@ export function useFarmStore() {
         void deleteFertilizationInFirestore(existingFert.block_id, fertId)
           .then(() => markOutboxItemsSynced(new Set([outboxId])))
           .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+            handleBackgroundSyncError(err);
           });
       }
     },
@@ -1956,7 +1996,7 @@ export function useFarmStore() {
         season_number: seasonNum,
         id: entryId,
       };
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -1989,7 +2029,7 @@ export function useFarmStore() {
           await saveCashbookToFirestore(newEntry, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -2008,7 +2048,7 @@ export function useFarmStore() {
         season_number: existingEntry.season_number ?? getActiveSeasonNumber(targetBlock),
       };
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -2041,7 +2081,7 @@ export function useFarmStore() {
           await updateCashbookInFirestore(updatedEntry, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -2054,7 +2094,7 @@ export function useFarmStore() {
       const existingEntry = snapshotBefore.cashbook.find((c) => c.id === entryId);
       if (!existingEntry) return;
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -2078,7 +2118,7 @@ export function useFarmStore() {
         void deleteCashbookInFirestore(existingEntry.block_id, entryId)
           .then(() => markOutboxItemsSynced(new Set([outboxId])))
           .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+            handleBackgroundSyncError(err);
           });
       }
     },
@@ -2099,7 +2139,7 @@ export function useFarmStore() {
         resolution_status: reportInput.resolution_status ?? 'active',
         id: reportId,
       };
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -2132,7 +2172,7 @@ export function useFarmStore() {
           await saveDiagnosticToFirestore(newReport, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
 
@@ -2154,7 +2194,7 @@ export function useFarmStore() {
         season_number: existingDiag.season_number ?? getActiveSeasonNumber(targetBlock),
       };
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -2187,7 +2227,7 @@ export function useFarmStore() {
           await updateDiagnosticInFirestore(updatedDiag, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
         })().catch((err) => {
-          setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+          handleBackgroundSyncError(err);
         });
       }
     },
@@ -2202,7 +2242,7 @@ export function useFarmStore() {
       deleteFieldPhoto(diagId);
 
       const outboxId = makeUniqueId('ob');
-      const wasOffline = snapshotBefore.isOffline;
+      const wasOffline = snapshotBefore.isOffline || isBrowserOffline();
 
       setState((prev) => {
         const outboxEntry: OutboxItem = {
@@ -2226,7 +2266,7 @@ export function useFarmStore() {
         void deleteDiagnosticInFirestore(existingDiag.block_id, diagId)
           .then(() => markOutboxItemsSynced(new Set([outboxId])))
           .catch((err) => {
-            setCloudSyncError(err instanceof Error ? err : new Error(String(err)));
+            handleBackgroundSyncError(err);
           });
       }
     },

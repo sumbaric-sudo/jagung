@@ -66,9 +66,29 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpeg,jpg,webp,woff,woff2}'],
+          globIgnores: [
+            'assets/jagung/**',
+            'assets/aistudio/Gemini_Generated_Image_*.jpeg',
+            'assets/aistudio/Screenshot_*.png',
+            'assets/aistudio/*.pdf',
+          ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/(jagung\/.*|aistudio\/Gemini_Generated_Image_.*\.jpeg)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'jagung-reference-photos-cache',
+                expiration: {
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

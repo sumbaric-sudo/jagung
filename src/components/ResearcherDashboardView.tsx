@@ -18,6 +18,9 @@ import {
   X,
   SlidersHorizontal,
   LogOut,
+  CheckCircle2,
+  Clock,
+  ShieldX,
 } from 'lucide-react';
 import type {
   BlockProfile,
@@ -34,7 +37,9 @@ import {
   fetchUserPrivateEmailsBatch,
   grantCoAdminInFirestore,
   revokeCoAdminInFirestore,
+  updateUserAccessStatusInFirestore,
   type AdminDirectoryUser,
+  type UserAccessStatus,
 } from '../firebase/firestoreSync';
 import { formatUserFacingFirestoreError } from '../firebase/firestoreErrors';
 import {
@@ -209,11 +214,38 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   const [directoryUsers, setDirectoryUsers] = useState<AdminDirectoryUser[]>([]);
   const [directoryTruncated, setDirectoryTruncated] = useState(false);
   const [directorySearch, setDirectorySearch] = useState('');
+  const [directoryStatusFilter, setDirectoryStatusFilter] = useState<'all' | UserAccessStatus>('all');
   const [directoryPage, setDirectoryPage] = useState(1);
   const [directoryEmailMap, setDirectoryEmailMap] = useState<Record<string, string>>({});
   const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryLoadedOnce, setDirectoryLoadedOnce] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
   const [adminMutatingUid, setAdminMutatingUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isFirebaseAdmin || directoryLoadedOnce) return;
+    let cancelled = false;
+    setDirectoryLoading(true);
+    fetchAdminDirectoryUsers()
+      .then((res) => {
+        if (cancelled) return;
+        setDirectoryUsers(res.users);
+        setDirectoryTruncated(res.truncated);
+        setDirectoryLoadedOnce(true);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setDirectoryError(
+          formatUserFacingFirestoreError(err, 'Gagal memuat daftar pengguna cloud.')
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setDirectoryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isFirebaseAdmin, directoryLoadedOnce]);
 
   useEffect(() => {
     if (!showSecurityPanel) return;
@@ -232,13 +264,14 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         setAuthServerMode('static');
       });
 
-    if (isFirebaseAdmin) {
+    if (isFirebaseAdmin && !directoryLoadedOnce) {
       setDirectoryLoading(true);
       setDirectoryError('');
       fetchAdminDirectoryUsers()
         .then((res) => {
           setDirectoryUsers(res.users);
           setDirectoryTruncated(res.truncated);
+          setDirectoryLoadedOnce(true);
         })
         .catch((err) => {
           setDirectoryError(
@@ -247,7 +280,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         })
         .finally(() => setDirectoryLoading(false));
     }
-  }, [showSecurityPanel, isFirebaseAdmin]);
+  }, [showSecurityPanel, isFirebaseAdmin, directoryLoadedOnce]);
 
   const handleChangeResearcherPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -326,10 +359,55 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
     }
   };
 
+  const handleUpdateAccessStatus = async (
+    target: AdminDirectoryUser,
+    nextStatus: UserAccessStatus
+  ) => {
+    setAdminMutatingUid(target.uid);
+    setDirectoryError('');
+    try {
+      await updateUserAccessStatusInFirestore(target.uid, nextStatus);
+      const label =
+        nextStatus === 'approved'
+          ? `Akun ${target.displayName} disetujui dan kini dapat menggunakan aplikasi.`
+          : nextStatus === 'rejected'
+            ? `Akses akun ${target.displayName} ditolak/dicabut.`
+            : `Status akun ${target.displayName} dikembalikan ke menunggu persetujuan.`;
+      onNotify?.(label);
+      const updated = await fetchAdminDirectoryUsers();
+      setDirectoryUsers(updated.users);
+      setDirectoryTruncated(updated.truncated);
+      setDirectoryLoadedOnce(true);
+    } catch (err) {
+      const asError = err instanceof Error ? err : new Error(String(err));
+      setDirectoryError(
+        formatUserFacingFirestoreError(asError, 'Gagal memperbarui status izin pengguna di Firestore.')
+      );
+    } finally {
+      setAdminMutatingUid(null);
+    }
+  };
+
+  const directoryStatusCounts = useMemo(() => {
+    let pending = 0;
+    let approved = 0;
+    let rejected = 0;
+    for (const u of directoryUsers) {
+      if (u.isAdmin || u.accessStatus === 'approved') approved += 1;
+      else if (u.accessStatus === 'rejected') rejected += 1;
+      else pending += 1;
+    }
+    return { total: directoryUsers.length, pending, approved, rejected };
+  }, [directoryUsers]);
+
   const filteredDirectoryUsers = useMemo(() => {
     const q = directorySearch.trim().toLowerCase();
-    if (!q) return directoryUsers;
     return directoryUsers.filter((u) => {
+      if (directoryStatusFilter !== 'all') {
+        const effectiveStatus: UserAccessStatus = u.isAdmin ? 'approved' : u.accessStatus;
+        if (effectiveStatus !== directoryStatusFilter) return false;
+      }
+      if (!q) return true;
       const resolvedEmail = (directoryEmailMap[u.uid] || u.email || '').toLowerCase();
       return (
         u.displayName.toLowerCase().includes(q) ||
@@ -337,11 +415,11 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         u.uid.toLowerCase().includes(q)
       );
     });
-  }, [directoryUsers, directorySearch, directoryEmailMap]);
+  }, [directoryUsers, directorySearch, directoryStatusFilter, directoryEmailMap]);
 
   useEffect(() => {
     setDirectoryPage(1);
-  }, [directorySearch, directoryUsers.length]);
+  }, [directorySearch, directoryStatusFilter, directoryUsers.length]);
 
   const pagedDirectoryUsers = useMemo(
     () => paginateItems(filteredDirectoryUsers, directoryPage, DIRECTORY_PAGE_SIZE),
@@ -1553,11 +1631,17 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-tp-primary-text shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm sm:text-base font-extrabold text-tp-ink leading-snug">
-                Keamanan &amp; Manajemen Akses Co-Peneliti
+              <div className="text-sm sm:text-base font-extrabold text-tp-ink leading-snug flex flex-wrap items-center gap-2">
+                <span>Keamanan &amp; Manajemen Akses Pengguna</span>
+                {directoryStatusCounts.pending > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-tp-accent-soft border border-tp-accent-border text-tp-accent-text tabular-nums">
+                    <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>{directoryStatusCounts.pending} Menunggu Izin</span>
+                  </span>
+                )}
               </div>
               <div className="text-[11px] sm:text-xs text-tp-muted truncate">
-                Password peneliti &amp; izin Co-Admin cloud (/admins)
+                Persetujuan akun baru, password peneliti &amp; izin Co-Admin cloud
               </div>
             </div>
           </div>
@@ -1652,22 +1736,24 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
               )}
             </div>
 
-            {/* Co-Admin Access Manager */}
+            {/* User Approval & Co-Admin Access Manager */}
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-sm font-extrabold text-tp-ink">
                   <UserCheck className="w-4 h-4 text-tp-primary-text" aria-hidden="true" />
-                  <span>Manajemen Akses Co-Admin Cloud</span>
+                  <span>Persetujuan Akun &amp; Co-Admin Cloud</span>
                 </div>
                 {isFirebaseAdmin && (
                   <button
                     type="button"
                     onClick={() => {
                       setDirectoryLoading(true);
+                      setDirectoryError('');
                       fetchAdminDirectoryUsers()
                         .then((res) => {
                           setDirectoryUsers(res.users);
                           setDirectoryTruncated(res.truncated);
+                          setDirectoryLoadedOnce(true);
                         })
                         .catch((err) =>
                           setDirectoryError(
@@ -1685,7 +1771,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
 
               {!isFirebaseAdmin ? (
                 <div className="p-4 rounded-xl bg-tp-note border border-tp-border text-xs text-tp-muted leading-relaxed">
-                  Hanya Owner Utama atau Co-Admin yang terdaftar di Firestore (<span className="font-mono">/admins</span>) yang dapat memberikan atau mencabut hak akses Co-Admin cloud kepada akun Google lain.
+                  Hanya Owner Utama atau Co-Admin yang terdaftar di Firestore (<span className="font-mono">/admins</span>) yang dapat menyetujui akun baru atau mengelola hak akses Co-Admin cloud.
                 </div>
               ) : directoryLoading ? (
                 <div className="p-4 rounded-xl bg-tp-note text-xs text-tp-muted">
@@ -1701,6 +1787,34 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                 </div>
               ) : (
                 <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'all', label: `Semua (${directoryStatusCounts.total})` },
+                        { id: 'pending', label: `Menunggu (${directoryStatusCounts.pending})` },
+                        { id: 'approved', label: `Disetujui (${directoryStatusCounts.approved})` },
+                        { id: 'rejected', label: `Ditolak (${directoryStatusCounts.rejected})` },
+                      ] as Array<{ id: 'all' | UserAccessStatus; label: string }>
+                    ).map((tab) => {
+                      const active = directoryStatusFilter === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setDirectoryStatusFilter(tab.id)}
+                          className={`min-h-[32px] px-2.5 py-1 rounded-lg border text-[11px] font-bold tabular-nums transition-colors ${
+                            active
+                              ? 'bg-tp-primary text-white border-tp-primary'
+                              : tab.id === 'pending' && directoryStatusCounts.pending > 0
+                                ? 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text hover:bg-tp-accent-soft/80'
+                                : 'bg-tp-surface border-tp-border text-tp-muted hover:text-tp-ink'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <input
                       type="search"
@@ -1719,67 +1833,144 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
                       Daftar mencapai batas pemuatan halaman maksimum. Sebagian akun di luar batas belum ditampilkan.
                     </div>
                   )}
-                  <div className="divide-y divide-tp-border border border-tp-border rounded-xl max-h-72 overflow-y-auto">
+                  <div className="divide-y divide-tp-border border border-tp-border rounded-xl max-h-80 overflow-y-auto">
                     {pagedDirectoryUsers.items.length === 0 ? (
                       <div className="p-4 text-xs text-tp-muted text-center">
-                        Tidak ada akun yang cocok dengan pencarian &ldquo;{directorySearch}&rdquo;.
+                        Tidak ada akun yang cocok dengan filter saat ini.
                       </div>
                     ) : (
                       pagedDirectoryUsers.items.map((u) => {
                         const isSelf = Boolean(currentUserUid && u.uid === currentUserUid);
                         const lockedAdmin = u.isBootstrapped || isSelf;
                         const resolvedEmail = directoryEmailMap[u.uid] || u.email || '';
+                        const effectiveStatus: UserAccessStatus = u.isAdmin
+                          ? 'approved'
+                          : u.accessStatus;
+                        const isBusy = adminMutatingUid === u.uid;
                         return (
                           <div
                             key={u.uid}
-                            className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                            className="px-3.5 py-3 flex flex-col gap-2 text-xs"
                           >
-                            <div className="min-w-0 flex-1">
-                              <div className="font-bold text-tp-ink truncate">
-                                {u.displayName}{' '}
-                                {u.isBootstrapped && (
-                                  <span className="text-[10px] font-extrabold text-tp-primary-text">
-                                    (Owner Utama)
-                                  </span>
-                                )}
-                                {isSelf && !u.isBootstrapped && (
-                                  <span className="text-[10px] font-bold text-tp-muted">(Anda)</span>
-                                )}
+                            <div className="flex items-start justify-between gap-2 min-w-0">
+                              <div className="min-w-0 flex-1">
+                                <div className="font-bold text-tp-ink break-words">
+                                  {u.displayName}{' '}
+                                  {u.isBootstrapped && (
+                                    <span className="text-[10px] font-extrabold text-tp-primary-text">
+                                      (Owner Utama)
+                                    </span>
+                                  )}
+                                  {isSelf && !u.isBootstrapped && (
+                                    <span className="text-[10px] font-bold text-tp-muted">(Anda)</span>
+                                  )}
+                                </div>
+                                <div className="text-tp-muted font-mono text-[11px] truncate">
+                                  {resolvedEmail || u.uid}
+                                </div>
                               </div>
-                              <div className="text-tp-muted font-mono text-[11px] truncate">
-                                {resolvedEmail || u.uid}
-                              </div>
+
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0 ${
+                                  u.isAdmin
+                                    ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                                    : effectiveStatus === 'approved'
+                                      ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                                      : effectiveStatus === 'rejected'
+                                        ? 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
+                                        : 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
+                                }`}
+                              >
+                                {u.isAdmin ? (
+                                  <>
+                                    <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                                    <span>{u.isBootstrapped ? 'Owner' : 'Co-Admin'}</span>
+                                  </>
+                                ) : effectiveStatus === 'approved' ? (
+                                  <>
+                                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                    <span>Disetujui</span>
+                                  </>
+                                ) : effectiveStatus === 'rejected' ? (
+                                  <>
+                                    <ShieldX className="w-3 h-3" aria-hidden="true" />
+                                    <span>Ditolak</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Clock className="w-3 h-3" aria-hidden="true" />
+                                    <span>Menunggu</span>
+                                  </>
+                                )}
+                              </span>
                             </div>
 
-                            {u.isAdmin ? (
-                              <button
-                                type="button"
-                                disabled={lockedAdmin || adminMutatingUid === u.uid}
-                                onClick={() => void handleToggleCoAdmin(u, false)}
-                                className="min-h-[36px] px-2.5 py-1 rounded-lg border border-tp-danger-border bg-tp-danger-soft hover:bg-tp-danger-soft/80 disabled:opacity-45 text-tp-danger-text font-bold flex items-center justify-center gap-1 shrink-0"
-                              >
-                                <UserX className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>
-                                  {lockedAdmin
-                                    ? 'Admin Permanen'
-                                    : adminMutatingUid === u.uid
-                                      ? 'Memproses...'
-                                      : 'Cabut Co-Admin'}
-                                </span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={adminMutatingUid === u.uid}
-                                onClick={() => void handleToggleCoAdmin(u, true)}
-                                className="min-h-[36px] px-2.5 py-1 rounded-lg border border-tp-primary-border bg-tp-primary-soft hover:bg-tp-primary hover:text-white disabled:opacity-45 text-tp-primary-text font-bold flex items-center justify-center gap-1 shrink-0 transition-colors"
-                              >
-                                <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>
-                                  {adminMutatingUid === u.uid ? 'Memproses...' : 'Jadikan Co-Admin'}
-                                </span>
-                              </button>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {u.isAdmin ? (
+                                <button
+                                  type="button"
+                                  disabled={lockedAdmin || isBusy}
+                                  onClick={() => void handleToggleCoAdmin(u, false)}
+                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-tp-danger-border bg-tp-danger-soft hover:bg-tp-danger-soft/80 disabled:opacity-45 text-tp-danger-text font-bold flex items-center justify-center gap-1 shrink-0"
+                                >
+                                  <UserX className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>
+                                    {lockedAdmin
+                                      ? 'Admin Permanen'
+                                      : isBusy
+                                        ? 'Memproses...'
+                                        : 'Cabut Co-Admin'}
+                                  </span>
+                                </button>
+                              ) : (
+                                <>
+                                  {effectiveStatus !== 'approved' && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleUpdateAccessStatus(u, 'approved')}
+                                      className="min-h-[34px] px-2.5 py-1 rounded-lg bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-45 text-white font-bold flex items-center justify-center gap-1 shrink-0 transition-colors"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span>{isBusy ? 'Memproses...' : 'Setujui'}</span>
+                                    </button>
+                                  )}
+                                  {effectiveStatus === 'pending' && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleUpdateAccessStatus(u, 'rejected')}
+                                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-tp-danger-border bg-tp-danger-soft hover:bg-tp-danger-soft/80 disabled:opacity-45 text-tp-danger-text font-bold flex items-center justify-center gap-1 shrink-0"
+                                    >
+                                      <ShieldX className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span>Tolak</span>
+                                    </button>
+                                  )}
+                                  {effectiveStatus === 'approved' && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleUpdateAccessStatus(u, 'rejected')}
+                                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-tp-danger-border bg-tp-danger-soft hover:bg-tp-danger-soft/80 disabled:opacity-45 text-tp-danger-text font-bold flex items-center justify-center gap-1 shrink-0"
+                                    >
+                                      <ShieldX className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span>{isBusy ? 'Memproses...' : 'Cabut Izin'}</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleToggleCoAdmin(u, true)}
+                                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-tp-primary-border bg-tp-primary-soft hover:bg-tp-primary hover:text-white disabled:opacity-45 text-tp-primary-text font-bold flex items-center justify-center gap-1 shrink-0 transition-colors"
+                                  >
+                                    <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>
+                                      {isBusy ? 'Memproses...' : 'Jadikan Co-Admin'}
+                                    </span>
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </div>
                         );
                       })

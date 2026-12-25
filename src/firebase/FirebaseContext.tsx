@@ -20,14 +20,50 @@ import {
   OperationType,
 } from './firestoreErrors';
 
+export type UserAccessStatus = 'pending' | 'approved' | 'rejected';
+
+const ACCESS_CACHE_PREFIX = 'bpj_access_status_v1_';
+
+function readCachedAccessStatus(uid: string): UserAccessStatus | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(`${ACCESS_CACHE_PREFIX}${uid}`);
+    if (raw === 'approved' || raw === 'pending' || raw === 'rejected') return raw;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAccessStatus(uid: string, status: UserAccessStatus): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(`${ACCESS_CACHE_PREFIX}${uid}`, status);
+  } catch {
+    // Non-fatal storage limitation
+  }
+}
+
+function clearCachedAccessStatus(uid: string): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.removeItem(`${ACCESS_CACHE_PREFIX}${uid}`);
+  } catch {
+    // Non-fatal storage limitation
+  }
+}
+
 interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
   signingIn: boolean;
   isFirebaseAdmin: boolean;
+  accessStatus: 'loading' | UserAccessStatus;
+  checkingAccess: boolean;
   firestoreOnline: boolean;
   authError: string;
   clearAuthError: () => void;
+  refreshAccessStatus: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOutFirebase: () => Promise<void>;
 }
@@ -87,107 +123,202 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [authReady, setAuthReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
+  const [accessStatus, setAccessStatus] = useState<'loading' | UserAccessStatus>('loading');
+  const [checkingAccess, setCheckingAccess] = useState(false);
   const [firestoreOnline, setFirestoreOnline] = useState(true);
   const [authError, setAuthError] = useState('');
 
   const pendingProfileSyncRef = useRef<{ user: User; resolvedAdmin: boolean } | null>(null);
   const firestoreOnlineRef = useRef(true);
   firestoreOnlineRef.current = firestoreOnline;
+  const userRef = useRef<User | null>(null);
+  userRef.current = user;
 
-  const syncUserProfileDocs = useCallback(async (nextUser: User, resolvedAdmin: boolean) => {
-    if (!nextUser.emailVerified) return;
+  const syncUserProfileDocs = useCallback(
+    async (nextUser: User, resolvedAdmin: boolean): Promise<UserAccessStatus | null> => {
+      if (!nextUser.emailVerified) return null;
 
-    const displayName = (
-      nextUser.displayName ||
-      nextUser.email ||
-      'Petani Jagung'
-    ).slice(0, 120);
+      const displayName = (
+        nextUser.displayName ||
+        nextUser.email ||
+        'Petani Jagung'
+      ).slice(0, 120);
 
-    const userDocRef = doc(db, 'users', nextUser.uid);
-    let userSnapExists = false;
-    try {
-      const snap = await withTransientOfflineRetry(() => getDoc(userDocRef));
-      userSnapExists = snap.exists();
-    } catch (err) {
-      if (isFirestoreOfflineError(err)) {
-        pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin };
-        setFirestoreOnline(false);
-        return;
-      }
-      handleFirestoreError(err, OperationType.GET, `users/${nextUser.uid}`);
-    }
-
-    try {
-      if (!userSnapExists) {
-        await withTransientOfflineRetry(() =>
-          setDoc(userDocRef, {
-            uid: nextUser.uid,
-            displayName,
-            role: resolvedAdmin ? 'researcher' : 'farmer',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          })
-        );
-      } else {
-        await withTransientOfflineRetry(() =>
-          updateDoc(userDocRef, {
-            displayName,
-            updatedAt: serverTimestamp(),
-          })
-        );
-      }
-    } catch (err) {
-      if (isFirestoreOfflineError(err)) {
-        pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin };
-        setFirestoreOnline(false);
-        return;
-      }
-      handleFirestoreError(err, OperationType.WRITE, `users/${nextUser.uid}`);
-    }
-
-    if (nextUser.email) {
-      const privateRef = doc(db, 'users', nextUser.uid, 'private', 'info');
-      let privateExists = false;
+      const userDocRef = doc(db, 'users', nextUser.uid);
+      let userSnapExists = false;
+      let existingAccessStatus: unknown;
       try {
-        const pSnap = await withTransientOfflineRetry(() => getDoc(privateRef));
-        privateExists = pSnap.exists();
+        const snap = await withTransientOfflineRetry(() => getDoc(userDocRef));
+        userSnapExists = snap.exists();
+        if (userSnapExists) {
+          existingAccessStatus = snap.data()?.accessStatus;
+        }
       } catch (err) {
         if (isFirestoreOfflineError(err)) {
           pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin };
           setFirestoreOnline(false);
-          return;
+          return null;
         }
-        handleFirestoreError(err, OperationType.GET, `users/${nextUser.uid}/private/info`);
+        handleFirestoreError(err, OperationType.GET, `users/${nextUser.uid}`);
       }
 
-      if (!privateExists) {
-        try {
+      const resolvedStatus: UserAccessStatus = resolvedAdmin
+        ? 'approved'
+        : userSnapExists
+          ? existingAccessStatus === 'approved' || existingAccessStatus === 'rejected'
+            ? existingAccessStatus
+            : 'pending'
+          : 'pending';
+
+      setAccessStatus(resolvedStatus);
+      if (resolvedStatus === 'approved') {
+        writeCachedAccessStatus(nextUser.uid, 'approved');
+      } else {
+        clearCachedAccessStatus(nextUser.uid);
+      }
+
+      try {
+        if (!userSnapExists) {
           await withTransientOfflineRetry(() =>
-            setDoc(privateRef, {
+            setDoc(userDocRef, {
               uid: nextUser.uid,
-              email: nextUser.email!.slice(0, 200),
+              displayName,
+              role: resolvedAdmin ? 'researcher' : 'farmer',
+              accessStatus: resolvedAdmin ? 'approved' : 'pending',
+              createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             })
           );
+        } else {
+          await withTransientOfflineRetry(() =>
+            updateDoc(userDocRef, {
+              displayName,
+              updatedAt: serverTimestamp(),
+            })
+          );
+        }
+      } catch (err) {
+        if (isFirestoreOfflineError(err)) {
+          pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin };
+          setFirestoreOnline(false);
+          return resolvedStatus;
+        }
+        handleFirestoreError(err, OperationType.WRITE, `users/${nextUser.uid}`);
+      }
+
+      if (nextUser.email) {
+        const privateRef = doc(db, 'users', nextUser.uid, 'private', 'info');
+        let privateExists = false;
+        try {
+          const pSnap = await withTransientOfflineRetry(() => getDoc(privateRef));
+          privateExists = pSnap.exists();
         } catch (err) {
           if (isFirestoreOfflineError(err)) {
             pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin };
             setFirestoreOnline(false);
-            return;
+            return resolvedStatus;
           }
-          handleFirestoreError(
-            err,
-            OperationType.WRITE,
-            `users/${nextUser.uid}/private/info`
-          );
+          handleFirestoreError(err, OperationType.GET, `users/${nextUser.uid}/private/info`);
+        }
+
+        if (!privateExists) {
+          try {
+            await withTransientOfflineRetry(() =>
+              setDoc(privateRef, {
+                uid: nextUser.uid,
+                email: nextUser.email!.slice(0, 200),
+                updatedAt: serverTimestamp(),
+              })
+            );
+          } catch (err) {
+            if (isFirestoreOfflineError(err)) {
+              pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin };
+              setFirestoreOnline(false);
+              return resolvedStatus;
+            }
+            handleFirestoreError(
+              err,
+              OperationType.WRITE,
+              `users/${nextUser.uid}/private/info`
+            );
+          }
         }
       }
-    }
 
-    pendingProfileSyncRef.current = null;
-    setFirestoreOnline(true);
+      pendingProfileSyncRef.current = null;
+      setFirestoreOnline(true);
+      setAuthError('');
+      return resolvedStatus;
+    },
+    []
+  );
+
+  const checkAdminAndAccess = useCallback(
+    async (targetUser: User): Promise<void> => {
+      const emailLower = (targetUser.email ?? '').toLowerCase();
+      const isBootstrapAdmin =
+        Boolean(targetUser.emailVerified) &&
+        BOOTSTRAPPED_ADMIN_EMAILS.includes(emailLower);
+
+      await ensureFirestoreNetworkEnabled();
+
+      let adminRegistryExists = false;
+      try {
+        const adminSnap = await withTransientOfflineRetry(() =>
+          getDoc(doc(db, 'admins', targetUser.uid))
+        );
+        adminRegistryExists = adminSnap.exists();
+      } catch (err) {
+        if (!isFirestoreOfflineError(err)) {
+          console.warn('Admin check notice:', err);
+        }
+      }
+
+      const resolvedAdmin = isBootstrapAdmin || adminRegistryExists;
+      setIsFirebaseAdmin(resolvedAdmin);
+
+      if (resolvedAdmin) {
+        setAccessStatus('approved');
+        writeCachedAccessStatus(targetUser.uid, 'approved');
+      }
+
+      if (targetUser.emailVerified) {
+        const resolvedStatus = await syncUserProfileDocs(targetUser, resolvedAdmin);
+        if (!resolvedStatus && !resolvedAdmin) {
+          const cached = readCachedAccessStatus(targetUser.uid);
+          setAccessStatus(cached === 'approved' ? 'approved' : 'pending');
+        }
+      } else {
+        setAccessStatus('pending');
+      }
+    },
+    [syncUserProfileDocs]
+  );
+
+  const refreshAccessStatus = useCallback(async () => {
+    const current = userRef.current;
+    if (!current || !current.emailVerified) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setAuthError('Tidak ada koneksi internet. Hubungkan perangkat ke jaringan untuk memeriksa status izin.');
+      return;
+    }
+    setCheckingAccess(true);
     setAuthError('');
-  }, []);
+    try {
+      await checkAdminAndAccess(current);
+    } catch (err) {
+      if (isFirestoreOfflineError(err)) {
+        setFirestoreOnline(false);
+        setAuthError('Gagal terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.');
+      } else {
+        setAuthError(
+          err instanceof Error ? err.message : 'Gagal memeriksa status izin akun Anda.'
+        );
+      }
+    } finally {
+      setCheckingAccess(false);
+    }
+  }, [checkAdminAndAccess]);
 
   useEffect(() => {
     let active = true;
@@ -238,6 +369,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (!nextUser) {
         pendingProfileSyncRef.current = null;
         setIsFirebaseAdmin(false);
+        setAccessStatus('loading');
         setAuthReady(true);
         return;
       }
@@ -249,45 +381,47 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       if (isBootstrapAdmin) {
         setIsFirebaseAdmin(true);
+        setAccessStatus('approved');
+        writeCachedAccessStatus(nextUser.uid, 'approved');
+      } else {
+        setAccessStatus('loading');
+      }
+
+      const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (browserOffline) {
+        if (nextUser.emailVerified) {
+          pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin: isBootstrapAdmin };
+        }
+        if (active) {
+          const cached = readCachedAccessStatus(nextUser.uid);
+          setAccessStatus(isBootstrapAdmin || cached === 'approved' ? 'approved' : 'pending');
+          setFirestoreOnline(false);
+          setAuthReady(true);
+        }
+        return;
       }
 
       try {
-        await ensureFirestoreNetworkEnabled();
-
-        let adminRegistryExists = false;
-        try {
-          const adminSnap = await withTransientOfflineRetry(() =>
-            getDoc(doc(db, 'admins', nextUser.uid))
-          );
-          adminRegistryExists = adminSnap.exists();
-        } catch (err) {
-          if (!isFirestoreOfflineError(err)) {
-            console.warn('Admin check notice:', err);
-          }
-        }
-
-        const resolvedAdmin = isBootstrapAdmin || adminRegistryExists;
-        if (active) {
-          setIsFirebaseAdmin(resolvedAdmin);
-          setAuthReady(true);
-        }
-
-        // Ensure user profile + isolated private PII doc exist when email is verified
-        if (nextUser.emailVerified) {
-          await syncUserProfileDocs(nextUser, resolvedAdmin);
-          if (active && pendingProfileSyncRef.current) {
-            retryTimerId = setTimeout(() => {
-              triggerPendingProfileSync();
-            }, 10000);
-          }
+        await checkAdminAndAccess(nextUser);
+        if (active && pendingProfileSyncRef.current) {
+          retryTimerId = setTimeout(() => {
+            triggerPendingProfileSync();
+          }, 10000);
         }
       } catch (err) {
         if (!isFirestoreOfflineError(err)) {
+          if (active && !isBootstrapAdmin) {
+            setAccessStatus('pending');
+          }
           setAuthError(
             err instanceof Error ? err.message : 'Gagal menyiapkan profil akun Google Anda.'
           );
         } else {
-          setFirestoreOnline(false);
+          const cached = readCachedAccessStatus(nextUser.uid);
+          if (active) {
+            setAccessStatus(isBootstrapAdmin || cached === 'approved' ? 'approved' : 'pending');
+            setFirestoreOnline(false);
+          }
         }
       } finally {
         if (active) setAuthReady(true);
@@ -305,7 +439,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       unsubscribe();
     };
-  }, [syncUserProfileDocs]);
+  }, [syncUserProfileDocs, checkAdminAndAccess]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError('');
@@ -320,7 +454,10 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const signOutFirebase = useCallback(async () => {
+    const uid = userRef.current?.uid;
+    if (uid) clearCachedAccessStatus(uid);
     setAuthError('');
+    setAccessStatus('loading');
     await signOut(auth);
   }, []);
 
@@ -335,9 +472,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         authReady,
         signingIn,
         isFirebaseAdmin,
+        accessStatus,
+        checkingAccess,
         firestoreOnline,
         authError,
         clearAuthError,
+        refreshAccessStatus,
         signInWithGoogle,
         signOutFirebase,
       }}

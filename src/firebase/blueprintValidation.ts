@@ -354,6 +354,7 @@ export interface BlockSchemaDiagnostic {
   hasValidCreatedAtStr: boolean;
   hasTimestampCreatedAt: boolean;
   hasTimestampUpdatedAt: boolean;
+  updatedAtType?: string;
   missingRequiredKeys: string[];
   unknownKeys: string[];
 }
@@ -400,6 +401,17 @@ export function summarizeBlockSchemaForDiag(
       typeof existingData.created_at === 'string' && DATE_REGEX.test(existingData.created_at),
     hasTimestampCreatedAt: isFirestoreTimestampLike(existingData.createdAt),
     hasTimestampUpdatedAt: isFirestoreTimestampLike(existingData.updatedAt),
+    updatedAtType: !('updatedAt' in existingData)
+      ? 'missing'
+      : existingData.updatedAt === null
+        ? 'null'
+        : isFirestoreTimestampLike(existingData.updatedAt)
+          ? 'ts'
+          : Array.isArray(existingData.updatedAt)
+            ? 'list'
+            : typeof existingData.updatedAt === 'object'
+              ? 'map'
+              : typeof existingData.updatedAt,
     missingRequiredKeys: BLOCK_REQUIRED_KEYS.filter((k) => !(k in existingData)).slice(0, 12),
     unknownKeys: keys.filter((k) => !allowedSet.has(k)).slice(0, 12),
   };

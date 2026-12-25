@@ -66,6 +66,42 @@ assert.ok(
   rulesText.includes('isValidExistingBlockSchema(existing(), blockId)'),
   'Must validate existing block id and ownerUid before blocking schema repair'
 );
+assert.ok(rulesText.includes('function isApprovedUser()'), 'Must define isApprovedUser helper');
+assert.ok(
+  rulesText.includes("data.get('accessStatus', 'pending') == 'approved'"),
+  'isApprovedUser must fail-closed when accessStatus is missing'
+);
+assert.ok(
+  rulesText.includes("incoming().accessStatus == 'pending'"),
+  'Non-admin self-create must enforce accessStatus == pending'
+);
+assert.ok(
+  rulesText.includes("incoming().get('accessStatus', 'pending') == existing().get('accessStatus', 'pending')"),
+  'Owners must not be allowed to modify their own accessStatus'
+);
+assert.ok(
+  rulesText.includes("allow create: if isApprovedUser()"),
+  'Block creation must require admin approval'
+);
+assert.ok(
+  rulesText.includes("allow update: if isApprovedUser()"),
+  'Block update must require admin approval'
+);
+assert.ok(
+  rulesText.includes("allow delete: if isApprovedUser()"),
+  'Block delete must require admin approval'
+);
+assert.ok(
+  rulesText.includes("allow list: if isAdmin() || (isApprovedUser() && existing().ownerUid == request.auth.uid);"),
+  'Block listing must require admin approval for non-admins'
+);
+assert.ok(
+  Array.isArray(blueprint.entities?.UserProfile?.properties?.accessStatus?.enum) &&
+    blueprint.entities.UserProfile.properties.accessStatus.enum.includes('pending') &&
+    blueprint.entities.UserProfile.properties.accessStatus.enum.includes('approved') &&
+    blueprint.entities.UserProfile.properties.accessStatus.enum.includes('rejected'),
+  'Blueprint UserProfile.accessStatus enum must include pending, approved, rejected'
+);
 assert.ok(Object.keys(blueprint.entities).length >= 7, 'Blueprint entities present');
 
 console.log('firestore.rules.test.ts: All static security invariants verified.');

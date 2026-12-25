@@ -3,6 +3,7 @@ import { AlertTriangle, Archive, CheckCircle2, Lock, RefreshCw, X } from 'lucide
 import { HeaderBar, SidebarRail } from './components/HeaderBar';
 import { OfflineBanner } from './components/OfflineBanner';
 import { AuthGateView } from './components/AuthGateView';
+import { PendingApprovalView } from './components/PendingApprovalView';
 import { OnboardingSetupView } from './components/OnboardingSetupView';
 import { BottomNav } from './components/BottomNav';
 import { BerandaView } from './components/BerandaView';
@@ -47,8 +48,11 @@ export default function App() {
     authReady,
     signingIn,
     isFirebaseAdmin,
+    accessStatus,
+    checkingAccess,
     authError,
     clearAuthError,
+    refreshAccessStatus,
     signInWithGoogle,
     signOutFirebase,
   } = useFirebase();
@@ -325,6 +329,28 @@ export default function App() {
         onClearError={clearAuthError}
         onSignInWithGoogle={() => {
           void signInWithGoogle();
+        }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  // Step 0.25: Enforce mandatory Admin approval before new accounts can access app data
+  if (!isFirebaseAdmin && accessStatus !== 'approved') {
+    return (
+      <PendingApprovalView
+        status={accessStatus}
+        checking={checkingAccess}
+        userDisplayName={user.displayName}
+        userEmail={user.email}
+        errorMessage={authError}
+        theme={theme}
+        mode={mode}
+        onSelectTheme={setTheme}
+        onSelectMode={setMode}
+        onClearError={clearAuthError}
+        onRefreshStatus={() => {
+          void refreshAccessStatus();
         }}
         onSignOut={handleSignOut}
       />

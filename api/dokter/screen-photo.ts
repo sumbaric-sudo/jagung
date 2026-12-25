@@ -7,6 +7,7 @@ import {
   normalizeAiScreeningResponse,
 } from '../../src/utils/aiPhotoScreening.ts';
 import {
+  checkFirestoreAccessApproved,
   parseMaxAgeSeconds,
   verifyFirebaseIdTokenWithCerts,
 } from '../../src/utils/serverAuthUtils.ts';
@@ -49,6 +50,40 @@ function readFirebaseProjectId(): string {
     // Fallback empty handled below
   }
   return '';
+}
+
+function readFirebaseDatabaseId(): string {
+  const fromEnv =
+    process.env.FIREBASE_DATABASE_ID?.trim() ||
+    process.env.VITE_FIREBASE_DATABASE_ID?.trim() ||
+    '';
+  if (fromEnv) return fromEnv;
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+        firestoreDatabaseId?: string;
+      };
+      if (
+        typeof parsed.firestoreDatabaseId === 'string' &&
+        parsed.firestoreDatabaseId.trim()
+      ) {
+        return parsed.firestoreDatabaseId.trim();
+      }
+    }
+  } catch {
+    // Fallback handled below
+  }
+  return '(default)';
+}
+
+function getAuthorizedOwnerEmails(): string[] {
+  const defaults = ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com'];
+  const fromEnv = (process.env.RESEARCHER_OWNER_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return Array.from(new Set([...defaults, ...fromEnv]));
 }
 
 async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
@@ -95,9 +130,29 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     return;
   }
 
+  const idToken = authHeader.slice(7).trim();
   try {
     const certsByKid = await fetchGooglePublicCerts();
-    verifyFirebaseIdTokenWithCerts(authHeader.slice(7).trim(), { projectId, certsByKid });
+    const verified = verifyFirebaseIdTokenWithCerts(idToken, { projectId, certsByKid });
+    const approval = await checkFirestoreAccessApproved({
+      projectId,
+      databaseId: readFirebaseDatabaseId(),
+      uid: verified.uid,
+      email: verified.email,
+      idToken,
+      bootstrappedAdminEmails: getAuthorizedOwnerEmails(),
+    });
+    if (!approval.approved) {
+      res.status(approval.reason === 'unreachable' ? 503 : 403).json({
+        error:
+          approval.reason === 'unreachable'
+            ? 'Tidak dapat memverifikasi izin akun saat ini. Coba lagi sebentar.'
+            : approval.reason === 'rejected'
+              ? 'Akses akun Anda belum disetujui atau telah dicabut oleh admin.'
+              : 'Akun Anda masih menunggu persetujuan admin sebelum dapat memakai skrining AI.',
+      });
+      return;
+    }
   } catch (err) {
     res.status(401).json({
       error:

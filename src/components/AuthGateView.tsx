@@ -9,9 +9,11 @@ import {
   ShieldCheck,
   Sprout,
   Wallet,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type { AppTheme, ThemeMode } from '../hooks/useTheme';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { BrandFullLockup } from './BrandLogo';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
@@ -44,6 +46,7 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
   onSignInWithGoogle,
   onSignOut,
 }) => {
+  const isOnline = useOnlineStatus();
   const authCardContent = isCheckingSession ? (
     <div className="py-10 text-center space-y-3">
       <div
@@ -128,6 +131,19 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
+        </div>
+      )}
+
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl bg-tp-accent-soft border border-tp-accent-border px-3.5 py-2.5 flex items-start gap-2 text-xs font-semibold text-tp-accent-text"
+        >
+          <WifiOff className="w-4 h-4 shrink-0 mt-0.5 text-tp-accent-icon" aria-hidden="true" />
+          <span className="leading-snug">
+            Tidak ada koneksi internet. Login pertama kali memerlukan jaringan; akun yang sudah masuk sebelumnya tetap bisa dibuka offline.
+          </span>
         </div>
       )}
 
