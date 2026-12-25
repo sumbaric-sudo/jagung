@@ -722,6 +722,7 @@ export default function App() {
               farmerMode={state.farmerMode}
               weather={state.weather}
               fertilizations={state.fertilizations}
+              theme={theme}
               onAddBlock={addBlock}
               onOpenProfile={() => {
                 setProfileSavedNotice('');
@@ -748,6 +749,7 @@ export default function App() {
               farmerMode={state.farmerMode}
               fertilizations={state.fertilizations}
               diagnostics={state.diagnostics}
+              theme={theme}
               onChangeFarmerMode={setFarmerMode}
               onSaveDiagnosticReport={addDiagnosticReport}
               onUpdateDiagnosticReport={updateDiagnosticReport}

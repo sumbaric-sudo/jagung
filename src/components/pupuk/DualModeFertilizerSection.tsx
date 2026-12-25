@@ -70,6 +70,7 @@ export function mapCompoundFormulaToFertilizerType(
 interface DualModeFertilizerSectionProps {
   block: BlockProfile;
   farmerMode: FarmerViewMode;
+  genZStyle?: boolean;
   onQuickLogFertilizer?: (prefill: FertilizationPrefill) => void;
 }
 
@@ -113,6 +114,7 @@ function deriveDefaultsFromBlock(block: BlockProfile) {
 export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps> = ({
   block,
   farmerMode,
+  genZStyle = false,
   onQuickLogFertilizer,
 }) => {
   const initial = useMemo(() => deriveDefaultsFromBlock(block), [block]);
@@ -318,16 +320,33 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
   return (
     <section
       aria-label="Rekomendasi Pemupukan Jagung Dual-Mode"
-      className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden"
+      className={
+        genZStyle
+          ? 'genz-surface overflow-hidden'
+          : 'bg-tp-surface rounded-2xl border border-tp-border overflow-hidden'
+      }
     >
-      {/* Header & Polished Symmetrical Mode Switch */}
-      <div className="p-4 sm:p-5 border-b border-tp-border flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-tp-note">
+      <div
+        className={`p-4 sm:p-5 border-b border-tp-border flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+          genZStyle ? 'bg-transparent' : 'bg-tp-note'
+        }`}
+      >
         <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-tp-primary-text">
-            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Rekomendasi Pemupukan Jagung Dual-Mode (Balitsereal)</span>
-          </div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-tp-ink leading-snug">
+          {genZStyle ? (
+            <p className="text-xs font-medium text-tp-muted">
+              Rekomendasi Dual-Mode · Standar Balitsereal
+            </p>
+          ) : (
+            <div className="flex items-center gap-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-tp-primary-text">
+              <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Rekomendasi Pemupukan Jagung Dual-Mode (Balitsereal)</span>
+            </div>
+          )}
+          <h2
+            className={`text-lg sm:text-xl font-extrabold text-tp-ink leading-snug ${
+              genZStyle ? 'font-display tracking-tight' : ''
+            }`}
+          >
             {advisoryMode === 'sederhana'
               ? 'Panduan Pupuk & Jadwal Tabur Petani'
               : 'Mode Pakar — Kalibrasi BWD, PUTK & Gerbang Cuaca Presisi'}
@@ -337,7 +356,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
         <div
           role="group"
           aria-label="Mode Rekomendasi Pupuk Jagung"
-          className="grid grid-cols-2 w-full sm:w-auto sm:inline-grid sm:min-w-[300px] bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1 shrink-0"
+          className={`grid grid-cols-2 w-full sm:w-auto sm:inline-grid sm:min-w-[280px] rounded-xl p-1 gap-1 shrink-0 border ${
+            genZStyle
+              ? 'bg-tp-note border-tp-border'
+              : 'bg-tp-surface border-tp-border-strong'
+          }`}
         >
           <button
             type="button"
@@ -347,9 +370,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             }}
             aria-pressed={advisoryMode === 'sederhana'}
             className={`min-h-[44px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors ${
+              genZStyle ? 'genz-pressable' : ''
+            } ${
               advisoryMode === 'sederhana'
                 ? 'bg-tp-primary text-white shadow-xs'
-                : 'text-tp-muted hover:bg-tp-note'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-surface/80'
             }`}
           >
             <Leaf className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -363,9 +388,11 @@ export const DualModeFertilizerSection: React.FC<DualModeFertilizerSectionProps>
             }}
             aria-pressed={advisoryMode === 'pakar'}
             className={`min-h-[44px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg whitespace-nowrap inline-flex items-center justify-center gap-1.5 transition-colors ${
+              genZStyle ? 'genz-pressable' : ''
+            } ${
               advisoryMode === 'pakar'
                 ? 'bg-tp-primary text-white shadow-xs'
-                : 'text-tp-muted hover:bg-tp-note'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-surface/80'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />

@@ -30,6 +30,7 @@ export interface AiScreeningState {
 interface AiPhotoScreeningCardProps {
   state: AiScreeningState;
   plantPhaseLabel?: string;
+  genZStyle?: boolean;
   onUpdateState: (patch: Partial<AiScreeningState>) => void;
   onClear: () => void;
   onJumpToHara: (nutrientId: HaraNutrientId) => void;
@@ -113,6 +114,7 @@ async function compressForAiAndThumb(file: File): Promise<{
 export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
   state,
   plantPhaseLabel,
+  genZStyle = false,
   onUpdateState,
   onClear,
   onJumpToHara,
@@ -254,48 +256,93 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
   return (
     <section
       aria-label="Foto dan Skrining Gejala Lapangan"
-      className="bg-tp-surface rounded-2xl border border-tp-border p-4 space-y-3"
+      className={
+        genZStyle
+          ? 'genz-surface h-full p-5 flex flex-col justify-between gap-4'
+          : 'bg-tp-surface rounded-2xl border border-tp-border p-4 space-y-3'
+      }
     >
-      <div className="flex items-start gap-2.5">
-        <div className="w-9 h-9 rounded-xl bg-tp-primary-soft border border-tp-primary-border flex items-center justify-center shrink-0">
-          <Sparkles className="w-4 h-4 text-tp-primary-text" aria-hidden="true" />
+      <div className="space-y-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              className={`shrink-0 flex items-center justify-center border ${
+                genZStyle
+                  ? 'w-11 h-11 rounded-2xl bg-tp-primary text-white border-tp-primary'
+                  : 'w-9 h-9 rounded-xl bg-tp-primary-soft border-tp-primary-border'
+              }`}
+            >
+              <Sparkles
+                className={`w-4 h-4 ${genZStyle ? 'text-white' : 'text-tp-primary-text'}`}
+                aria-hidden="true"
+              />
+            </div>
+            <div className="min-w-0">
+              <h3
+                className={`font-extrabold text-tp-ink leading-snug ${
+                  genZStyle ? 'text-base sm:text-lg font-display tracking-tight' : 'text-sm'
+                }`}
+              >
+                {genZStyle ? 'Snap & Cek Foto' : 'Foto & Skrining Gejala Lapangan'}
+              </h3>
+              <p className="text-xs text-tp-muted mt-0.5 leading-relaxed">
+                {genZStyle
+                  ? 'Foto daun, batang, atau hama untuk skrining awal cepat sebelum cek lapangan.'
+                  : 'Unggah foto untuk skrining awal berbantuan AI sebelum verifikasi sensus.'}
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="min-w-0">
-          <h3 className="text-sm font-extrabold text-tp-ink leading-snug">
-            Foto &amp; Skrining Gejala Lapangan
-          </h3>
-          <p className="text-xs text-tp-muted mt-0.5 leading-relaxed">
-            Unggah foto untuk skrining awal berbantuan AI sebelum verifikasi sensus.
-          </p>
-        </div>
-      </div>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={(e) => {
-          void handleFileChange(e);
-        }}
-        className="sr-only"
-      />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={(e) => {
+            void handleFileChange(e);
+          }}
+          className="sr-only"
+        />
 
-      {!state.previewDataUrl ? (
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={compressing}
-          className="w-full min-h-[46px] px-3 py-2.5 rounded-xl border-[1.5px] border-dashed border-tp-accent-border bg-tp-note hover:bg-tp-accent-soft text-xs font-bold text-tp-ink flex items-center justify-center gap-2 transition-colors"
-        >
-          {compressing ? (
-            <Loader2 className="w-4 h-4 animate-spin text-tp-accent-icon" aria-hidden="true" />
-          ) : (
-            <Camera className="w-4 h-4 text-tp-accent-icon" aria-hidden="true" />
-          )}
-          <span>{compressing ? 'Memproses foto...' : 'Pilih / Ambil Foto Gejala Jagung'}</span>
-        </button>
-      ) : (
+        {!state.previewDataUrl ? (
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={compressing}
+            className={
+              genZStyle
+                ? 'genz-pressable w-full min-h-[132px] lg:min-h-[164px] px-4 py-5 rounded-2xl border-[1.5px] border-dashed border-tp-primary-border bg-tp-note hover:bg-tp-primary-soft hover:border-tp-primary-text text-tp-ink flex flex-col items-center justify-center gap-2.5 text-center transition-colors'
+                : 'w-full min-h-[46px] px-3 py-2.5 rounded-xl border-[1.5px] border-dashed border-tp-accent-border bg-tp-note hover:bg-tp-accent-soft text-xs font-bold text-tp-ink flex items-center justify-center gap-2 transition-colors'
+            }
+          >
+            {compressing ? (
+              <Loader2 className={genZStyle ? 'w-6 h-6 animate-spin text-tp-primary-text' : 'w-4 h-4 animate-spin text-tp-accent-icon'} aria-hidden="true" />
+            ) : (
+              <span
+                className={
+                  genZStyle
+                    ? 'w-11 h-11 rounded-2xl bg-tp-primary-soft border border-tp-primary-border flex items-center justify-center'
+                    : 'inline-flex'
+                }
+              >
+                <Camera className={genZStyle ? 'w-5 h-5 text-tp-primary-text' : 'w-4 h-4 text-tp-accent-icon'} aria-hidden="true" />
+              </span>
+            )}
+            <span className={genZStyle ? 'text-sm font-bold text-tp-ink' : ''}>
+              {compressing
+                ? 'Memproses foto...'
+                : genZStyle
+                  ? 'Ambil atau Unggah Foto Jagung'
+                  : 'Pilih / Ambil Foto Gejala Jagung'}
+            </span>
+            {genZStyle && (
+              <span className="text-[11px] font-medium text-tp-muted">
+                JPG, PNG, atau WebP · Kompres otomatis
+              </span>
+            )}
+          </button>
+        ) : (
         <div className="space-y-2.5">
           <div className="relative rounded-xl overflow-hidden border border-tp-border-strong bg-tp-note">
             <img
@@ -448,6 +495,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 };

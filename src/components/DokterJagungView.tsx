@@ -20,6 +20,7 @@ import type {
   FarmerViewMode,
   FertilizationLog,
 } from '../types/agronomy';
+import type { AppTheme } from '../hooks/useTheme';
 import { resolveDiagnosticDisplay, type ScreeningMode } from '../utils/diagnosticEngine';
 import {
   getActiveSeasonNumber,
@@ -59,6 +60,7 @@ export type { DokterSubTab };
 interface DokterJagungViewProps {
   block: BlockProfile;
   farmerMode: FarmerViewMode;
+  theme?: AppTheme;
   fertilizations: FertilizationLog[];
   diagnostics: DiagnosticReport[];
   onChangeFarmerMode: (mode: FarmerViewMode) => void;
@@ -73,6 +75,7 @@ interface DokterJagungViewProps {
 export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
   block,
   farmerMode,
+  theme = 'ladang',
   fertilizations,
   diagnostics,
   onChangeFarmerMode,
@@ -80,6 +83,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
   onUpdateDiagnosticReport,
   onDeleteDiagnosticReport,
 }) => {
+  const isGenZMalam = theme === 'malam';
   const activeSeason = getActiveSeasonNumber(block);
   const availableSeasons = useMemo(
     () => listBlockSeasons(block, [], fertilizations, [], diagnostics),
@@ -156,6 +160,12 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
         .sort((a, b) => b.date.localeCompare(a.date)),
     [diagnostics, block.id, selectedSeason]
   );
+
+  const activeReportCount = useMemo(
+    () => blockReports.filter((r) => r.resolution_status !== 'resolved').length,
+    [blockReports]
+  );
+  const resolvedReportCount = blockReports.length - activeReportCount;
 
   const filteredReports = useMemo(() => {
     const q = logSearch.trim().toLowerCase();
@@ -343,6 +353,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
     <AiPhotoScreeningCard
       state={aiScreening}
       plantPhaseLabel={plantPhaseLabel}
+      genZStyle={isGenZMalam}
       onUpdateState={(patch) => setAiScreening((prev) => ({ ...prev, ...patch }))}
       onClear={() =>
         setAiScreening({
@@ -361,117 +372,87 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
     />
   );
 
-  return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Header & 3 Sub-Tabs Navigation */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-tp-ink leading-tight">
-            {isExpert
-              ? 'Dokter Jagung — Klinik Skrining Hara & PHT Lapangan'
-              : 'Dokter Jagung — Cek Daun, Hama & Takaran Obat'}
-          </h1>
-          <p className="text-xs sm:text-sm text-tp-muted mt-0.5 break-words">
-            {block.farmer_name} · {block.block_name} · Musim Tanam {selectedSeason}
-          </p>
-        </div>
+  const subTabPanelNode = (
+    <div role="tabpanel">
+      {draft.activeSubTab === 'hara' && (
+        <DefisiensiHaraModule
+          block={block}
+          mode={screeningMode}
+          hasFertHistory12m={blockHasFertHistory}
+          expandedNutrient={draft.haraExpanded}
+          cardsDraft={draft.haraCards}
+          aiScreeningSlot={isGenZMalam ? undefined : aiScreeningCardNode}
+          genZStyle={isGenZMalam}
+          onChangeExpanded={(next) => updateDraft((prev) => ({ ...prev, haraExpanded: next }))}
+          onUpdateCardDraft={handleUpdateHaraCard}
+          onChangeMode={handleChangeScreeningMode}
+          onCrossCheckOpt={() => updateDraft((prev) => ({ ...prev, activeSubTab: 'hama' }))}
+          onSaveDiagnosticReport={onSaveDiagnosticReport}
+          onApplySprayPreset={setSprayPreset}
+        />
+      )}
 
-        <div
-          role="tablist"
-          aria-label="Modul Dokter Jagung"
-          className="grid grid-cols-3 sm:flex sm:flex-nowrap w-full lg:w-auto bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1 self-start lg:self-auto"
-        >
-          {subTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = draft.activeSubTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => updateDraft((prev) => ({ ...prev, activeSubTab: tab.id }))}
-                className={`min-h-[44px] px-2 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap flex-1 sm:flex-none transition-colors ${
-                  active
-                    ? 'bg-tp-primary text-white'
-                    : 'text-tp-muted hover:bg-tp-note'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
-                <span className="sm:hidden">{tab.shortLabel}</span>
-                <span className="hidden sm:inline">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {draft.activeSubTab === 'hama' && (
+        <HamaPenyakitModule
+          block={block}
+          mode={screeningMode}
+          hasFertHistory12m={blockHasFertHistory}
+          categoryFilter={draft.hamaCategory}
+          expandedOpt={draft.hamaExpanded}
+          cardsDraft={draft.hamaCards}
+          aiScreeningSlot={isGenZMalam ? undefined : aiScreeningCardNode}
+          genZStyle={isGenZMalam}
+          onChangeCategoryFilter={(next) =>
+            updateDraft((prev) => ({ ...prev, hamaCategory: next }))
+          }
+          onChangeExpanded={(next) => updateDraft((prev) => ({ ...prev, hamaExpanded: next }))}
+          onUpdateCardDraft={handleUpdateHamaCard}
+          onChangeMode={handleChangeScreeningMode}
+          onSaveDiagnosticReport={onSaveDiagnosticReport}
+          onApplySprayPreset={setSprayPreset}
+        />
+      )}
 
-      {/* Active Sub-Module */}
-      <div role="tabpanel">
-        {draft.activeSubTab === 'hara' && (
-          <DefisiensiHaraModule
-            block={block}
-            mode={screeningMode}
-            hasFertHistory12m={blockHasFertHistory}
-            expandedNutrient={draft.haraExpanded}
-            cardsDraft={draft.haraCards}
-            aiScreeningSlot={aiScreeningCardNode}
-            onChangeExpanded={(next) => updateDraft((prev) => ({ ...prev, haraExpanded: next }))}
-            onUpdateCardDraft={handleUpdateHaraCard}
-            onChangeMode={handleChangeScreeningMode}
-            onCrossCheckOpt={() => updateDraft((prev) => ({ ...prev, activeSubTab: 'hama' }))}
-            onSaveDiagnosticReport={onSaveDiagnosticReport}
-            onApplySprayPreset={setSprayPreset}
-          />
-        )}
+      {draft.activeSubTab === 'validasi' && (
+        <ValidasiLapanganModule
+          block={block}
+          mode={screeningMode}
+          hasFertHistory12m={blockHasFertHistory}
+          draft={draft.validasi}
+          genZStyle={isGenZMalam}
+          onUpdateDraft={(patch) =>
+            updateDraft((prev) => ({ ...prev, validasi: { ...prev.validasi, ...patch } }))
+          }
+          onSaveDiagnosticReport={onSaveDiagnosticReport}
+        />
+      )}
+    </div>
+  );
 
-        {draft.activeSubTab === 'hama' && (
-          <HamaPenyakitModule
-            block={block}
-            mode={screeningMode}
-            hasFertHistory12m={blockHasFertHistory}
-            categoryFilter={draft.hamaCategory}
-            expandedOpt={draft.hamaExpanded}
-            cardsDraft={draft.hamaCards}
-            aiScreeningSlot={aiScreeningCardNode}
-            onChangeCategoryFilter={(next) =>
-              updateDraft((prev) => ({ ...prev, hamaCategory: next }))
-            }
-            onChangeExpanded={(next) => updateDraft((prev) => ({ ...prev, hamaExpanded: next }))}
-            onUpdateCardDraft={handleUpdateHamaCard}
-            onChangeMode={handleChangeScreeningMode}
-            onSaveDiagnosticReport={onSaveDiagnosticReport}
-            onApplySprayPreset={setSprayPreset}
-          />
-        )}
-
-        {draft.activeSubTab === 'validasi' && (
-          <ValidasiLapanganModule
-            block={block}
-            mode={screeningMode}
-            hasFertHistory12m={blockHasFertHistory}
-            draft={draft.validasi}
-            onUpdateDraft={(patch) =>
-              updateDraft((prev) => ({ ...prev, validasi: { ...prev.validasi, ...patch } }))
-            }
-            onSaveDiagnosticReport={onSaveDiagnosticReport}
-          />
-        )}
-      </div>
-
-      {/* PHT Knapsack Spray Tank Calibration Calculator */}
-      <SprayCalibrationCard block={block} mode={screeningMode} preset={sprayPreset} />
-
-      {/* Integrated Block Field Log History — Collapsible on Mobile */}
-      <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">
+  const fieldLogSectionNode = (
+      <section
+        className={
+          isGenZMalam
+            ? 'genz-surface overflow-hidden'
+            : 'bg-tp-surface rounded-2xl border border-tp-border overflow-hidden'
+        }
+      >
         <button
           type="button"
           onClick={() => setShowFieldLog((v) => !v)}
           aria-expanded={showFieldLog}
-          className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-tp-note hover:bg-tp-note text-left transition-colors"
+          className={`w-full px-4 sm:px-5 flex items-center justify-between gap-3 text-left transition-colors ${
+            isGenZMalam
+              ? 'py-4 bg-transparent hover:bg-tp-note/60 genz-pressable'
+              : 'py-3.5 bg-tp-note hover:bg-tp-note'
+          }`}
         >
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-extrabold text-tp-ink truncate">
+            <h2
+              className={`text-sm sm:text-base font-extrabold text-tp-ink truncate ${
+                isGenZMalam ? 'font-display tracking-tight' : ''
+              }`}
+            >
               {isExpert
                 ? `Riwayat Field Log — ${block.block_name} (MT ${selectedSeason})`
                 : `Catatan Pemeriksaan Kebun (MT ${selectedSeason})`}
@@ -479,10 +460,16 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
             <p className="text-[11px] sm:text-xs text-tp-muted tabular-nums mt-0.5 truncate">
               {blockReports.length === 0
                 ? 'Belum ada catatan pemeriksaan pada musim ini'
-                : `${blockReports.filter((r) => r.resolution_status !== 'resolved').length} aktif dipantau · ${blockReports.filter((r) => r.resolution_status === 'resolved').length} terkendali`}
+                : `${activeReportCount} aktif dipantau · ${resolvedReportCount} terkendali`}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-tp-primary-text shrink-0">
+          <span
+            className={`inline-flex items-center gap-1.5 text-xs font-bold shrink-0 ${
+              isGenZMalam
+                ? 'px-2.5 py-1.5 rounded-lg bg-tp-note border border-tp-border text-tp-ink font-mono'
+                : 'text-tp-primary-text'
+            }`}
+          >
             <span className="tabular-nums">{blockReports.length}</span>
             {showFieldLog ? (
               <ChevronUp className="w-4 h-4" aria-hidden="true" />
@@ -866,6 +853,199 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
         </>
         )}
       </section>
+  );
+
+  if (isGenZMalam) {
+    return (
+      <div className="radar-dokter-scope space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <section className="lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <div className="space-y-2.5">
+              <p className="font-mono text-[11px] sm:text-xs uppercase tracking-[0.08em] text-tp-muted truncate">
+                {block.farmer_name} · {block.block_name} · MT {selectedSeason}
+              </p>
+              <h1 className="font-display text-2xl sm:text-[32px] font-extrabold text-tp-ink leading-[1.1] tracking-tight">
+                {isExpert ? 'Klinik Skrining Hara & PHT' : 'Cek Jagung Cepat & Akurat'}
+              </h1>
+              <p className="text-xs sm:text-sm text-tp-muted max-w-[54ch]">
+                {isExpert
+                  ? 'Skrining gejala berbasis bukti, gerbang kimia PHT, dan catatan lapangan per petak.'
+                  : 'Foto daun, centang tanda di kebun, langsung tahu langkah dan takaran tangki.'}
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3 pt-4 border-t border-tp-border/70">
+                <div className="min-w-0">
+                  <div
+                    className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${
+                      activeReportCount > 0 ? 'text-tp-accent-text' : 'text-tp-ink'
+                    }`}
+                  >
+                    {activeReportCount}
+                  </div>
+                  <div className="text-[11px] font-medium text-tp-muted mt-1 truncate">
+                    Aktif Dipantau
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div
+                    className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${
+                      resolvedReportCount > 0 ? 'text-tp-primary-text' : 'text-tp-ink'
+                    }`}
+                  >
+                    {resolvedReportCount}
+                  </div>
+                  <div className="text-[11px] font-medium text-tp-muted mt-1 truncate">
+                    Terkendali
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none text-tp-ink">
+                    {blockReports.length}
+                  </div>
+                  <div className="text-[11px] font-medium text-tp-muted mt-1 truncate">
+                    Total Cek MT {selectedSeason}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div
+                  role="tablist"
+                  aria-label="Modul Dokter Jagung"
+                  className="grid grid-cols-3 sm:inline-flex gap-1 p-1 rounded-xl bg-tp-note/90 border border-tp-border w-full sm:w-auto"
+                >
+                  {subTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = draft.activeSubTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => updateDraft((prev) => ({ ...prev, activeSubTab: tab.id }))}
+                        className={`min-h-[44px] sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors genz-pressable ${
+                          active
+                            ? 'bg-tp-primary text-white shadow-sm'
+                            : 'text-tp-muted hover:text-tp-ink hover:bg-tp-surface/80'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                        <span>{tab.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Mode tampilan Dokter Jagung"
+                  className="inline-flex shrink-0 self-start sm:self-auto p-1 rounded-xl bg-tp-note/90 border border-tp-border gap-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!isExpert}
+                    onClick={() => handleChangeScreeningMode('simple')}
+                    className={`min-h-[44px] sm:min-h-[40px] px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors genz-pressable ${
+                      !isExpert
+                        ? 'bg-tp-surface text-tp-ink border border-tp-border-strong'
+                        : 'text-tp-muted hover:text-tp-ink border border-transparent'
+                    }`}
+                  >
+                    Sederhana
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={isExpert}
+                    onClick={() => handleChangeScreeningMode('expert')}
+                    className={`min-h-[44px] sm:min-h-[40px] px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors genz-pressable ${
+                      isExpert
+                        ? 'bg-tp-surface text-tp-ink border border-tp-border-strong'
+                        : 'text-tp-muted hover:text-tp-ink border border-transparent'
+                    }`}
+                  >
+                    Pakar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="lg:col-span-5 min-w-0 flex flex-col">
+            {aiScreeningCardNode}
+          </div>
+        </div>
+
+        {subTabPanelNode}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="lg:col-span-5 min-w-0">
+            <SprayCalibrationCard
+              block={block}
+              mode={screeningMode}
+              preset={sprayPreset}
+              genZStyle={true}
+            />
+          </div>
+          <div className="lg:col-span-7 min-w-0">
+            {fieldLogSectionNode}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-tp-ink leading-tight">
+            {isExpert
+              ? 'Dokter Jagung — Klinik Skrining Hara & PHT Lapangan'
+              : 'Dokter Jagung — Cek Daun, Hama & Takaran Obat'}
+          </h1>
+          <p className="text-xs sm:text-sm text-tp-muted mt-0.5 break-words">
+            {block.farmer_name} · {block.block_name} · Musim Tanam {selectedSeason}
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Modul Dokter Jagung"
+          className="grid grid-cols-3 sm:flex sm:flex-nowrap w-full lg:w-auto bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1 self-start lg:self-auto"
+        >
+          {subTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = draft.activeSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => updateDraft((prev) => ({ ...prev, activeSubTab: tab.id }))}
+                className={`min-h-[44px] px-2 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap flex-1 sm:flex-none transition-colors ${
+                  active
+                    ? 'bg-tp-primary text-white'
+                    : 'text-tp-muted hover:bg-tp-note'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden={true} />
+                <span className="sm:hidden">{tab.shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {subTabPanelNode}
+
+      <SprayCalibrationCard block={block} mode={screeningMode} preset={sprayPreset} />
+
+      {fieldLogSectionNode}
     </div>
   );
 };

@@ -443,6 +443,46 @@
   letter-spacing: -0.015em;
 }
 
+/* Radar Malam — Gen Z Bento Scope for Dokter Jagung & Beranda (light & dark compatible) */
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .rounded-2xl {
+  border-radius: 1.25rem;
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .rounded-xl {
+  border-radius: 0.9rem;
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) section.bg-tp-surface {
+  border-top-width: 1px;
+  border-top-color: var(--tp-border);
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .genz-surface {
+  background-color: var(--tp-surface);
+  border: 1px solid var(--tp-border);
+  border-radius: 1.375rem;
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .genz-tile-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .genz-tile-scroll::-webkit-scrollbar {
+  display: none;
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .genz-hero-mesh {
+  background-image:
+    radial-gradient(circle at 92% 10%, rgba(94, 234, 212, 0.14), transparent 46%),
+    radial-gradient(circle at 6% 96%, rgba(251, 191, 36, 0.09), transparent 42%);
+}
+:root[data-theme="malam"][data-mode="light"] :is(.radar-dokter-scope, .radar-genz-scope) .genz-hero-mesh {
+  background-image:
+    radial-gradient(circle at 92% 10%, rgba(15, 118, 110, 0.11), transparent 48%),
+    radial-gradient(circle at 6% 96%, rgba(180, 83, 9, 0.08), transparent 42%);
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .genz-pressable {
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms ease, background-color 150ms ease;
+}
+:root[data-theme="malam"] :is(.radar-dokter-scope, .radar-genz-scope) .genz-pressable:active {
+  transform: scale(0.985);
+}
+
 /* Custom accessible focus ring across all 6 theme/mode combinations */
 button:focus-visible,
 a:focus-visible,

@@ -51,6 +51,7 @@ interface ValidasiLapanganModuleProps {
   mode?: ScreeningMode;
   hasFertHistory12m?: boolean;
   draft: ValidasiDraft;
+  genZStyle?: boolean;
   onUpdateDraft: (patch: Partial<ValidasiDraft>) => void;
   onSaveDiagnosticReport?: (report: Omit<DiagnosticReport, 'id'>) => string | void;
 }
@@ -62,6 +63,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
   mode = 'simple',
   hasFertHistory12m = false,
   draft,
+  genZStyle = false,
   onUpdateDraft,
   onSaveDiagnosticReport,
 }) => {
@@ -244,7 +246,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
   return (
     <div className="space-y-5">
       {/* Compact Interactive 5-Step Stepper */}
-      <section className="bg-tp-surface rounded-2xl border border-tp-border p-4 sm:p-5 space-y-4">
+      <section className={genZStyle ? 'genz-surface p-5 space-y-4' : 'bg-tp-surface rounded-2xl border border-tp-border p-4 sm:p-5 space-y-4'}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <ClipboardCheck
@@ -252,7 +254,7 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
               aria-hidden="true"
             />
             <div className="min-w-0">
-              <h2 className="text-base sm:text-xl font-extrabold text-tp-ink leading-snug">
+              <h2 className={`font-extrabold text-tp-ink leading-snug ${genZStyle ? 'font-display text-lg sm:text-xl tracking-tight' : 'text-base sm:text-xl'}`}>
                 {isExpert
                   ? 'Protokol 5 Langkah Validasi Lapangan Jagung'
                   : '5 Langkah Cek Kebun Jagung (Urut & Cepat)'}
@@ -292,7 +294,11 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
         <div
           role="tablist"
           aria-label="Langkah pemeriksaan lapangan 1 sampai 5"
-          className="grid grid-cols-5 gap-1.5 bg-tp-note border border-tp-border rounded-xl p-1"
+          className={
+            genZStyle
+              ? 'grid grid-cols-5 gap-2'
+              : 'grid grid-cols-5 gap-1.5 bg-tp-note border border-tp-border rounded-xl p-1'
+          }
         >
           {FIVE_STEP_VALIDATION_DATA.map((step, idx) => {
             const active = activeStepIdx === idx;
@@ -303,13 +309,21 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveStepIdx(idx)}
-                className={`min-h-[44px] px-1.5 sm:px-2.5 py-1.5 rounded-lg text-center transition-colors flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 ${
-                  active
-                    ? 'bg-tp-primary text-white'
-                    : 'text-tp-muted hover:bg-tp-border/60'
-                }`}
+                className={
+                  genZStyle
+                    ? `genz-pressable min-h-[56px] px-2 py-2 rounded-2xl border text-center flex flex-col items-center justify-center gap-0.5 ${
+                        active
+                          ? 'bg-tp-primary border-tp-primary text-white'
+                          : 'bg-tp-note/70 border-tp-border text-tp-muted hover:border-tp-primary-border hover:text-tp-ink'
+                      }`
+                    : `min-h-[44px] px-1.5 sm:px-2.5 py-1.5 rounded-lg text-center transition-colors flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 ${
+                        active
+                          ? 'bg-tp-primary text-white'
+                          : 'text-tp-muted hover:bg-tp-border/60'
+                      }`
+                }
               >
-                <span className="font-mono text-xs sm:text-sm font-extrabold tabular-nums">
+                <span className={`font-mono font-extrabold tabular-nums ${genZStyle ? 'text-base leading-none' : 'text-xs sm:text-sm'}`}>
                   {step.stepNumber}
                 </span>
                 <span className="text-[10px] sm:text-xs font-bold leading-tight truncate max-w-full">

@@ -17,12 +17,14 @@ interface SprayCalibrationCardProps {
   block: BlockProfile;
   mode?: ScreeningMode;
   preset?: SprayPresetPayload | null;
+  genZStyle?: boolean;
 }
 
 export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
   block,
   mode = 'simple',
   preset,
+  genZStyle = false,
 }) => {
   const isExpert = mode === 'expert';
   const phase = useMemo(() => getCornPhase(block.planting_date), [block.planting_date]);
@@ -93,26 +95,38 @@ export const SprayCalibrationCard: React.FC<SprayCalibrationCardProps> = ({
     <section
       id="spray-calibration-card"
       aria-label="Kalkulator Kalibrasi Tangki Semprot PHT"
-      className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden"
+      className={
+        genZStyle
+          ? 'genz-surface overflow-hidden'
+          : 'bg-tp-surface rounded-2xl border border-tp-border overflow-hidden'
+      }
     >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 bg-tp-note hover:bg-tp-note text-left transition-colors"
+        className={`w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 text-left transition-colors ${
+          genZStyle ? 'bg-tp-surface hover:bg-tp-note/70' : 'bg-tp-note hover:bg-tp-note'
+        }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Droplets className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-3 min-w-0">
+          {genZStyle ? (
+            <span className="w-10 h-10 rounded-xl bg-tp-primary-soft border border-tp-primary-border flex items-center justify-center shrink-0">
+              <Droplets className="w-4 h-4 text-tp-primary-text" aria-hidden="true" />
+            </span>
+          ) : (
+            <Droplets className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+          )}
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-extrabold text-tp-ink">
+            <h2 className={`font-extrabold text-tp-ink ${genZStyle ? 'text-sm sm:text-base font-display tracking-tight' : 'text-sm sm:text-base'}`}>
               {isExpert
-                ? 'Kalkulator Dosis Tangki Semprot PHT (14L / 16L / 20L)'
-                : 'Kalkulator Takaran Tangki Semprot (14L / 16L / 20L)'}
+                ? 'Kalkulator Dosis Tangki Semprot PHT'
+                : 'Kalkulator Takaran Tangki Semprot'}
             </h2>
-            <p className="text-xs text-tp-muted mt-0.5">
+            <p className="text-xs text-tp-muted mt-0.5 leading-snug">
               {isExpert
-                ? `Konversi takaran label pestisida/pupuk daun ke dosis per tangki, takaran praktis (sdm, sdt, tutup botol), & total kebutuhan petak ${block.area_ha} ha (${phase.phaseLabel}).`
-                : `Hitung cepat berapa sendok / tutup botol obat atau pupuk daun per tangki dan berapa total tangki untuk kebun ${block.area_ha} ha.`}
+                ? `14L / 16L / 20L · ${block.area_ha} ha · ${phase.phaseLabel}`
+                : `Cepat hitung sendok/tutup per tangki · ${block.area_ha} ha`}
             </p>
           </div>
         </div>

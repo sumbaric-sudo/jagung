@@ -30,6 +30,7 @@ import type {
   TreatmentCohort,
   WeatherState,
 } from '../types/agronomy';
+import type { AppTheme } from '../hooks/useTheme';
 import {
   calculateCornFertilizationPlan,
   checkFertilizerIncompatibility,
@@ -96,6 +97,7 @@ interface KebunPupukViewProps {
   farmerMode: FarmerViewMode;
   weather: WeatherState;
   fertilizations: FertilizationLog[];
+  theme?: AppTheme;
   onAddBlock: (block: Omit<BlockProfile, 'id' | 'created_at'>) => void;
   onOpenProfile?: () => void;
   onUpdateLab: (blockId: string, lab: LabCorrection) => void;
@@ -125,6 +127,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   farmerMode,
   weather,
   fertilizations,
+  theme = 'ladang',
   onAddBlock,
   onOpenProfile,
   onUpdateLab,
@@ -132,6 +135,7 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   onUpdateFertilization,
   onDeleteFertilization,
 }) => {
+  const isGenZMalam = theme === 'malam';
   const applyLab = farmerMode === 'profesional';
   const activeSeason = getActiveSeasonNumber(block);
   const [selectedSeason, setSelectedSeason] = useState<number>(activeSeason);
@@ -786,209 +790,466 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-tp-ink">
-            Lahan Jagung &amp; Pemupukan Presisi
-          </h1>
-          <p className="text-xs sm:text-sm text-tp-muted mt-0.5">
-            Fase HST, matriks Balitsereal, kalkulator kios &amp; catatan pemupukan
-          </p>
-        </div>
+    <div className={isGenZMalam ? 'radar-genz-scope space-y-4 sm:space-y-5' : 'space-y-4 sm:space-y-5'}>
+      {isGenZMalam ? (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <section className="lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div className="space-y-2.5">
+                <p className="font-mono text-[11px] sm:text-xs text-tp-muted truncate">
+                  {block.farmer_name} · {block.village_name} · {block.farmer_group_code}
+                </p>
+                <h1 className="font-display text-3xl sm:text-[34px] font-extrabold text-tp-ink leading-[1.08] tracking-tight text-balance break-words">
+                  {block.block_name}
+                </h1>
+                <p className="text-xs sm:text-sm text-tp-muted break-words">
+                  {block.variety_name || activeVariety.name} · {SOIL_LABELS[block.soil_type]} · {TOPO_LABELS[block.topography]}
+                </p>
+              </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setBlockError('');
-              setShowAddBlockModal(true);
-            }}
-            className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs sm:text-sm font-bold text-tp-ink flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
-          >
-            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="sm:hidden">Petak Baru</span>
-            <span className="hidden sm:inline">Tambah Petak Baru</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (showFertForm && !editingFertId) {
-                setShowFertForm(false);
-              } else {
-                handleOpenNewFertForm();
-              }
-            }}
-            className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
-          >
-            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Catat Pupuk</span>
-          </button>
-        </div>
-      </div>
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-3 pt-4 border-t border-tp-border/70">
+                  <div className="min-w-0">
+                    <div className="font-mono text-xl sm:text-2xl font-bold text-tp-ink tabular-nums leading-none truncate">
+                      {block.area_ha} ha
+                    </div>
+                    <div className="text-[11px] text-tp-muted mt-1 tabular-nums truncate">
+                      {block.total_plants.toLocaleString('id-ID')} tan
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-mono text-xl sm:text-2xl font-bold text-tp-primary-text tabular-nums leading-none truncate">
+                      {plan.hstDays} HST
+                    </div>
+                    <div className="text-[11px] text-tp-muted mt-1 truncate">
+                      Kelas {plan.landClass}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-mono text-xl sm:text-2xl font-bold text-tp-primary-text tabular-nums leading-none truncate">
+                      {plan.targetDryGrainTonHa.toFixed(1)}
+                    </div>
+                    <div className="text-[11px] text-tp-muted mt-1 truncate">
+                      Target t/ha
+                    </div>
+                  </div>
+                </div>
 
-      {/* Block Profile & HST Card — Compact Summary + Collapsible Details on Mobile */}
-      <section className="bg-tp-surface rounded-2xl border border-tp-border p-3.5 sm:p-5 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="text-[11px] sm:text-xs font-semibold text-tp-muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span>{block.farmer_name}</span>
-              <span aria-hidden="true">·</span>
-              <span>{block.village_name}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono">{block.farmer_group_code}</span>
-            </div>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 mt-0.5">
-              <h2 className="text-lg sm:text-xl font-extrabold text-tp-ink break-words">
-                {block.block_name}
-              </h2>
-              <div className="flex items-center gap-2 text-xs font-extrabold tabular-nums md:hidden">
-                <span className="text-tp-primary-text">
-                  {plan.landClass} · {plan.hstDays} HST
-                </span>
-                <span className="text-tp-muted">·</span>
-                <span className="text-tp-primary-text">
-                  Target {plan.targetDryGrainTonHa.toFixed(1)} t/ha
-                </span>
+                <div className={`grid gap-1.5 sm:gap-2 ${onOpenProfile ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (showFertForm && !editingFertId) {
+                        setShowFertForm(false);
+                      } else {
+                        handleOpenNewFertForm();
+                      }
+                    }}
+                    className="min-h-[44px] px-1.5 sm:px-3.5 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1 whitespace-nowrap truncate genz-pressable"
+                  >
+                    <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                    <span>Catat Pupuk</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBlockError('');
+                      setShowAddBlockModal(true);
+                    }}
+                    className="min-h-[44px] px-1.5 sm:px-3.5 py-2 rounded-xl border border-tp-border-strong bg-tp-surface/90 hover:bg-tp-note-hover text-[11px] sm:text-sm font-bold text-tp-ink flex items-center justify-center gap-1 whitespace-nowrap truncate genz-pressable"
+                  >
+                    <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                    <span>Petak Baru</span>
+                  </button>
+                  {onOpenProfile && (
+                    <button
+                      type="button"
+                      onClick={onOpenProfile}
+                      className="min-h-[44px] px-1.5 sm:px-3.5 py-2 rounded-xl border border-tp-border bg-tp-note/90 hover:bg-tp-note-hover text-[11px] sm:text-sm font-semibold text-tp-ink flex items-center justify-center gap-1 whitespace-nowrap truncate genz-pressable"
+                    >
+                      <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Edit Petak</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          </div>
+            </section>
 
-          <div className="flex flex-wrap items-center justify-between md:justify-end gap-2 sm:gap-4">
-            <div className="flex items-center gap-2">
-              {onOpenProfile && (
-                <button
-                  type="button"
-                  onClick={onOpenProfile}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-primary-soft text-xs font-bold text-tp-primary-text flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Edit Petak</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowBlockSpecs((v) => !v)}
-                aria-expanded={showBlockSpecs}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <span>{showBlockSpecs ? 'Ringkas' : 'Detail Lahan'}</span>
-                {showBlockSpecs ? (
-                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-            <div className="hidden md:block text-right">
-              <div className="text-[11px] font-semibold text-tp-muted">Kelas &amp; Fase</div>
-              <div className="text-lg font-extrabold text-tp-primary-text tabular-nums">
-                {plan.landClass} · {plan.hstDays} HST
-              </div>
-            </div>
-            <div className="hidden md:block h-9 w-px bg-tp-border shrink-0" />
-            <div className="hidden md:block text-right">
-              <div className="text-[11px] font-semibold text-tp-muted">Target Pipilan 14%</div>
-              <div className="text-xl font-extrabold text-tp-primary-text tabular-nums whitespace-nowrap">
-                {plan.targetDryGrainTonHa.toFixed(1)}{' '}
-                <span className="text-xs font-bold">t/ha</span>
-              </div>
-            </div>
-          </div>
-        </div>
+            <section className="lg:col-span-5 min-w-0 genz-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-tp-muted truncate">
+                    Kepatuhan Hara · MT {selectedSeason}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowBlockSpecs((v) => !v)}
+                    aria-expanded={showBlockSpecs}
+                    className="min-h-[34px] px-2.5 rounded-xl bg-tp-note border border-tp-border hover:bg-tp-note-hover text-[11px] font-bold text-tp-ink inline-flex items-center gap-1 whitespace-nowrap shrink-0 genz-pressable"
+                  >
+                    <span>{showBlockSpecs ? 'Ringkas' : 'Detail Lahan'}</span>
+                    {showBlockSpecs ? (
+                      <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
 
-        {showBlockSpecs && (
-        <div className="pt-3 border-t border-tp-border space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 text-xs sm:text-sm [&>div]:min-w-0">
-            <div>
-              <div className="text-[11px] text-tp-muted">Luas &amp; Populasi</div>
-              <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
-                {block.area_ha} ha · {block.total_plants.toLocaleString('id-ID')} tan
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-tp-muted">Jarak Tanam</div>
-              <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
-                {PLANTING_SPACING_PRESETS[block.planting_spacing]?.label ?? block.planting_spacing}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-tp-muted">Tanam / Fase</div>
-              <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
-                {block.planting_date} · {plan.phaseLabel}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-tp-muted">Tanah &amp; Topografi</div>
-              <div className="font-bold text-tp-ink mt-0.5 break-words">
-                {SOIL_LABELS[block.soil_type]} · {TOPO_LABELS[block.topography]}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-tp-muted">Varietas &amp; Benih</div>
-              <div className="font-bold text-tp-ink mt-0.5 break-words">
-                {block.variety_name || activeVariety.name} ·{' '}
-                {block.seed_status === 'certified' ? 'Bersertifikat' : 'Turunan (75%)'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] text-tp-muted">Koordinat GPS</div>
-              <div className="font-mono text-xs font-semibold text-tp-ink mt-0.5 tabular-nums truncate">
-                {block.center_lat !== null && block.center_lng !== null
-                  ? `${block.center_lat.toFixed(4)}, ${block.center_lng.toFixed(4)}`
-                  : 'Belum direkam'}
-              </div>
-            </div>
-          </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="font-mono text-3xl sm:text-[36px] font-bold text-tp-primary-text tabular-nums leading-none">
+                    {seasonalElementalCompliance.overallPct}%
+                  </div>
+                  <div className="text-xs text-tp-muted tabular-nums text-right">
+                    {blockFerts.length} aplikasi tercatat
+                  </div>
+                </div>
 
-          {/* Toggleable Cultivar Characteristics */}
-          <div className="rounded-xl bg-tp-note border border-tp-border p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-tp-primary-text min-w-0">
-                <Sprout className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">
+                <div className="space-y-2.5 pt-1">
+                  {[
+                    {
+                      label: 'Nitrogen (N)',
+                      pct: seasonalElementalCompliance.nPct,
+                      applied: seasonalElementalCompliance.appliedN,
+                      target: seasonalElementalCompliance.targetN,
+                    },
+                    {
+                      label: 'Fosfat (P₂O₅)',
+                      pct: seasonalElementalCompliance.pPct,
+                      applied: seasonalElementalCompliance.appliedP,
+                      target: seasonalElementalCompliance.targetP,
+                    },
+                    {
+                      label: 'Kalium (K₂O)',
+                      pct: seasonalElementalCompliance.kPct,
+                      applied: seasonalElementalCompliance.appliedK,
+                      target: seasonalElementalCompliance.targetK,
+                    },
+                  ].map((item) => (
+                    <div key={item.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] tabular-nums">
+                        <span className="font-semibold text-tp-ink">{item.label}</span>
+                        <span className="font-mono text-tp-muted">
+                          {item.applied}/{item.target} kg · {item.pct}%
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-tp-note-hover overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-tp-primary transition-all"
+                          style={{ width: `${item.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-tp-border/70 flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-tp-muted truncate">
                   {activeVariety.name} · {activeVariety.harvestDaysRange}
                 </span>
+                <span className="font-mono text-tp-muted tabular-nums shrink-0">
+                  {block.center_lat !== null && block.center_lng !== null
+                    ? `${block.center_lat.toFixed(2)}, ${block.center_lng.toFixed(2)}`
+                    : 'Tanpa GPS'}
+                </span>
               </div>
+            </section>
+          </div>
+
+          {showBlockSpecs && (
+            <section className="genz-surface p-4 sm:p-5 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs sm:text-sm [&>div]:min-w-0">
+                <div>
+                  <div className="text-[11px] text-tp-muted">Luas &amp; Populasi</div>
+                  <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
+                    {block.area_ha} ha · {block.total_plants.toLocaleString('id-ID')} tan
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-tp-muted">Jarak Tanam</div>
+                  <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
+                    {PLANTING_SPACING_PRESETS[block.planting_spacing]?.label ?? block.planting_spacing}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-tp-muted">Tanam / Fase</div>
+                  <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
+                    {block.planting_date} · {plan.phaseLabel}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-tp-muted">Tanah &amp; Topografi</div>
+                  <div className="font-bold text-tp-ink mt-0.5 break-words">
+                    {SOIL_LABELS[block.soil_type]} · {TOPO_LABELS[block.topography]}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-tp-muted">Varietas &amp; Benih</div>
+                  <div className="font-bold text-tp-ink mt-0.5 break-words">
+                    {block.variety_name || activeVariety.name} ·{' '}
+                    {block.seed_status === 'certified' ? 'Bersertifikat' : 'Turunan (75%)'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-tp-muted">Koordinat GPS</div>
+                  <div className="font-mono text-xs font-semibold text-tp-ink mt-0.5 tabular-nums truncate">
+                    {block.center_lat !== null && block.center_lng !== null
+                      ? `${block.center_lat.toFixed(4)}, ${block.center_lng.toFixed(4)}`
+                      : 'Belum direkam'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-tp-border/70 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-tp-primary-text min-w-0">
+                    <Sprout className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      Profil Varietas: {activeVariety.name} · {activeVariety.harvestDaysRange}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowVarietyProfile((v) => !v)}
+                    className="text-xs font-bold text-tp-primary-text underline whitespace-nowrap shrink-0"
+                  >
+                    {showVarietyProfile ? 'Tutup' : 'Keunggulan'}
+                  </button>
+                </div>
+                {showVarietyProfile && (
+                  <div className="space-y-2.5 text-xs pt-1">
+                    <div className="text-tp-muted">
+                      <strong className="text-tp-ink">Produsen:</strong> {activeVariety.producer} ·{' '}
+                      <strong className="text-tp-ink">Lahan:</strong> {activeVariety.recommendedLand}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="rounded-xl bg-tp-note/70 p-3.5 space-y-1">
+                        <div className="text-[11px] font-bold text-tp-primary-text">Keunggulan</div>
+                        <ul className="list-disc list-inside space-y-1 text-tp-ink">
+                          {activeVariety.strengths.map((s, idx) => (
+                            <li key={idx}>{s}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div className="rounded-xl bg-tp-note/70 p-3.5 space-y-1">
+                        <div className="text-[11px] font-bold text-tp-accent-text">Kelemahan &amp; Risiko</div>
+                        <ul className="list-disc list-inside space-y-1 text-tp-ink">
+                          {activeVariety.weaknesses.map((w, idx) => (
+                            <li key={idx}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-tp-ink">
+                Lahan Jagung &amp; Pemupukan Presisi
+              </h1>
+              <p className="text-xs sm:text-sm text-tp-muted mt-0.5">
+                Fase HST, matriks Balitsereal, kalkulator kios &amp; catatan pemupukan
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 type="button"
-                onClick={() => setShowVarietyProfile((v) => !v)}
-                className="text-[11px] font-bold text-tp-primary-text underline whitespace-nowrap shrink-0"
+                onClick={() => {
+                  setBlockError('');
+                  setShowAddBlockModal(true);
+                }}
+                className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs sm:text-sm font-bold text-tp-ink flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
               >
-                {showVarietyProfile ? 'Tutup' : 'Keunggulan'}
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Petak Baru</span>
+                <span className="hidden sm:inline">Tambah Petak Baru</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (showFertForm && !editingFertId) {
+                    setShowFertForm(false);
+                  } else {
+                    handleOpenNewFertForm();
+                  }
+                }}
+                className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl bg-tp-primary hover:bg-tp-primary-hover text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Catat Pupuk</span>
               </button>
             </div>
-            {showVarietyProfile && (
-              <div className="pt-2 border-t border-tp-border space-y-2 text-xs">
-                <div className="text-tp-muted">
-                  <strong className="text-tp-ink">Produsen:</strong> {activeVariety.producer} ·{' '}
-                  <strong className="text-tp-ink">Lahan:</strong> {activeVariety.recommendedLand}
+          </div>
+
+          <section className="bg-tp-surface rounded-2xl border border-tp-border p-3.5 sm:p-5 space-y-3">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] sm:text-xs font-semibold text-tp-muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <span>{block.farmer_name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{block.village_name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono">{block.farmer_group_code}</span>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  <div className="rounded-lg bg-tp-surface border border-tp-border p-3 space-y-1">
-                    <div className="text-[11px] font-extrabold uppercase text-tp-primary-text">Keunggulan</div>
-                    <ul className="list-disc list-inside space-y-1 text-tp-ink">
-                      {activeVariety.strengths.map((s, idx) => (
-                        <li key={idx}>{s}</li>
-                      ))}
-                    </ul>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 mt-0.5">
+                  <h2 className="text-lg sm:text-xl font-extrabold text-tp-ink break-words">
+                    {block.block_name}
+                  </h2>
+                  <div className="flex items-center gap-2 text-xs font-extrabold tabular-nums md:hidden">
+                    <span className="text-tp-primary-text">
+                      {plan.landClass} · {plan.hstDays} HST
+                    </span>
+                    <span className="text-tp-muted">·</span>
+                    <span className="text-tp-primary-text">
+                      Target {plan.targetDryGrainTonHa.toFixed(1)} t/ha
+                    </span>
                   </div>
-                  <div className="rounded-lg bg-tp-surface border border-tp-border p-3 space-y-1">
-                    <div className="text-[11px] font-extrabold uppercase text-tp-accent-icon">Kelemahan &amp; Risiko</div>
-                    <ul className="list-disc list-inside space-y-1 text-tp-ink">
-                      {activeVariety.weaknesses.map((w, idx) => (
-                        <li key={idx}>{w}</li>
-                      ))}
-                    </ul>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between md:justify-end gap-2 sm:gap-4">
+                <div className="flex items-center gap-2">
+                  {onOpenProfile && (
+                    <button
+                      type="button"
+                      onClick={onOpenProfile}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-primary-soft text-xs font-bold text-tp-primary-text flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Edit Petak</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowBlockSpecs((v) => !v)}
+                    aria-expanded={showBlockSpecs}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <span>{showBlockSpecs ? 'Ringkas' : 'Detail Lahan'}</span>
+                    {showBlockSpecs ? (
+                      <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                <div className="hidden md:block text-right">
+                  <div className="text-[11px] font-semibold text-tp-muted">Kelas &amp; Fase</div>
+                  <div className="text-lg font-extrabold text-tp-primary-text tabular-nums">
+                    {plan.landClass} · {plan.hstDays} HST
                   </div>
+                </div>
+                <div className="hidden md:block h-9 w-px bg-tp-border shrink-0" />
+                <div className="hidden md:block text-right">
+                  <div className="text-[11px] font-semibold text-tp-muted">Target Pipilan 14%</div>
+                  <div className="text-xl font-extrabold text-tp-primary-text tabular-nums whitespace-nowrap">
+                    {plan.targetDryGrainTonHa.toFixed(1)}{' '}
+                    <span className="text-xs font-bold">t/ha</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {showBlockSpecs && (
+              <div className="pt-3 border-t border-tp-border space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 text-xs sm:text-sm [&>div]:min-w-0">
+                  <div>
+                    <div className="text-[11px] text-tp-muted">Luas &amp; Populasi</div>
+                    <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
+                      {block.area_ha} ha · {block.total_plants.toLocaleString('id-ID')} tan
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-tp-muted">Jarak Tanam</div>
+                    <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
+                      {PLANTING_SPACING_PRESETS[block.planting_spacing]?.label ?? block.planting_spacing}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-tp-muted">Tanam / Fase</div>
+                    <div className="font-bold text-tp-ink tabular-nums mt-0.5 break-words">
+                      {block.planting_date} · {plan.phaseLabel}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-tp-muted">Tanah &amp; Topografi</div>
+                    <div className="font-bold text-tp-ink mt-0.5 break-words">
+                      {SOIL_LABELS[block.soil_type]} · {TOPO_LABELS[block.topography]}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-tp-muted">Varietas &amp; Benih</div>
+                    <div className="font-bold text-tp-ink mt-0.5 break-words">
+                      {block.variety_name || activeVariety.name} ·{' '}
+                      {block.seed_status === 'certified' ? 'Bersertifikat' : 'Turunan (75%)'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-tp-muted">Koordinat GPS</div>
+                    <div className="font-mono text-xs font-semibold text-tp-ink mt-0.5 tabular-nums truncate">
+                      {block.center_lat !== null && block.center_lng !== null
+                        ? `${block.center_lat.toFixed(4)}, ${block.center_lng.toFixed(4)}`
+                        : 'Belum direkam'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-tp-note border border-tp-border p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-tp-primary-text min-w-0">
+                      <Sprout className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {activeVariety.name} · {activeVariety.harvestDaysRange}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowVarietyProfile((v) => !v)}
+                      className="text-[11px] font-bold text-tp-primary-text underline whitespace-nowrap shrink-0"
+                    >
+                      {showVarietyProfile ? 'Tutup' : 'Keunggulan'}
+                    </button>
+                  </div>
+                  {showVarietyProfile && (
+                    <div className="pt-2 border-t border-tp-border space-y-2 text-xs">
+                      <div className="text-tp-muted">
+                        <strong className="text-tp-ink">Produsen:</strong> {activeVariety.producer} ·{' '}
+                        <strong className="text-tp-ink">Lahan:</strong> {activeVariety.recommendedLand}
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <div className="rounded-lg bg-tp-surface border border-tp-border p-3 space-y-1">
+                          <div className="text-[11px] font-extrabold uppercase text-tp-primary-text">Keunggulan</div>
+                          <ul className="list-disc list-inside space-y-1 text-tp-ink">
+                            {activeVariety.strengths.map((s, idx) => (
+                              <li key={idx}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="rounded-lg bg-tp-surface border border-tp-border p-3 space-y-1">
+                          <div className="text-[11px] font-extrabold uppercase text-tp-accent-icon">Kelemahan &amp; Risiko</div>
+                          <ul className="list-disc list-inside space-y-1 text-tp-ink">
+                            {activeVariety.weaknesses.map((w, idx) => (
+                              <li key={idx}>{w}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
-          </div>
-        </div>
-        )}
-      </section>
+          </section>
+        </>
+      )}
 
       {plan.isHypotheticalBlanket && (
         <div className="rounded-2xl border border-tp-accent-border bg-tp-accent-soft p-4 flex items-start gap-3 text-tp-accent-text">
@@ -1569,12 +1830,15 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         </section>
       )}
 
-      {/* Workspace Tab Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Sub-bagian Lahan dan Pupuk Jagung"
-          className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap w-full lg:w-auto bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1 self-start"
+          className={`grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap w-full lg:w-auto gap-1 self-start p-1 border ${
+            isGenZMalam
+              ? 'bg-tp-surface border-tp-border rounded-2xl p-1.5'
+              : 'bg-tp-surface border-tp-border-strong rounded-xl'
+          }`}
         >
           <button
             type="button"
@@ -1582,12 +1846,21 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             aria-selected={activeKebunTab === 'dual_mode'}
             onClick={() => setActiveKebunTab('dual_mode')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
+              isGenZMalam ? 'genz-pressable' : ''
+            } ${
               activeKebunTab === 'dual_mode'
                 ? 'bg-tp-primary text-white'
-                : 'text-tp-muted hover:bg-tp-note'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-note'
             }`}
           >
-            Rekomendasi Dual-Mode
+            {isGenZMalam ? (
+              <>
+                <span className="sm:hidden">Rekomendasi</span>
+                <span className="hidden sm:inline">Rekomendasi Dual-Mode</span>
+              </>
+            ) : (
+              'Rekomendasi Dual-Mode'
+            )}
           </button>
           <button
             type="button"
@@ -1595,12 +1868,21 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             aria-selected={activeKebunTab === 'pmh_kios'}
             onClick={() => setActiveKebunTab('pmh_kios')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
+              isGenZMalam ? 'genz-pressable' : ''
+            } ${
               activeKebunTab === 'pmh_kios'
                 ? 'bg-tp-primary text-white'
-                : 'text-tp-muted hover:bg-tp-note'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-note'
             }`}
           >
-            Matriks Balitsereal &amp; Kios
+            {isGenZMalam ? (
+              <>
+                <span className="sm:hidden">Balitsereal &amp; Kios</span>
+                <span className="hidden sm:inline">Matriks Balitsereal &amp; Kios</span>
+              </>
+            ) : (
+              'Matriks Balitsereal & Kios'
+            )}
           </button>
           <button
             type="button"
@@ -1608,12 +1890,21 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             aria-selected={activeKebunTab === 'rab'}
             onClick={() => setActiveKebunTab('rab')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-colors ${
+              isGenZMalam ? 'genz-pressable' : ''
+            } ${
               activeKebunTab === 'rab'
                 ? 'bg-tp-primary text-white'
-                : 'text-tp-muted hover:bg-tp-note'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-note'
             }`}
           >
-            Estimasi RAB &amp; Benih
+            {isGenZMalam ? (
+              <>
+                <span className="sm:hidden">RAB &amp; Benih</span>
+                <span className="hidden sm:inline">Estimasi RAB &amp; Benih</span>
+              </>
+            ) : (
+              'Estimasi RAB & Benih'
+            )}
           </button>
           <button
             type="button"
@@ -1621,12 +1912,21 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
             aria-selected={activeKebunTab === 'riwayat'}
             onClick={() => setActiveKebunTab('riwayat')}
             className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 tabular-nums transition-colors ${
+              isGenZMalam ? 'genz-pressable' : ''
+            } ${
               activeKebunTab === 'riwayat'
                 ? 'bg-tp-primary text-white'
-                : 'text-tp-muted hover:bg-tp-note'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-note'
             }`}
           >
-            Riwayat Pupuk ({blockFerts.length})
+            {isGenZMalam ? (
+              <>
+                <span className="sm:hidden">Riwayat ({blockFerts.length})</span>
+                <span className="hidden sm:inline">Riwayat Pupuk ({blockFerts.length})</span>
+              </>
+            ) : (
+              `Riwayat Pupuk (${blockFerts.length})`
+            )}
           </button>
         </div>
 
@@ -1638,17 +1938,18 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         )}
       </div>
 
-      {/* Tab 1 */}
       {activeKebunTab === 'dual_mode' && (
         <DualModeFertilizerSection
           block={block}
           farmerMode={farmerMode}
+          genZStyle={isGenZMalam}
           onQuickLogFertilizer={handlePrefillFertilization}
         />
       )}
 
-      {/* Tab 3: Pre-planting RAB & Seed Estimator */}
-      {activeKebunTab === 'rab' && <RabEstimatorCard block={block} plan={plan} />}
+      {activeKebunTab === 'rab' && (
+        <RabEstimatorCard block={block} plan={plan} genZStyle={isGenZMalam} />
+      )}
 
       {/* Tab 2: Balitsereal Dose Matrix & Kiosk Converter */}
       {activeKebunTab === 'pmh_kios' && (

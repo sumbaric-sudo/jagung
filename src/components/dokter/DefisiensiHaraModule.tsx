@@ -53,6 +53,7 @@ interface DefisiensiHaraModuleProps {
   expandedNutrient: HaraNutrientId | null;
   cardsDraft: Partial<Record<HaraNutrientId, CardCheckDraft>>;
   aiScreeningSlot?: React.ReactNode;
+  genZStyle?: boolean;
   onChangeExpanded: (next: HaraNutrientId | null) => void;
   onUpdateCardDraft: (nutrientId: HaraNutrientId, patch: Partial<CardCheckDraft>) => void;
   onChangeMode: (mode: ScreeningMode) => void;
@@ -68,6 +69,7 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
   expandedNutrient,
   cardsDraft,
   aiScreeningSlot,
+  genZStyle = false,
   onChangeExpanded,
   onUpdateCardDraft,
   onChangeMode,
@@ -259,8 +261,405 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
 
   const zoomedItem = zoomHaraId ? HARA_DIAGNOSIS_DATA[zoomHaraId] : null;
 
+  const totalVisibleChecks = useMemo(
+    () => item.checks.filter((chk) => isExpert || !chk.expert).length,
+    [item.checks, isExpert]
+  );
+  const progressPct = isExpert
+    ? Math.min(100, Math.round((evalResult.score / Math.max(1, evalResult.threshold)) * 100))
+    : Math.min(100, Math.round((checkedIndices.length / Math.max(1, totalVisibleChecks)) * 100));
+
   return (
     <div className="space-y-4">
+      {genZStyle ? (
+        <>
+          {/* Gen Z Visual Story Tile Deck (7 Nutrients) */}
+          <section aria-label="Pilih Gejala Defisiensi Hara" className="genz-surface p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-tp-ink tracking-tight">
+                  {isExpert ? 'Pilih Unsur Hara (7 Kartu)' : 'Pilih Gambar Daun yang Mirip'}
+                </h2>
+                <p className="text-xs text-tp-muted mt-0.5">
+                  {isExpert
+                    ? 'Geser atau ketuk unsur untuk cek pembeda wajib & dosis koreksi.'
+                    : 'Geser kartu foto lalu ketuk yang paling sesuai di kebun.'}
+                </p>
+              </div>
+              <span className="text-xs font-mono font-bold text-tp-muted tabular-nums">
+                {nutrientEntries.findIndex(([k]) => k === activeId) + 1}/{nutrientEntries.length}
+              </span>
+            </div>
+
+            <div className="genz-tile-scroll flex gap-2.5 overflow-x-auto pb-1 lg:grid lg:grid-cols-7 lg:overflow-visible lg:pb-0">
+              {nutrientEntries.map(([id, entry]) => {
+                const selected = id === activeId;
+                const count = cardsDraft[id]?.checked?.length ?? 0;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onChangeExpanded(id)}
+                    aria-pressed={selected}
+                    className={`genz-pressable group relative shrink-0 w-[124px] sm:w-[138px] lg:w-auto aspect-[4/3] rounded-2xl overflow-hidden border-2 text-left focus-visible:outline-offset-2 ${
+                      selected
+                        ? 'border-tp-primary-text ring-2 ring-tp-primary/30'
+                        : 'border-tp-border hover:border-tp-primary-border'
+                    }`}
+                  >
+                    <DiagnosticImage
+                      src={entry.img}
+                      diagramId={entry.diagramId}
+                      alt={`Ilustrasi ${entry.name}`}
+                      className={`w-full h-full object-cover ${entry.imgPositionClass ?? 'object-center'} transition-transform duration-200 group-hover:scale-[1.04]`}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+                    <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1">
+                      <span className="font-mono text-xs font-extrabold text-white tracking-wide drop-shadow">
+                        {id}
+                      </span>
+                      {count > 0 && (
+                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-tp-primary text-white tabular-nums">
+                          {count}
+                        </span>
+                      )}
+                    </div>
+                    <div className="absolute bottom-2 left-2 right-2">
+                      <div className="text-[11px] sm:text-xs font-bold text-white leading-tight line-clamp-2 drop-shadow">
+                        {entry.name}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Spacious 2-Column Bento Inspection Deck */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left Specimen Hero Card */}
+            <article className="lg:col-span-5 genz-surface overflow-hidden flex flex-col">
+              <button
+                type="button"
+                onClick={() => setZoomHaraId(activeId)}
+                className="group relative block w-full overflow-hidden bg-tp-note text-left aspect-[16/11] shrink-0"
+                aria-label={`Perbesar foto ${item.name}`}
+              >
+                <DiagnosticImage
+                  src={item.img}
+                  diagramId={item.diagramId}
+                  alt={`Visual defisiensi ${item.name} pada jagung`}
+                  className={`w-full h-full object-cover ${item.imgPositionClass ?? 'object-center'} transition-transform duration-200 group-hover:scale-[1.03]`}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                <span className="absolute top-3 right-3 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-xs text-white text-[11px] font-bold inline-flex items-center gap-1">
+                  <Maximize2 className="w-3 h-3" aria-hidden="true" />
+                  <span>Perbesar</span>
+                </span>
+                <div className="absolute bottom-3 left-4 right-4 text-white space-y-0.5">
+                  <div className="text-[11px] font-mono font-bold text-teal-200 tracking-wide">
+                    Hara {activeId} · {item.position}
+                  </div>
+                  <h3 className="font-display text-xl sm:text-2xl font-extrabold leading-tight">
+                    {item.name}
+                  </h3>
+                </div>
+              </button>
+
+              <div className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between text-xs sm:text-sm">
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-[11px] font-bold text-tp-primary-text mb-1">
+                      Tanda utama
+                    </div>
+                    <p className="text-tp-ink/95 leading-relaxed">{item.sign}</p>
+                  </div>
+                  <div className="pt-3 border-t border-tp-border">
+                    <div className="text-[11px] font-bold text-tp-muted mb-1">
+                      Pembeda wajib
+                    </div>
+                    <p className="text-tp-muted leading-relaxed">{item.diff}</p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-tp-border flex items-start gap-2 text-xs font-semibold text-tp-accent-text">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-tp-accent-icon" aria-hidden="true" />
+                  <span className="leading-relaxed">{item.critical}</span>
+                </div>
+              </div>
+            </article>
+
+            {/* Right Interactive Checklist & Action Deck */}
+            <div className="lg:col-span-7 genz-surface p-4 sm:p-5 space-y-4">
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-display text-base sm:text-lg font-extrabold text-tp-ink tracking-tight">
+                    {isExpert ? 'Cek Gejala & Red Flag' : 'Centang Tanda yang Kamu Lihat'}
+                  </h4>
+                  <span className="font-mono text-xs font-bold text-tp-primary-text tabular-nums">
+                    {isExpert
+                      ? `${evalResult.score}/${evalResult.threshold} poin`
+                      : `${checkedIndices.length}/${totalVisibleChecks} tanda`}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-tp-note overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-200 ${
+                      evalResult.tier === 'high'
+                        ? 'bg-tp-primary'
+                        : evalResult.tier === 'mid'
+                          ? 'bg-tp-accent-icon'
+                          : 'bg-tp-danger'
+                    }`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2">
+                {item.checks.map((chk, origIndex) => {
+                  if (!isExpert && chk.expert) return null;
+                  const isChecked = checkedIndices.includes(origIndex);
+                  return (
+                    <label
+                      key={`${activeId}-${origIndex}`}
+                      className={`genz-pressable flex items-start gap-3 min-h-[48px] px-3.5 py-2.5 rounded-xl border cursor-pointer ${
+                        isChecked
+                          ? chk.red
+                            ? 'bg-tp-danger-soft border-tp-danger-border'
+                            : 'bg-tp-primary-soft border-tp-primary-text'
+                          : 'bg-tp-note/70 border-tp-border hover:border-tp-primary-border'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => handleToggleCheck(activeId, origIndex)}
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          chk.red ? 'accent-tp-danger' : 'accent-tp-primary'
+                        }`}
+                      />
+                      <span className="text-xs sm:text-sm text-tp-ink leading-snug min-w-0 flex-1 break-words">
+                        <span className="font-semibold">{chk.t}</span>
+                        {chk.red && (
+                          <span className="ml-1.5 text-[11px] font-bold text-tp-danger-text">
+                            · Red Flag
+                          </span>
+                        )}
+                      </span>
+                      {isExpert && !chk.red && (
+                        <span className="text-[11px] font-mono font-bold text-tp-muted shrink-0 tabular-nums">
+                          +{chk.w}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div
+                role="status"
+                aria-live="polite"
+                className={`p-3.5 rounded-xl border flex items-start gap-2.5 text-xs ${
+                  evalResult.tier === 'high'
+                    ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                    : evalResult.tier === 'mid'
+                      ? 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
+                      : 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
+                }`}
+              >
+                {evalResult.treatmentUnlocked ? (
+                  <Unlock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : evalResult.tier === 'mid' ? (
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <Lock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="font-extrabold">{evalResult.status}</div>
+                  <div className="leading-relaxed">{evalResult.message}</div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-tp-border space-y-3">
+                <div className="text-xs space-y-1.5">
+                  <div>
+                    <strong className="text-tp-ink">
+                      {isExpert ? 'Tindakan agronomi aman:' : 'Solusi aman:'}
+                    </strong>{' '}
+                    <span className="text-tp-muted">{item.action}</span>
+                  </div>
+                  {isExpert && (
+                    <div className="text-tp-muted">
+                      <strong className="text-tp-ink">Sampling &amp; BWD/PUTK:</strong> {item.sampling} ·{' '}
+                      <strong className="text-tp-ink">Mobilitas:</strong> {item.mobility}
+                    </div>
+                  )}
+                </div>
+
+                {correctionOptions.length > 0 && (
+                  <ChemicalOptionList
+                    key={`hara-chem-gz-${activeId}-${mode}`}
+                    title={
+                      isExpert
+                        ? `Produk Koreksi & Dosis — ${item.name}`
+                        : `Pilihan Pupuk & Takaran — ${item.name}`
+                    }
+                    subtitle={
+                      isExpert
+                        ? 'Utamakan pupuk akar (tugal/sebar) untuk makro; semprot daun untuk koreksi cepat mikro.'
+                        : 'Utamakan pupuk tabur/tugal di tanah untuk pupuk utama.'
+                    }
+                    options={correctionOptions}
+                    gateLocked={!evalResult.treatmentUnlocked}
+                    mode={mode}
+                    collapsible
+                    defaultOpen={false}
+                    onApplySprayPreset={onApplySprayPreset}
+                  />
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCaptureLiveGps(activeId)}
+                    disabled={gpsLoadingId === activeId}
+                    className={`genz-pressable min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 max-w-full ${
+                      hasGps
+                        ? 'bg-tp-primary border-tp-primary text-white'
+                        : 'bg-tp-note border-tp-border-strong text-tp-ink hover:bg-tp-note-hover'
+                    }`}
+                  >
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {gpsLoadingId === activeId
+                        ? 'Mencari GPS...'
+                        : hasGps
+                          ? `GPS: ${photoCoords}`
+                          : 'Ambil GPS'}
+                    </span>
+                  </button>
+
+                  <label className="genz-pressable min-h-[40px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink flex items-center gap-1.5 cursor-pointer">
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    <span>{localPhoto ? 'Ganti Foto' : 'Foto Bukti'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => {
+                        void handlePhotoSelect(activeId, e);
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={onCrossCheckOpt}
+                    className="genz-pressable min-h-[40px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink flex items-center gap-1.5"
+                  >
+                    <span>{isExpert ? 'Cek Silang OPT' : 'Cek Hama'}</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                </div>
+
+                {gpsNotice && <p className="text-[11px] text-tp-muted">{gpsNotice}</p>}
+                {photoError && <p className="text-xs font-semibold text-tp-danger-text">{photoError}</p>}
+
+                {isValidFieldPhotoUrl(localPhoto) && (
+                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-tp-note border border-tp-border">
+                    <img
+                      src={localPhoto}
+                      alt={`Foto bukti lapangan hara ${activeId}`}
+                      className="w-12 h-12 object-cover rounded-lg border border-tp-border-strong shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 text-[11px] text-tp-muted">
+                      Foto bukti tersimpan di perangkat ini.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto(activeId)}
+                      aria-label={`Hapus foto bukti hara ${activeId}`}
+                      className="min-h-[34px] min-w-[34px] rounded-lg border border-tp-border hover:bg-tp-danger-soft text-tp-danger-text flex items-center justify-center shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => onUpdateCardDraft(activeId, { notes: e.target.value })}
+                    placeholder={
+                      isExpert
+                        ? 'Catatan lapangan (mis. BWD skor 3,1)'
+                        : 'Catatan singkat kebun...'
+                    }
+                    className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl border border-tp-border-strong bg-tp-note text-tp-ink text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSaveToFieldLog(activeId)}
+                    disabled={checkedIndices.length === 0}
+                    className="genz-pressable min-h-[44px] px-4 rounded-xl bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <CalendarClock className="w-4 h-4 shrink-0" />
+                    <span>Simpan Field Log</span>
+                  </button>
+                </div>
+
+                {savedMsg && (
+                  <div className="p-2.5 rounded-xl bg-tp-primary-soft border border-tp-primary-border text-xs font-bold text-tp-primary-text flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{savedMsg}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {isExpert && (
+            <section className="genz-surface overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setSamplingOpen((v) => !v)}
+                aria-expanded={samplingOpen}
+                className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-tp-note/70 transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FlaskConical className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+                  <span className="text-xs sm:text-sm font-extrabold text-tp-ink truncate">
+                    Protokol Uji Daun Tongkol (R1)
+                  </span>
+                </div>
+                {samplingOpen ? (
+                  <ChevronUp className="w-4 h-4 text-tp-primary-text shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-tp-primary-text shrink-0" />
+                )}
+              </button>
+              {samplingOpen && (
+                <div className="px-4 sm:px-5 pb-4 pt-2 border-t border-tp-border space-y-2">
+                  {visibleSamplingSteps.map((st) => (
+                    <div key={st.title} className="text-xs space-y-0.5">
+                      <div className="font-bold text-tp-primary-text">{st.title}</div>
+                      <p className="text-tp-muted leading-relaxed">{st.detail}</p>
+                    </div>
+                  ))}
+                  <div className="p-2.5 rounded-lg bg-tp-danger-soft border border-tp-danger-border text-[11px] text-tp-danger-text flex items-start gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>Margin aman Boron sangat sempit; jangan campur kering ZnSO₄ dengan Urea/Dolomit.</span>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      ) : (
+      <>
       {/* Compact Top Bar: Mode Switch */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-tp-surface border border-tp-border rounded-2xl px-4 py-3">
         <div className="min-w-0">
@@ -692,6 +1091,8 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
           </div>
         </article>
       </div>
+      </>
+      )}
 
       {/* Compact Collapsible Tabbed Guide: Pupuk Semprot Daun ("Nutrisi") */}
       <section className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden">

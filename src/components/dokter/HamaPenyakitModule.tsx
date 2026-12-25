@@ -46,6 +46,7 @@ interface HamaPenyakitModuleProps {
   expandedOpt: OptConditionId | null;
   cardsDraft: Partial<Record<OptConditionId, CardCheckDraft>>;
   aiScreeningSlot?: React.ReactNode;
+  genZStyle?: boolean;
   onChangeCategoryFilter: (next: HamaCategoryFilter) => void;
   onChangeExpanded: (next: OptConditionId | null) => void;
   onUpdateCardDraft: (optId: OptConditionId, patch: Partial<CardCheckDraft>) => void;
@@ -62,6 +63,7 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
   expandedOpt,
   cardsDraft,
   aiScreeningSlot,
+  genZStyle = false,
   onChangeCategoryFilter,
   onChangeExpanded,
   onUpdateCardDraft,
@@ -259,8 +261,429 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
 
   const zoomedCard = zoomOptId ? OPT_DIAGNOSIS_DATA[zoomOptId] : null;
 
+  const totalVisibleChecks = useMemo(
+    () => card.checks.filter((chk) => isExpert || !chk.expert).length,
+    [card.checks, isExpert]
+  );
+  const progressPct = isExpert
+    ? Math.min(100, Math.round((evalResult.score / Math.max(1, evalResult.threshold)) * 100))
+    : Math.min(100, Math.round((checkedIndices.length / Math.max(1, totalVisibleChecks)) * 100));
+
   return (
     <div className="space-y-4">
+      {genZStyle ? (
+        <>
+          {/* Gen Z Filter + Visual Story Deck (11 OPT) */}
+          <section aria-label="Daftar OPT Utama Jagung" className="genz-surface p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-tp-ink tracking-tight">
+                  {isExpert ? 'Skrining OPT Utama (11 Kartu)' : 'Pilih Hama atau Penyakit'}
+                </h2>
+                <p className="text-xs text-tp-muted mt-0.5">
+                  {isExpert
+                    ? 'Bulai wajib roguing · FAW ambang >= 20% sensus pola W.'
+                    : 'Bulai wajib dicabut! Ulat grayak disemprot bila >= 4 dari 20 tanaman rusak.'}
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1 p-1 bg-tp-note border border-tp-border rounded-xl self-start sm:self-auto shrink-0">
+                {(
+                  [
+                    { id: 'ALL', label: 'Semua' },
+                    { id: 'Hama', label: 'Hama' },
+                    { id: 'Penyakit', label: 'Penyakit' },
+                    { id: 'Vertebrata', label: 'Tikus' },
+                  ] as Array<{ id: HamaCategoryFilter; label: string }>
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => onChangeCategoryFilter(f.id)}
+                    className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+                      categoryFilter === f.id
+                        ? 'bg-tp-primary text-white'
+                        : 'text-tp-muted hover:text-tp-ink'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="genz-tile-scroll flex gap-2.5 overflow-x-auto pb-1">
+              {visibleEntries.map(([id, item]) => {
+                const selected = id === activeId;
+                const itemCheckedCount = cardsDraft[id]?.checked?.length ?? 0;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onChangeExpanded(id)}
+                    aria-pressed={selected}
+                    className={`genz-pressable group relative shrink-0 w-[132px] sm:w-[152px] aspect-[4/3] rounded-2xl overflow-hidden border-2 text-left focus-visible:outline-offset-2 ${
+                      selected
+                        ? 'border-tp-primary-text ring-2 ring-tp-primary/30'
+                        : 'border-tp-border hover:border-tp-primary-border'
+                    }`}
+                  >
+                    <DiagnosticImage
+                      src={item.img}
+                      diagramId={item.diagramId}
+                      alt={`Ilustrasi ${item.name}`}
+                      className={`w-full h-full object-cover ${item.imgPositionClass ?? 'object-center'} transition-transform duration-200 group-hover:scale-[1.04]`}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+                    <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold text-white/95 drop-shadow">
+                        {item.cat}
+                      </span>
+                      {itemCheckedCount > 0 && (
+                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-tp-primary text-white tabular-nums">
+                          {itemCheckedCount}
+                        </span>
+                      )}
+                    </div>
+                    <div className="absolute bottom-2 left-2 right-2">
+                      <div className="text-[11px] sm:text-xs font-bold text-white leading-tight line-clamp-2 drop-shadow">
+                        {item.name}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 2-Column Bento Inspection Deck */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left Specimen Hero Card */}
+            <article className="lg:col-span-5 genz-surface overflow-hidden flex flex-col">
+              <button
+                type="button"
+                onClick={() => setZoomOptId(activeId)}
+                className="group relative block w-full overflow-hidden bg-tp-note text-left aspect-[16/11] shrink-0"
+                aria-label={`Perbesar foto ${card.name}`}
+              >
+                <DiagnosticImage
+                  src={card.img}
+                  diagramId={card.diagramId}
+                  alt={`Visual ${card.name}`}
+                  className={`w-full h-full object-cover ${card.imgPositionClass ?? 'object-center'} transition-transform duration-200 group-hover:scale-[1.03]`}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                <span className="absolute top-3 right-3 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-xs text-white text-[11px] font-bold inline-flex items-center gap-1">
+                  <Maximize2 className="w-3 h-3" aria-hidden="true" />
+                  <span>Perbesar</span>
+                </span>
+                <div className="absolute bottom-3 left-4 right-4 text-white space-y-0.5">
+                  <div className="text-[11px] font-mono font-bold text-teal-200 tracking-wide">
+                    {card.cat} · {card.part}
+                    {isExpert ? ` · ${activeTreatment.badge}` : ''}
+                  </div>
+                  <h3 className="font-display text-xl sm:text-2xl font-extrabold leading-tight">
+                    {card.name}
+                  </h3>
+                </div>
+              </button>
+
+              <div className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between text-xs sm:text-sm">
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-[11px] font-bold text-tp-primary-text mb-1">
+                      Ciri &amp; pembeda
+                    </div>
+                    <p className="text-tp-ink/95 leading-relaxed">{card.diff}</p>
+                  </div>
+                  <div className="pt-3 border-t border-tp-border">
+                    <div className="text-[11px] font-bold text-tp-muted mb-1">
+                      Penanganan awal
+                    </div>
+                    <p className="text-tp-muted leading-relaxed">{card.action}</p>
+                  </div>
+                </div>
+
+                {isExpert && (
+                  <div className="pt-3 border-t border-tp-border text-xs text-tp-muted space-y-1">
+                    <div>
+                      <strong className="text-tp-ink">Catatan:</strong> {card.notes}
+                    </div>
+                    <div>
+                      <strong className="text-tp-ink">Bahan aktif:</strong> {card.chem}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </article>
+
+            {/* Right Interactive Checklist & Action Deck */}
+            <div className="lg:col-span-7 genz-surface p-4 sm:p-5 space-y-4">
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-display text-base sm:text-lg font-extrabold text-tp-ink tracking-tight">
+                    {isExpert ? 'Cek Gejala & Gerbang PHT' : 'Centang Tanda di Kebun'}
+                  </h4>
+                  <span className="font-mono text-xs font-bold text-tp-primary-text tabular-nums">
+                    {isExpert
+                      ? `${evalResult.score}/${evalResult.threshold} poin`
+                      : `${checkedIndices.length}/${totalVisibleChecks} tanda`}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-tp-note overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-200 ${
+                      evalResult.tier === 'high'
+                        ? 'bg-tp-primary'
+                        : evalResult.tier === 'mid'
+                          ? 'bg-tp-accent-icon'
+                          : 'bg-tp-danger'
+                    }`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2">
+                {card.checks.map((chk, origIndex) => {
+                  if (!isExpert && chk.expert) return null;
+                  const isChecked = checkedIndices.includes(origIndex);
+                  const isRequiredSign = card.requiredAny.includes(origIndex);
+                  return (
+                    <label
+                      key={`${activeId}-${origIndex}`}
+                      className={`genz-pressable flex items-start gap-3 min-h-[48px] px-3.5 py-2.5 rounded-xl border cursor-pointer ${
+                        isChecked
+                          ? 'bg-tp-primary-soft border-tp-primary-text'
+                          : 'bg-tp-note/70 border-tp-border hover:border-tp-primary-border'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => handleToggleCheck(activeId, origIndex)}
+                        className="w-4 h-4 mt-0.5 shrink-0 accent-tp-primary"
+                      />
+                      <span className="text-xs sm:text-sm text-tp-ink leading-snug min-w-0 flex-1 break-words">
+                        <span className="font-semibold">{chk.t}</span>
+                        {isRequiredSign && (
+                          <span className="ml-1.5 text-[11px] font-bold text-tp-accent-icon">
+                            · Kunci
+                          </span>
+                        )}
+                      </span>
+                      {isExpert && (
+                        <span className="text-[11px] font-mono font-bold text-tp-muted shrink-0 tabular-nums">
+                          +{chk.w}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div
+                role="status"
+                aria-live="polite"
+                className={`p-3.5 rounded-xl border flex items-start gap-2.5 text-xs ${
+                  evalResult.tier === 'high'
+                    ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                    : evalResult.tier === 'mid'
+                      ? 'bg-tp-accent-soft border-tp-accent-border text-tp-accent-text'
+                      : 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
+                }`}
+              >
+                {evalResult.chemicalUnlocked ? (
+                  <Unlock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : evalResult.tier === 'mid' ? (
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <Lock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="font-extrabold">{evalResult.status}</div>
+                  <div className="leading-relaxed">{evalResult.message}</div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-tp-border space-y-3">
+                <div
+                  className={`p-2.5 rounded-xl border text-xs font-semibold leading-relaxed ${
+                    evalResult.chemicalUnlocked
+                      ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                      : 'bg-tp-danger-soft border-tp-danger-border text-tp-danger-text'
+                  }`}
+                >
+                  <strong>{isExpert ? 'Gerbang kimiawi:' : 'Izin semprot obat:'}</strong>{' '}
+                  {evalResult.chemicalUnlocked
+                    ? isExpert
+                      ? 'Terbuka sesuai ambang & rotasi IRAC/FRAC.'
+                      : 'Boleh pakai obat sesuai takaran di bawah. Ganti jenis obat tiap musim.'
+                    : isExpert
+                      ? 'Terkunci. Lakukan sensus 20 tanaman, mekanis/sanitasi, atau hayati terlebih dahulu.'
+                      : 'Tahan dulu semprot obat. Cek 20 tanaman acak dan bersihkan kebun dulu.'}
+                </div>
+
+                <div className="rounded-xl bg-tp-note/70 border border-tp-border overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenStepsByCard((prev) => ({ ...prev, [activeId]: !prev[activeId] }))
+                    }
+                    aria-expanded={isStepsOpen}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-left flex items-center justify-between gap-2 hover:bg-tp-note transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ShieldAlert className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+                      <span className="text-xs sm:text-sm font-extrabold text-tp-ink truncate">
+                        {isExpert ? 'Protokol 4 Langkah PHT & PHI' : 'Langkah Penanganan Aman'}
+                      </span>
+                    </div>
+                    {isStepsOpen ? (
+                      <ChevronUp className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {isStepsOpen && (
+                    <div className="px-3.5 pb-3.5 pt-2.5 border-t border-tp-border space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {[
+                          { num: '1', label: isExpert ? 'Ambang Ekonomi' : 'Batas Mulai Semprot', value: activeTreatment.threshold },
+                          { num: '2', label: isExpert ? 'Langkah Pertama' : 'Langkah Cepat', value: activeTreatment.firstAction },
+                          { num: '3', label: isExpert ? 'Hayati / Kultural' : 'Cara Alami', value: activeTreatment.bio },
+                          { num: '4', label: isExpert ? 'Rotasi IRAC/FRAC' : 'Ganti Obat', value: activeTreatment.rotation },
+                        ].map((st) => (
+                          <div key={st.num} className="rounded-lg bg-tp-surface border border-tp-border p-2.5 text-xs space-y-0.5">
+                            <div className="font-extrabold text-tp-primary-text">
+                              {st.num}. {st.label}
+                            </div>
+                            <p className="text-tp-ink/90 leading-relaxed">{st.value}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="rounded-lg bg-tp-danger-soft border border-tp-danger-border p-2.5 text-xs text-tp-danger-text">
+                        <strong>{isExpert ? 'Keamanan & PHI:' : 'Keselamatan & Jarak Panen:'}</strong> {activeTreatment.safety}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <ChemicalOptionList
+                  key={`opt-chem-gz-${activeId}-${mode}`}
+                  title={
+                    isExpert
+                      ? `Pilihan Produk, Dosis & Rotasi — ${activeTreatment.name}`
+                      : `Pilihan Obat di Kios & Takaran — ${activeTreatment.name}`
+                  }
+                  subtitle={
+                    isExpert
+                      ? 'Gunakan bergantian antar-golongan IRAC/FRAC sesuai ambang PHT.'
+                      : 'Pakai bergantian tiap musim supaya hama/penyakit tidak kebal.'
+                  }
+                  options={activeTreatment.chemicalOptions}
+                  gateLocked={!evalResult.chemicalUnlocked}
+                  mode={mode}
+                  collapsible
+                  defaultOpen={false}
+                  onApplySprayPreset={onApplySprayPreset}
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCaptureLiveGps(activeId)}
+                    disabled={gpsLoadingId === activeId}
+                    className={`genz-pressable min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 max-w-full ${
+                      hasGps
+                        ? 'bg-tp-primary border-tp-primary text-white'
+                        : 'bg-tp-note border-tp-border-strong text-tp-ink hover:bg-tp-note-hover'
+                    }`}
+                  >
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {gpsLoadingId === activeId
+                        ? 'Mencari GPS...'
+                        : hasGps
+                          ? `GPS: ${photoCoords}`
+                          : 'Ambil GPS'}
+                    </span>
+                  </button>
+
+                  <label className="genz-pressable min-h-[40px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink flex items-center gap-1.5 cursor-pointer">
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    <span>{localPhoto ? 'Ganti Foto' : 'Foto Bukti'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => {
+                        void handlePhotoSelect(activeId, e);
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {gpsNotice && <p className="text-[11px] text-tp-muted">{gpsNotice}</p>}
+                {photoError && <p className="text-xs font-semibold text-tp-danger-text">{photoError}</p>}
+
+                {isValidFieldPhotoUrl(localPhoto) && (
+                  <div className="flex items-center gap-2.5 p-2 rounded-xl bg-tp-note border border-tp-border">
+                    <img
+                      src={localPhoto}
+                      alt={`Foto bukti lapangan ${card.name}`}
+                      className="w-12 h-12 object-cover rounded-lg border border-tp-border-strong shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 text-[11px] text-tp-muted">
+                      Foto bukti tersimpan lokal di perangkat ini.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto(activeId)}
+                      aria-label={`Hapus foto bukti OPT ${card.name}`}
+                      className="min-h-[34px] min-w-[34px] rounded-lg border border-tp-border hover:bg-tp-danger-soft text-tp-danger-text flex items-center justify-center shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => onUpdateCardDraft(activeId, { notes: e.target.value })}
+                    placeholder={
+                      isExpert
+                        ? 'Catatan pengamatan (mis. 5 dari 20 tanaman)'
+                        : 'Catatan singkat kebun...'
+                    }
+                    className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl border border-tp-border-strong bg-tp-note text-tp-ink text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSaveToFieldLog(activeId)}
+                    disabled={checkedIndices.length === 0}
+                    className="genz-pressable min-h-[44px] px-4 rounded-xl bg-tp-primary hover:bg-tp-primary-hover disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <CalendarClock className="w-4 h-4 shrink-0" />
+                    <span>Simpan Field Log</span>
+                  </button>
+                </div>
+
+                {savedMsg && (
+                  <div className="p-2.5 rounded-xl bg-tp-primary-soft border border-tp-primary-border text-xs font-bold text-tp-primary-text flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{savedMsg}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+      <>
       {/* Compact Top Bar: Mode Switch & Threshold Reminder */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-tp-surface border border-tp-border rounded-2xl px-4 py-3">
         <div className="min-w-0">
@@ -732,6 +1155,8 @@ export const HamaPenyakitModule: React.FC<HamaPenyakitModuleProps> = ({
           </div>
         </article>
       </div>
+      </>
+      )}
 
       {/* Photo Zoom Lightbox Modal */}
       {zoomedCard && (

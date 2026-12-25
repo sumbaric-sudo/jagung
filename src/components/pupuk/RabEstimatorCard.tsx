@@ -13,9 +13,14 @@ import { parseNumericOr, sanitizeNumericInput } from '../../utils/numericInput';
 interface RabEstimatorCardProps {
   block: BlockProfile;
   plan: CornFertilizationPlan;
+  genZStyle?: boolean;
 }
 
-export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan }) => {
+export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({
+  block,
+  plan,
+  genZStyle = false,
+}) => {
   const [pricePreset, setPricePreset] = useState<RabPricePreset>('subsidi');
   const [seedPriceStr, setSeedPriceStr] = useState(() =>
     String(DEFAULT_SEED_PRICE_PER_KG_IDR[block.variety_type] ?? 115_000)
@@ -76,30 +81,46 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
   return (
     <section
       aria-label="Estimasi RAB Pra-Tanam dan Kebutuhan Benih"
-      className="bg-tp-surface rounded-2xl border border-tp-border overflow-hidden"
+      className={
+        genZStyle
+          ? 'genz-surface overflow-hidden'
+          : 'bg-tp-surface rounded-2xl border border-tp-border overflow-hidden'
+      }
     >
       <div className="px-4 sm:px-5 py-4 border-b border-tp-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Calculator className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
-            <h2 className="text-base sm:text-lg font-bold text-tp-ink">
-              Estimasi Modal Pra-Tanam (RAB) &amp; Kebutuhan Benih
-            </h2>
-          </div>
-          <p className="text-xs text-tp-muted mt-0.5">
-            Dihitung otomatis dari luas {block.area_ha} ha, populasi{' '}
-            {plan.populationPerHa.toLocaleString('id-ID')} tan/ha, dan matriks pupuk Balitsereal.
+          {genZStyle ? (
+            <>
+              <p className="text-xs font-medium text-tp-muted">
+                Estimasi Modal Pra-Tanam · {block.area_ha} ha
+              </p>
+              <h2 className="font-display text-lg sm:text-xl font-extrabold text-tp-ink tracking-tight">
+                RAB &amp; Kebutuhan Benih
+              </h2>
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Calculator className="w-4 h-4 text-tp-primary-text shrink-0" aria-hidden="true" />
+              <h2 className="text-base sm:text-lg font-bold text-tp-ink">
+                Estimasi Modal Pra-Tanam (RAB) &amp; Kebutuhan Benih
+              </h2>
+            </div>
+          )}
+          <p className="text-xs text-tp-muted mt-0.5 tabular-nums">
+            Populasi {plan.populationPerHa.toLocaleString('id-ID')} tan/ha · matriks pupuk Balitsereal.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:inline-flex bg-tp-note border border-tp-border-strong rounded-xl p-1 gap-1 w-full sm:w-auto shrink-0">
+        <div className="grid grid-cols-2 sm:inline-flex bg-tp-note border border-tp-border rounded-xl p-1 gap-1 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={() => handlePresetChange('subsidi')}
-            className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+              genZStyle ? 'genz-pressable' : ''
+            } ${
               pricePreset === 'subsidi'
                 ? 'bg-tp-primary text-white'
-                : 'text-tp-muted hover:bg-tp-surface'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-surface/80'
             }`}
           >
             Harga Subsidi (e-RDKK)
@@ -107,10 +128,12 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
           <button
             type="button"
             onClick={() => handlePresetChange('non_subsidi')}
-            className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+              genZStyle ? 'genz-pressable' : ''
+            } ${
               pricePreset === 'non_subsidi'
                 ? 'bg-tp-primary text-white'
-                : 'text-tp-muted hover:bg-tp-surface'
+                : 'text-tp-muted hover:text-tp-ink hover:bg-tp-surface/80'
             }`}
           >
             Non-Subsidi (Kios)
@@ -119,13 +142,34 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
       </div>
 
       <div className="p-4 sm:p-5 space-y-5">
-        {/* Top Summary Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 [&>div]:min-w-0">
-          <div className="p-3.5 rounded-xl bg-tp-primary-soft border border-tp-primary-border">
-            <div className="text-[11px] font-bold text-tp-primary-text uppercase">
+        <div
+          className={
+            genZStyle
+              ? 'grid grid-cols-2 lg:grid-cols-4 gap-4 pb-5 border-b border-tp-border/70 [&>div]:min-w-0'
+              : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 [&>div]:min-w-0'
+          }
+        >
+          <div
+            className={
+              genZStyle
+                ? 'space-y-1'
+                : 'p-3.5 rounded-xl bg-tp-primary-soft border border-tp-primary-border'
+            }
+          >
+            <div
+              className={
+                genZStyle
+                  ? 'text-xs font-medium text-tp-muted'
+                  : 'text-[11px] font-bold text-tp-primary-text uppercase'
+              }
+            >
               Total Modal RAB ({block.area_ha} ha)
             </div>
-            <div className="text-xl font-extrabold text-tp-ink mt-1 font-mono tabular-nums break-words">
+            <div
+              className={`${
+                genZStyle ? 'text-2xl text-tp-primary-text' : 'text-xl text-tp-ink'
+              } font-bold mt-1 font-mono tabular-nums break-words leading-none`}
+            >
               {formatIdr(rab.totalRabBlockIdr)}
             </div>
             <div className="text-[11px] text-tp-muted mt-1 font-mono tabular-nums">
@@ -133,12 +177,28 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-tp-note border border-tp-border">
-            <div className="text-[11px] font-bold text-tp-muted uppercase flex items-center gap-1">
-              <Sprout className="w-3.5 h-3.5 text-tp-primary-text shrink-0" aria-hidden="true" />
+          <div
+            className={
+              genZStyle ? 'space-y-1' : 'p-3.5 rounded-xl bg-tp-note border border-tp-border'
+            }
+          >
+            <div
+              className={
+                genZStyle
+                  ? 'text-xs font-medium text-tp-muted'
+                  : 'text-[11px] font-bold text-tp-muted uppercase flex items-center gap-1'
+              }
+            >
+              {!genZStyle && (
+                <Sprout className="w-3.5 h-3.5 text-tp-primary-text shrink-0" aria-hidden="true" />
+              )}
               <span>Kebutuhan Benih (+10% Sulam)</span>
             </div>
-            <div className="text-xl font-extrabold text-tp-ink mt-1 font-mono tabular-nums">
+            <div
+              className={`${
+                genZStyle ? 'text-2xl' : 'text-xl'
+              } font-bold text-tp-ink mt-1 font-mono tabular-nums leading-none`}
+            >
               {rab.seedKgBlock.toLocaleString('id-ID')} kg
             </div>
             <div className="text-[11px] text-tp-muted mt-1 tabular-nums">
@@ -146,11 +206,25 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-tp-note border border-tp-border">
-            <div className="text-[11px] font-bold text-tp-muted uppercase">
+          <div
+            className={
+              genZStyle ? 'space-y-1' : 'p-3.5 rounded-xl bg-tp-note border border-tp-border'
+            }
+          >
+            <div
+              className={
+                genZStyle
+                  ? 'text-xs font-medium text-tp-muted'
+                  : 'text-[11px] font-bold text-tp-muted uppercase'
+              }
+            >
               BEP Hasil Panen (KA 14%)
             </div>
-            <div className="text-xl font-extrabold text-tp-ink mt-1 font-mono tabular-nums">
+            <div
+              className={`${
+                genZStyle ? 'text-2xl' : 'text-xl'
+              } font-bold text-tp-ink mt-1 font-mono tabular-nums leading-none`}
+            >
               {rab.breakEvenYieldTonHa.toFixed(2)} t/ha
             </div>
             <div className="text-[11px] text-tp-muted mt-1 tabular-nums">
@@ -158,12 +232,24 @@ export const RabEstimatorCard: React.FC<RabEstimatorCardProps> = ({ block, plan 
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-tp-note border border-tp-border">
-            <div className="text-[11px] font-bold text-tp-muted uppercase">
+          <div
+            className={
+              genZStyle ? 'space-y-1' : 'p-3.5 rounded-xl bg-tp-note border border-tp-border'
+            }
+          >
+            <div
+              className={
+                genZStyle
+                  ? 'text-xs font-medium text-tp-muted'
+                  : 'text-[11px] font-bold text-tp-muted uppercase'
+              }
+            >
               Proyeksi Margin · R/C
             </div>
             <div
-              className={`text-xl font-extrabold mt-1 font-mono tabular-nums break-words ${
+              className={`${
+                genZStyle ? 'text-2xl' : 'text-xl'
+              } font-bold mt-1 font-mono tabular-nums break-words leading-none ${
                 rab.projectedNetMarginBlockIdr >= 0
                   ? 'text-tp-primary-text'
                   : 'text-tp-danger-text'
