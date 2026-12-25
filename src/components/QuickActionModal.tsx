@@ -854,396 +854,269 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
     const calcLossPct = Math.round((100 - calcYieldPct) * 10) / 10;
     const isSearching = commandQuery.trim().length > 0;
 
-    return (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="quick-modal-title"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        className="radar-genz-scope fixed inset-0 z-50 bg-[#050A0E]/65 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-6 qa-fade-in"
-      >
-        <div className="bg-tp-surface w-full md:max-w-[540px] max-h-[91dvh] md:max-h-[88dvh] rounded-t-[1.75rem] md:rounded-[1.75rem] border border-tp-border shadow-2xl flex flex-col overflow-hidden qa-sheet-up">
-          <div className="genz-hero-mesh px-5 pt-2.5 md:pt-5 pb-4 border-b border-tp-border shrink-0 space-y-3.5">
-            <div
-              className="md:hidden w-10 h-1 bg-tp-border-strong/80 rounded-full mx-auto"
-              aria-hidden={true}
-            />
-
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                {blocks.length > 1 && mode === 'menu' ? (
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] font-medium text-tp-muted whitespace-nowrap shrink-0">
-                      Petak aktif
-                    </span>
-                    <span aria-hidden="true" className="text-tp-muted text-[11px]">·</span>
-                    <select
-                      aria-label="Pilih petak aktif"
-                      value={blockId}
-                      onChange={(e) => setBlockId(e.target.value)}
-                      className="min-w-0 max-w-[240px] min-h-[34px] px-2.5 py-1 rounded-xl border border-tp-border bg-tp-surface/90 text-xs font-semibold text-tp-ink truncate"
-                    >
-                      {blocks.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.block_name} · {b.area_ha} ha
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+    if (mode === 'menu') {
+      return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu Aksi Cepat"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+          className="radar-genz-scope fixed inset-0 z-50 bg-[#050A0F]/62 backdrop-blur-md flex flex-col justify-end md:justify-center items-center px-3.5 sm:px-5 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] md:py-8 qa-fade-in"
+        >
+          <div
+            className="w-full max-w-[440px] md:max-w-[490px] max-h-full flex flex-col gap-2.5"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
+          >
+            <div className="px-1 flex items-center justify-between gap-3 text-white qa-fade-in shrink-0">
+              <div className="min-w-0 flex items-center gap-2 text-xs sm:text-[13px] font-medium text-white/90 truncate">
+                {blocks.length > 1 ? (
+                  <select
+                    aria-label="Pilih petak aktif"
+                    value={blockId}
+                    onChange={(e) => setBlockId(e.target.value)}
+                    className="min-w-0 max-w-[230px] min-h-[36px] px-3 py-1 rounded-full bg-white/14 hover:bg-white/20 backdrop-blur-md border border-white/20 text-xs font-semibold text-white truncate cursor-pointer [&>option]:text-tp-ink [&>option]:bg-tp-surface"
+                  >
+                    {blocks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.block_name} · {b.area_ha} ha
+                      </option>
+                    ))}
+                  </select>
                 ) : (
                   activeBlock && (
-                    <p className="text-xs font-medium text-tp-muted truncate">
+                    <span className="font-semibold text-white drop-shadow truncate">
                       {activeBlock.block_name} · {activeBlock.area_ha} ha
-                      {blockStats.todayHst !== null ? ` · ${blockStats.todayHst} HST` : ''}
-                    </p>
+                    </span>
                   )
                 )}
-
-                <h2
-                  id="quick-modal-title"
-                  className="font-display text-xl sm:text-[1.4rem] font-bold tracking-tight text-tp-ink leading-tight mt-1 truncate"
-                >
-                  {mode === 'menu'
-                    ? 'Aksi Cepat'
-                    : isEditing
-                      ? 'Edit Catatan Panen'
-                      : 'Catat Panen Jagung'}
-                </h2>
               </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup panel aksi cepat"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border border-tp-border bg-tp-surface/85 text-tp-muted hover:text-tp-ink hover:bg-tp-note-hover transition-colors shrink-0 genz-pressable"
-              >
-                <X className="w-4 h-4" aria-hidden={true} />
-              </button>
+              <div className="text-[11px] sm:text-xs font-mono text-white/80 tabular-nums whitespace-nowrap shrink-0 drop-shadow">
+                {blockStats.todayHst !== null ? `${blockStats.todayHst} HST` : '—'}
+                {blockStats.count > 0 ? ` · ${blockStats.totalDryKg.toLocaleString('id-ID')} kg` : ''}
+              </div>
             </div>
 
-            {mode === 'menu' && (
-              <div
-                role="tablist"
-                aria-label="Mode Panel Aksi"
-                className="grid grid-cols-2 gap-1 p-1 bg-tp-note/90 rounded-2xl border border-tp-border"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerTab === 'actions'}
-                  onClick={() => setDrawerTab('actions')}
-                  className={`min-h-[42px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap genz-pressable ${
-                    drawerTab === 'actions'
-                      ? 'bg-tp-surface text-tp-primary-text shadow-xs border border-tp-border/60'
-                      : 'text-tp-muted hover:text-tp-ink border border-transparent'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
-                  <span>Menu Cepat</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerTab === 'calc'}
-                  onClick={() => setDrawerTab('calc')}
-                  className={`min-h-[42px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap genz-pressable ${
-                    drawerTab === 'calc'
-                      ? 'bg-tp-surface text-tp-primary-text shadow-xs border border-tp-border/60'
-                      : 'text-tp-muted hover:text-tp-ink border border-transparent'
-                  }`}
-                >
-                  <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
-                  <span>Hitung KA 14%</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {mode === 'menu' ? (
-            <>
-              <div className="flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
-                {drawerTab === 'actions' ? (
-                  <>
-                    <div className="flex items-center gap-2.5 px-3.5 min-h-[44px] rounded-2xl border border-tp-border bg-tp-note/80 focus-within:border-tp-primary-text transition-colors">
-                      <Search className="w-4 h-4 text-tp-muted shrink-0" aria-hidden={true} />
-                      <input
-                        ref={commandInputRef}
-                        type="text"
-                        value={commandQuery}
-                        onChange={(e) => setCommandQuery(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && filteredActions.length > 0) {
-                            e.preventDefault();
-                            triggerAction(filteredActions[0].id);
-                          }
-                        }}
-                        placeholder="Cari: panen, pupuk, urea, faw..."
-                        aria-label="Filter aksi cepat"
-                        className="w-full bg-transparent text-sm text-tp-ink placeholder:text-tp-muted focus:outline-none"
-                      />
-                      {commandQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setCommandQuery('')}
-                          className="min-h-[32px] px-2 rounded-lg text-xs font-semibold text-tp-muted hover:text-tp-ink hover:bg-tp-note-hover transition-colors whitespace-nowrap"
-                        >
-                          Reset
-                        </button>
-                      )}
-                    </div>
-
-                    {isSearching ? (
-                      <div className="space-y-2.5">
-                        {filteredActions.length === 0 ? (
-                          <p className="py-8 text-center text-sm text-tp-muted">
-                            Tidak ada aksi cocok untuk &ldquo;{commandQuery}&rdquo;.
-                          </p>
-                        ) : (
-                          filteredActions.map((entry) => {
-                            const Icon = entry.icon;
-                            const isPrimary = entry.tone === 'primary';
-                            return (
-                              <button
-                                key={entry.id}
-                                type="button"
-                                onClick={() => triggerAction(entry.id)}
-                                className={`w-full p-4 rounded-[1.25rem] border text-left flex items-center gap-3.5 transition-colors group genz-pressable ${
-                                  isPrimary
-                                    ? 'bg-tp-primary text-white border-tp-primary hover:bg-tp-primary-hover'
-                                    : entry.tone === 'accent'
-                                      ? 'bg-tp-accent-soft/70 border-tp-accent-border hover:bg-tp-accent-soft'
-                                      : 'bg-tp-note border-tp-border hover:border-tp-primary-border'
-                                }`}
-                              >
-                                <div
-                                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                                    isPrimary
-                                      ? 'bg-white/15 text-white'
-                                      : entry.tone === 'accent'
-                                        ? 'bg-tp-surface/90 text-tp-accent-icon'
-                                        : 'bg-tp-primary-soft text-tp-primary-text'
-                                  }`}
-                                >
-                                  <Icon className="w-5 h-5" aria-hidden={true} />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div
-                                    className={`text-sm font-bold truncate ${
-                                      isPrimary ? 'text-white' : 'text-tp-ink'
-                                    }`}
-                                  >
-                                    {entry.title}
-                                  </div>
-                                  <p
-                                    className={`text-xs leading-snug mt-0.5 line-clamp-2 ${
-                                      isPrimary ? 'text-white/85' : 'text-tp-muted'
-                                    }`}
-                                  >
-                                    {entry.description}
-                                  </p>
-                                </div>
-                                <ArrowUpRight
-                                  className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                                    isPrimary ? 'text-white/90' : 'text-tp-muted'
-                                  }`}
-                                  aria-hidden={true}
-                                />
-                              </button>
-                            );
-                          })
-                        )}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2.5 py-0.5">
+              {drawerTab === 'actions' ? (
+                isSearching ? (
+                  <div className="space-y-2.5">
+                    {filteredActions.length === 0 ? (
+                      <div className="rounded-[1.5rem] bg-tp-surface/95 backdrop-blur-xl border border-tp-border p-6 text-center text-sm text-tp-muted shadow-xl qa-stack-pop">
+                        Tidak ada aksi cocok untuk &ldquo;{commandQuery}&rdquo;.
                       </div>
                     ) : (
-                      <div className="space-y-3">
-                        <button
-                          type="button"
-                          onClick={() => triggerAction('harvest')}
-                          className="w-full relative overflow-hidden rounded-[1.35rem] bg-tp-primary hover:bg-tp-primary-hover text-white p-5 text-left flex flex-col justify-between gap-4 transition-colors group genz-pressable"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-white/10 blur-xl"
-                          />
-                          <div className="relative flex items-start justify-between gap-3">
-                            <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
-                              <Scale className="w-5 h-5 text-white" aria-hidden={true} />
-                            </span>
-                            <span className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                              <ArrowUpRight className="w-4 h-4 text-white" aria-hidden={true} />
-                            </span>
-                          </div>
-                          <div className="relative min-w-0">
-                            <div className="font-display text-xl font-bold tracking-tight leading-tight">
-                              Catat Panen Jagung
-                            </div>
-                            <p className="text-xs sm:text-[13px] text-white/85 mt-1 leading-snug">
-                              Konversi otomatis pipilan kering 14% KA dan langsung masuk Buku Kas.
-                            </p>
-                          </div>
-                        </button>
-
-                        <div className="grid grid-cols-2 gap-3">
+                      filteredActions.map((entry, idx) => {
+                        const Icon = entry.icon;
+                        const isPrimary = entry.tone === 'primary';
+                        return (
                           <button
+                            key={entry.id}
                             type="button"
-                            onClick={() => triggerAction('fertilizer')}
-                            className="min-h-[138px] p-4 rounded-[1.25rem] bg-tp-note border border-tp-border hover:border-tp-primary-border text-left flex flex-col justify-between gap-3 transition-colors group genz-pressable"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="w-10 h-10 rounded-xl bg-tp-primary-soft text-tp-primary-text flex items-center justify-center shrink-0">
-                                <Sprout className="w-5 h-5" aria-hidden={true} />
-                              </span>
-                              <ArrowUpRight
-                                className="w-4 h-4 text-tp-muted group-hover:text-tp-primary-text transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0"
-                                aria-hidden={true}
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="font-display text-base font-bold text-tp-ink leading-tight">
-                                Dosis Pupuk
-                              </div>
-                              <p className="text-xs text-tp-muted leading-snug mt-1">
-                                Atur dosis &amp; jeda Dolomit–Urea otomatis.
-                              </p>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => triggerAction('doctor')}
-                            className="min-h-[138px] p-4 rounded-[1.25rem] bg-tp-accent-soft/75 border border-tp-accent-border hover:bg-tp-accent-soft text-left flex flex-col justify-between gap-3 transition-colors group genz-pressable"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="w-10 h-10 rounded-xl bg-tp-surface/90 text-tp-accent-icon flex items-center justify-center shrink-0">
-                                <Camera className="w-5 h-5" aria-hidden={true} />
-                              </span>
-                              <ArrowUpRight
-                                className="w-4 h-4 text-tp-accent-text/75 group-hover:text-tp-accent-text transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0"
-                                aria-hidden={true}
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="font-display text-base font-bold text-tp-ink leading-tight">
-                                Dokter Jagung
-                              </div>
-                              <p className="text-xs text-tp-accent-text/90 leading-snug mt-1">
-                                Cek ulat grayak, bulai &amp; hara daun.
-                              </p>
-                            </div>
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-3 divide-x divide-tp-border border-y border-tp-border py-3">
-                          <div className="pr-2.5 min-w-0">
-                            <div className="text-[11px] font-medium text-tp-muted">Umur</div>
-                            <div className="font-mono text-sm font-bold text-tp-ink tabular-nums mt-0.5 truncate">
-                              {blockStats.todayHst !== null ? `${blockStats.todayHst} HST` : '—'}
-                            </div>
-                          </div>
-                          <div className="px-2.5 min-w-0">
-                            <div className="text-[11px] font-medium text-tp-muted">Panen</div>
-                            <div className="font-mono text-sm font-bold text-tp-ink tabular-nums mt-0.5 truncate">
-                              {blockStats.count}×
-                            </div>
-                          </div>
-                          <div className="pl-2.5 min-w-0">
-                            <div className="text-[11px] font-medium text-tp-muted truncate">Pipilan 14%</div>
-                            <div className="font-mono text-sm font-bold text-tp-primary-text tabular-nums mt-0.5 truncate">
-                              {blockStats.totalDryKg.toLocaleString('id-ID')} kg
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2 pt-0.5">
-                          <div className="text-xs font-medium text-tp-muted">
-                            Mulai Cepat Panen
-                          </div>
-                          <div className="grid grid-cols-3 gap-2">
-                            {HARVEST_PRESETS.map((preset) => (
-                              <button
-                                key={preset.id}
-                                type="button"
-                                onClick={() => applyPresetToHarvest(preset)}
-                                className="min-h-[58px] px-2.5 py-2.5 rounded-2xl border border-tp-border bg-tp-surface hover:bg-tp-note hover:border-tp-primary-border text-left transition-colors genz-pressable"
-                              >
-                                <div className="font-mono text-[11px] sm:text-xs font-bold text-tp-ink whitespace-nowrap truncate">
-                                  {preset.label}
-                                </div>
-                                <div className="text-[11px] text-tp-muted truncate mt-0.5">
-                                  {preset.detail}
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="space-y-5">
-                    <div className="rounded-[1.35rem] bg-tp-note border border-tp-border p-4 sm:p-5 space-y-3.5">
-                      <div>
-                        <div className="text-xs font-medium text-tp-muted">
-                          Setara Pipilan Kering 14%
-                        </div>
-                        <div className="font-mono text-3xl sm:text-4xl font-bold text-tp-primary-text tabular-nums leading-tight mt-1">
-                          {calcPreview.dryShelled14Kg.toLocaleString('id-ID')}
-                          <span className="text-base font-sans font-semibold text-tp-muted ml-1.5">kg</span>
-                        </div>
-                      </div>
-
-                      <div className="h-3 w-full rounded-full bg-tp-border overflow-hidden flex">
-                        <div
-                          className="h-full bg-tp-primary transition-all duration-150"
-                          style={{ width: `${calcYieldPct}%` }}
-                          aria-hidden={true}
-                        />
-                        <div
-                          className="h-full bg-tp-accent transition-all duration-150"
-                          style={{ width: `${Math.max(0, 100 - calcYieldPct)}%` }}
-                          aria-hidden={true}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 divide-x divide-tp-border pt-2 border-t border-tp-border text-xs">
-                        <div className="pr-3">
-                          <div className="text-tp-muted">Rendemen bersih</div>
-                          <div className="font-mono text-sm font-bold text-tp-ink tabular-nums mt-0.5">
-                            {calcYieldPct}%
-                          </div>
-                        </div>
-                        <div className="pl-3 text-right">
-                          <div className="text-tp-muted">Susut air &amp; bonggol</div>
-                          <div className="font-mono text-sm font-bold text-tp-accent-text tabular-nums mt-0.5">
-                            {calcLossKg.toLocaleString('id-ID')} kg ({calcLossPct}%)
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="text-xs font-medium text-tp-muted">Bentuk Panen</div>
-                      <div className="grid grid-cols-3 gap-1 p-1 bg-tp-note border border-tp-border rounded-2xl">
-                        {(['pipilan', 'tongkol_kupas', 'tongkol_klobot'] as HarvestForm[]).map((f) => (
-                          <button
-                            key={f}
-                            type="button"
-                            onClick={() => setCalcForm(f)}
-                            className={`min-h-[42px] px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap truncate genz-pressable ${
-                              calcForm === f
-                                ? 'bg-tp-primary text-white shadow-xs'
-                                : 'text-tp-muted hover:text-tp-ink'
+                            onClick={() => triggerAction(entry.id)}
+                            style={{ animationDelay: `${idx * 40}ms` }}
+                            className={`qa-stack-pop w-full rounded-[1.45rem] backdrop-blur-xl border shadow-xl px-4 py-3.5 text-left flex items-center gap-3.5 transition-colors group genz-pressable ${
+                              isPrimary
+                                ? 'bg-tp-primary text-white border-tp-primary hover:bg-tp-primary-hover'
+                                : entry.tone === 'accent'
+                                  ? 'bg-tp-surface/95 text-tp-ink border-tp-accent-border/80 hover:bg-tp-surface'
+                                  : 'bg-tp-surface/95 text-tp-ink border-tp-border hover:border-tp-primary-border'
                             }`}
                           >
-                            {SHORT_FORM_LABELS[f]}
+                            <span
+                              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                                isPrimary
+                                  ? 'bg-white/15 text-white'
+                                  : entry.tone === 'accent'
+                                    ? 'bg-tp-accent-soft text-tp-accent-icon'
+                                    : 'bg-tp-primary-soft text-tp-primary-text'
+                              }`}
+                            >
+                              <Icon className="w-5 h-5" aria-hidden={true} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="font-display text-base font-bold leading-tight truncate">
+                                {entry.title}
+                              </div>
+                              <p
+                                className={`text-xs leading-snug mt-0.5 truncate ${
+                                  isPrimary ? 'text-white/85' : 'text-tp-muted'
+                                }`}
+                              >
+                                {entry.description}
+                              </p>
+                            </div>
+                            <ArrowUpRight
+                              className={`w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                                isPrimary ? 'text-white/90' : 'text-tp-muted'
+                              }`}
+                              aria-hidden={true}
+                            />
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div
+                      style={{ animationDelay: '75ms' }}
+                      className="qa-stack-pop relative overflow-hidden rounded-[1.6rem] bg-tp-primary text-white shadow-2xl border border-white/15 p-4 sm:p-5"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-white/12 blur-2xl"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => triggerAction('harvest')}
+                        className="relative w-full text-left flex items-center gap-3.5 group genz-pressable"
+                      >
+                        <span className="w-12 h-12 rounded-2xl bg-white/16 flex items-center justify-center shrink-0">
+                          <Scale className="w-6 h-6 text-white" aria-hidden={true} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-display text-xl font-bold tracking-tight leading-tight">
+                            Catat Panen
+                          </div>
+                          <p className="text-xs text-white/85 mt-0.5 truncate">
+                            Konversi otomatis 14% KA &amp; masuk Buku Kas
+                          </p>
+                        </div>
+                        <span className="w-9 h-9 rounded-full bg-white/16 flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                          <ArrowUpRight className="w-4 h-4 text-white" aria-hidden={true} />
+                        </span>
+                      </button>
+
+                      <div className="relative mt-3.5 pt-3 border-t border-white/18 grid grid-cols-3 gap-1.5">
+                        {HARVEST_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => applyPresetToHarvest(preset)}
+                            className="min-h-[42px] px-2 py-1.5 rounded-xl bg-white/14 hover:bg-white/24 text-left transition-colors genz-pressable"
+                          >
+                            <div className="font-mono text-[11px] font-bold text-white whitespace-nowrap truncate">
+                              {preset.label}
+                            </div>
+                            <div className="text-[10px] text-white/80 truncate">
+                              {preset.detail}
+                            </div>
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
+                    <button
+                      type="button"
+                      onClick={() => triggerAction('fertilizer')}
+                      style={{ animationDelay: '35ms' }}
+                      className="qa-stack-pop w-full rounded-[1.45rem] bg-tp-surface/95 backdrop-blur-xl border border-tp-border hover:border-tp-primary-border shadow-xl px-4 py-3.5 text-left flex items-center gap-3.5 transition-colors group genz-pressable"
+                    >
+                      <span className="w-11 h-11 rounded-2xl bg-tp-primary-soft text-tp-primary-text flex items-center justify-center shrink-0">
+                        <Sprout className="w-5 h-5" aria-hidden={true} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-display text-base font-bold text-tp-ink leading-tight truncate">
+                          Dosis Pupuk
+                        </div>
+                        <p className="text-xs text-tp-muted mt-0.5 truncate">
+                          Catat dosis &amp; penjaga jeda Dolomit–Urea
+                        </p>
+                      </div>
+                      <span className="w-8 h-8 rounded-full bg-tp-note border border-tp-border flex items-center justify-center shrink-0 text-tp-muted group-hover:text-tp-primary-text transition-colors">
+                        <span className="hidden md:inline font-mono text-xs font-bold">2</span>
+                        <ArrowUpRight className="md:hidden w-4 h-4" aria-hidden={true} />
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => triggerAction('doctor')}
+                      style={{ animationDelay: '0ms' }}
+                      className="qa-stack-pop w-full rounded-[1.45rem] bg-tp-surface/95 backdrop-blur-xl border border-tp-accent-border/80 hover:border-tp-accent-border shadow-xl px-4 py-3.5 text-left flex items-center gap-3.5 transition-colors group genz-pressable"
+                    >
+                      <span className="w-11 h-11 rounded-2xl bg-tp-accent-soft text-tp-accent-icon flex items-center justify-center shrink-0">
+                        <Camera className="w-5 h-5" aria-hidden={true} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-display text-base font-bold text-tp-ink leading-tight truncate">
+                          Dokter Jagung
+                        </div>
+                        <p className="text-xs text-tp-muted mt-0.5 truncate">
+                          Skrining ulat grayak, bulai &amp; hara daun
+                        </p>
+                      </div>
+                      <span className="w-8 h-8 rounded-full bg-tp-accent-soft/70 border border-tp-accent-border/70 flex items-center justify-center shrink-0 text-tp-accent-text transition-colors">
+                        <span className="hidden md:inline font-mono text-xs font-bold">3</span>
+                        <ArrowUpRight className="md:hidden w-4 h-4" aria-hidden={true} />
+                      </span>
+                    </button>
+                  </div>
+                )
+              ) : (
+                <div className="qa-stack-pop rounded-[1.6rem] bg-tp-surface/96 backdrop-blur-xl border border-tp-border shadow-2xl p-4 sm:p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-tp-muted">
+                        Setara Pipilan Kering 14%
+                      </div>
+                      <div className="font-mono text-3xl font-bold text-tp-primary-text tabular-nums leading-tight mt-0.5">
+                        {calcPreview.dryShelled14Kg.toLocaleString('id-ID')}
+                        <span className="text-sm font-sans font-semibold text-tp-muted ml-1.5">kg</span>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[11px] text-tp-muted">Rendemen</div>
+                      <div className="font-mono text-base font-bold text-tp-ink tabular-nums">
+                        {calcYieldPct}%
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="h-3 w-full rounded-full bg-tp-border overflow-hidden flex">
+                    <div
+                      className="h-full bg-tp-primary transition-all duration-150"
+                      style={{ width: `${calcYieldPct}%` }}
+                      aria-hidden={true}
+                    />
+                    <div
+                      className="h-full bg-tp-accent transition-all duration-150"
+                      style={{ width: `${Math.max(0, 100 - calcYieldPct)}%` }}
+                      aria-hidden={true}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-tp-muted -mt-1.5">
+                    <span>Bersih {calcPreview.dryShelled14Kg.toLocaleString('id-ID')} kg</span>
+                    <span className="font-mono text-tp-accent-text tabular-nums">
+                      Susut {calcLossKg.toLocaleString('id-ID')} kg ({calcLossPct}%)
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1 p-1 bg-tp-note border border-tp-border rounded-2xl">
+                    {(['pipilan', 'tongkol_kupas', 'tongkol_klobot'] as HarvestForm[]).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setCalcForm(f)}
+                        className={`min-h-[40px] px-2 py-1.5 rounded-xl text-[11px] font-bold transition-colors whitespace-nowrap truncate genz-pressable ${
+                          calcForm === f
+                            ? 'bg-tp-primary text-white shadow-xs'
+                            : 'text-tp-muted hover:text-tp-ink'
+                        }`}
+                      >
+                        {SHORT_FORM_LABELS[f]}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs sm:text-sm">
                         <label htmlFor="calc-weight-slider" className="font-semibold text-tp-ink">
                           Bobot Awal
                         </label>
@@ -1263,8 +1136,8 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                       />
                     </div>
 
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs sm:text-sm">
                         <label htmlFor="calc-moisture-slider" className="font-semibold text-tp-ink">
                           Kadar Air Aktual
                         </label>
@@ -1283,29 +1156,145 @@ export const QuickActionModal: React.FC<QuickActionModalProps> = ({
                         className="w-full h-2 accent-[var(--tp-accent)] cursor-pointer"
                       />
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={applyCalculatorToHarvest}
-                      className="w-full min-h-[48px] px-4 py-2.5 rounded-2xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors genz-pressable"
-                    >
-                      <span>Pakai Angka ke Form Panen</span>
-                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden={true} />
-                    </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={applyCalculatorToHarvest}
+                    className="w-full min-h-[46px] px-4 py-2 rounded-2xl bg-tp-primary hover:bg-tp-primary-hover text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors genz-pressable"
+                  >
+                    <span>Pakai Angka ke Form Panen</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden={true} />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="shrink-0 flex items-center gap-2 pt-0.5">
+              <div className="flex-1 min-w-0 flex items-center gap-2 px-4 min-h-[48px] rounded-full bg-tp-surface/95 backdrop-blur-xl border border-tp-border shadow-xl focus-within:border-tp-primary-text transition-colors">
+                <Search className="w-4 h-4 text-tp-muted shrink-0" aria-hidden={true} />
+                <input
+                  ref={commandInputRef}
+                  type="text"
+                  value={commandQuery}
+                  onChange={(e) => {
+                    setCommandQuery(e.target.value);
+                    if (drawerTab !== 'actions') setDrawerTab('actions');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && filteredActions.length > 0) {
+                      e.preventDefault();
+                      triggerAction(filteredActions[0].id);
+                    }
+                  }}
+                  placeholder="Cari panen, pupuk, faw..."
+                  aria-label="Filter aksi cepat"
+                  className="w-full min-w-0 bg-transparent text-sm text-tp-ink placeholder:text-tp-muted focus:outline-none"
+                />
+                {commandQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setCommandQuery('')}
+                    className="min-h-[30px] px-2 rounded-full text-xs font-semibold text-tp-muted hover:text-tp-ink hover:bg-tp-note transition-colors whitespace-nowrap"
+                  >
+                    Reset
+                  </button>
                 )}
               </div>
 
-              <div className="hidden sm:flex px-5 py-3 border-t border-tp-border bg-tp-note/60 text-xs text-tp-muted items-center justify-between shrink-0">
-                <span>Pintasan keyboard</span>
-                <span className="font-mono tabular-nums">1–3 pilih · Esc tutup</span>
-              </div>
-            </>
-          ) : (
-            <div className="flex-1 overflow-y-auto overscroll-contain p-5 pb-0">
-              {renderHarvestForm({ stickyFooter: true, showMoistureSlider: true })}
+              <button
+                type="button"
+                aria-pressed={drawerTab === 'calc'}
+                onClick={() => setDrawerTab((prev) => (prev === 'calc' ? 'actions' : 'calc'))}
+                className={`min-h-[48px] px-3.5 rounded-full backdrop-blur-xl border shadow-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors genz-pressable ${
+                  drawerTab === 'calc'
+                    ? 'bg-tp-primary text-white border-tp-primary'
+                    : 'bg-tp-surface/95 text-tp-ink border-tp-border hover:border-tp-primary-border'
+                }`}
+              >
+                {drawerTab === 'calc' ? (
+                  <>
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                    <span>Menu</span>
+                  </>
+                ) : (
+                  <>
+                    <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                    <span>KA 14%</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup panel aksi cepat"
+                className="hidden md:flex w-[48px] h-[48px] rounded-full bg-white text-[#0D1418] hover:bg-neutral-100 shadow-2xl items-center justify-center shrink-0 qa-hub-spin genz-pressable"
+              >
+                <X className="w-5 h-5" aria-hidden={true} />
+              </button>
             </div>
-          )}
+
+            <div className="md:hidden shrink-0 flex flex-col items-center pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup panel aksi cepat"
+                className="qa-hub-spin w-12 h-12 rounded-full bg-white text-[#0D1418] shadow-2xl flex items-center justify-center active:scale-95 transition-transform"
+              >
+                <X className="w-5 h-5" aria-hidden={true} />
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-modal-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="radar-genz-scope fixed inset-0 z-50 bg-[#050A0F]/65 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-6 qa-fade-in"
+      >
+        <div className="bg-tp-surface w-full md:max-w-[540px] max-h-[91dvh] md:max-h-[88dvh] rounded-t-[1.75rem] md:rounded-[1.75rem] border border-tp-border shadow-2xl flex flex-col overflow-hidden qa-sheet-up">
+          <div className="genz-hero-mesh px-5 pt-2.5 md:pt-5 pb-4 border-b border-tp-border shrink-0 space-y-3">
+            <div
+              className="md:hidden w-10 h-1 bg-tp-border-strong/80 rounded-full mx-auto"
+              aria-hidden={true}
+            />
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                {activeBlock && (
+                  <p className="text-xs font-medium text-tp-muted truncate">
+                    {activeBlock.block_name} · {activeBlock.area_ha} ha
+                    {blockStats.todayHst !== null ? ` · ${blockStats.todayHst} HST` : ''}
+                  </p>
+                )}
+                <h2
+                  id="quick-modal-title"
+                  className="font-display text-xl font-bold tracking-tight text-tp-ink leading-tight mt-0.5 truncate"
+                >
+                  {isEditing ? 'Edit Catatan Panen' : 'Catat Panen Jagung'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup panel aksi cepat"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border border-tp-border bg-tp-surface/85 text-tp-muted hover:text-tp-ink hover:bg-tp-note-hover transition-colors shrink-0 genz-pressable"
+              >
+                <X className="w-4 h-4" aria-hidden={true} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto overscroll-contain p-5 pb-0">
+            {renderHarvestForm({ stickyFooter: true, showMoistureSlider: true })}
+          </div>
         </div>
       </div>
     );
