@@ -21,6 +21,7 @@ import type {
   FertilizationLog,
 } from '../types/agronomy';
 import type { AppTheme } from '../hooks/useTheme';
+import heroDokterImg from '../assets/images/hero_dokter_leaf_1798269541741.jpg';
 import { resolveDiagnosticDisplay, type ScreeningMode } from '../utils/diagnosticEngine';
 import {
   getActiveSeasonNumber,
@@ -859,7 +860,16 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
     return (
       <div className="radar-dokter-scope space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <section className="lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <section className="relative overflow-hidden lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col">
+            <img
+              src={heroDokterImg}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center sm:object-right opacity-90"
+            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 genz-hero-scrim" />
+            <div className="relative z-10 flex flex-1 flex-col justify-between gap-5">
             <div className="space-y-2.5">
               <p className="font-mono text-[11px] sm:text-xs uppercase tracking-[0.08em] text-tp-muted truncate">
                 {block.farmer_name} · {block.block_name} · MT {selectedSeason}
@@ -970,6 +980,7 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                   </button>
                 </div>
               </div>
+            </div>
             </div>
           </section>
 

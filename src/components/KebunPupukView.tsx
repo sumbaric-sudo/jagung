@@ -31,6 +31,7 @@ import type {
   WeatherState,
 } from '../types/agronomy';
 import type { AppTheme } from '../hooks/useTheme';
+import heroLahanImg from '../assets/images/hero_lahan_soil_1798269543026.jpg';
 import {
   calculateCornFertilizationPlan,
   checkFertilizerIncompatibility,
@@ -794,7 +795,16 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
       {isGenZMalam ? (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <section className="lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <section className="relative overflow-hidden lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col">
+              <img
+                src={heroLahanImg}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center sm:object-right opacity-90"
+              />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 genz-hero-scrim" />
+              <div className="relative z-10 flex flex-1 flex-col justify-between gap-5">
               <div className="space-y-2.5">
                 <p className="font-mono text-[11px] sm:text-xs text-tp-muted truncate">
                   {block.farmer_name} · {block.village_name} · {block.farmer_group_code}
@@ -873,9 +883,10 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   )}
                 </div>
               </div>
+              </div>
             </section>
 
-            <section className="lg:col-span-5 min-w-0 genz-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <section className="lg:col-span-5 min-w-0 genz-surface genz-top-card-bg p-5 sm:p-6 flex flex-col justify-between gap-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-tp-muted truncate">

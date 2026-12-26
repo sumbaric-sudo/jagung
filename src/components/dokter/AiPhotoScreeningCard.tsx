@@ -318,7 +318,7 @@ export const AiPhotoScreeningCard: React.FC<AiPhotoScreeningCardProps> = ({
       aria-label="Foto dan Skrining Gejala Lapangan"
       className={
         genZStyle
-          ? 'genz-surface h-full p-5 flex flex-col justify-between gap-4'
+          ? 'genz-surface genz-top-card-bg h-full p-5 flex flex-col justify-between gap-4'
           : 'bg-tp-surface rounded-2xl border border-tp-border p-4 space-y-3'
       }
     >

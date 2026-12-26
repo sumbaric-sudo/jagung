@@ -323,16 +323,22 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     let active = true;
     let retryTimerId: ReturnType<typeof setTimeout> | null = null;
+    let autoRetryAttempts = 0;
+    const MAX_AUTO_RETRY_ATTEMPTS = 3;
 
-    void testConnection().then((ok) => {
-      if (active) setFirestoreOnline(ok);
-    });
+    let scheduleAutoRetry: (delayMs?: number) => void = () => {};
 
     const triggerPendingProfileSync = () => {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       if (!firestoreOnlineRef.current) {
         void testConnection({ force: true }).then((ok) => {
-          if (active) setFirestoreOnline(ok);
+          if (!active) return;
+          setFirestoreOnline(ok);
+          if (ok) {
+            autoRetryAttempts = 0;
+          } else {
+            scheduleAutoRetry(12000);
+          }
         });
       }
       const pending = pendingProfileSyncRef.current;
@@ -341,20 +347,48 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         await ensureFirestoreNetworkEnabled();
         try {
           await syncUserProfileDocs(pending.user, pending.resolvedAdmin);
+          autoRetryAttempts = 0;
         } catch {
-          // Will be retried on next focus or network recovery
+          scheduleAutoRetry(12000);
         }
       })();
     };
 
+    scheduleAutoRetry = (delayMs = 8000) => {
+      if (!active || retryTimerId || autoRetryAttempts >= MAX_AUTO_RETRY_ATTEMPTS) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      autoRetryAttempts += 1;
+      retryTimerId = setTimeout(() => {
+        retryTimerId = null;
+        if (!active) return;
+        triggerPendingProfileSync();
+      }, delayMs);
+    };
+
+    void testConnection().then((ok) => {
+      if (!active) return;
+      setFirestoreOnline(ok);
+      if (ok) {
+        autoRetryAttempts = 0;
+      } else {
+        scheduleAutoRetry(8000);
+      }
+    });
+
     const handleVisibilityRecovery = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        autoRetryAttempts = 0;
         triggerPendingProfileSync();
       }
     };
 
+    const handleOnlineRecovery = () => {
+      autoRetryAttempts = 0;
+      triggerPendingProfileSync();
+    };
+
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', triggerPendingProfileSync);
+      window.addEventListener('online', handleOnlineRecovery);
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityRecovery);
@@ -365,6 +399,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         clearTimeout(retryTimerId);
         retryTimerId = null;
       }
+      autoRetryAttempts = 0;
       setUser(nextUser);
       if (!nextUser) {
         pendingProfileSyncRef.current = null;
@@ -404,9 +439,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       try {
         await checkAdminAndAccess(nextUser);
         if (active && pendingProfileSyncRef.current) {
-          retryTimerId = setTimeout(() => {
-            triggerPendingProfileSync();
-          }, 10000);
+          scheduleAutoRetry(10000);
         }
       } catch (err) {
         if (!isFirestoreOfflineError(err)) {
@@ -417,10 +450,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             err instanceof Error ? err.message : 'Gagal menyiapkan profil akun Google Anda.'
           );
         } else {
+          if (nextUser.emailVerified && !pendingProfileSyncRef.current) {
+            pendingProfileSyncRef.current = { user: nextUser, resolvedAdmin: isBootstrapAdmin };
+          }
           const cached = readCachedAccessStatus(nextUser.uid);
           if (active) {
             setAccessStatus(isBootstrapAdmin || cached === 'approved' ? 'approved' : 'pending');
             setFirestoreOnline(false);
+            scheduleAutoRetry(8000);
           }
         }
       } finally {
@@ -432,7 +469,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       active = false;
       if (retryTimerId) clearTimeout(retryTimerId);
       if (typeof window !== 'undefined') {
-        window.removeEventListener('online', triggerPendingProfileSync);
+        window.removeEventListener('online', handleOnlineRecovery);
       }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityRecovery);

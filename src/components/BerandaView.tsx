@@ -38,6 +38,7 @@ import { evaluateForecastAdvisory } from '../utils/weatherService';
 import { WeeklyAgendaCard } from './beranda/WeeklyAgendaCard';
 import type { AppTheme } from '../hooks/useTheme';
 import { GardenLocationPicker, type GardenCoordinates, type LocationPickSource } from './GardenLocationPicker';
+import heroBerandaImg from '../assets/images/hero_beranda_corn_1798269541008.jpg';
 
 interface BerandaViewProps {
   block: BlockProfile;
@@ -539,7 +540,16 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
     return (
       <div className="radar-genz-scope space-y-4 sm:space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <section className="lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <section className="relative overflow-hidden lg:col-span-7 min-w-0 genz-surface genz-hero-mesh p-5 sm:p-6 flex flex-col">
+            <img
+              src={heroBerandaImg}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center sm:object-right opacity-90"
+            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 genz-hero-scrim" />
+            <div className="relative z-10 flex flex-1 flex-col justify-between gap-5">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono text-[11px] sm:text-xs text-tp-muted truncate min-w-0">
@@ -645,11 +655,12 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 </button>
               </div>
             </div>
+            </div>
           </section>
 
           <section
             aria-label="Weather Gatekeeper Jendela Pemupukan"
-            className="lg:col-span-5 min-w-0 genz-surface p-5 sm:p-6 flex flex-col justify-between gap-4"
+            className="lg:col-span-5 min-w-0 genz-surface genz-top-card-bg p-5 sm:p-6 flex flex-col justify-between gap-4"
           >
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2 text-xs text-tp-muted">

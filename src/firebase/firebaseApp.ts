@@ -14,17 +14,18 @@ const app = initializeApp(firebaseConfig);
 
 function createResilientFirestore(): Firestore {
   const databaseId = firebaseConfig.firestoreDatabaseId;
-  // Use memoryLocalCache + experimentalAutoDetectLongPolling:
+  // Use memoryLocalCache + experimentalForceLongPolling:
   // 1) Avoids Firestore JS SDK IndexedDB multi-tab watch-target corruption (ID: ca9 / b815)
   //    on Safari/WebKit and preview reloads.
-  // 2) Auto-detect uses healthy native WebChannel streams by default and falls back to
-  //    long-polling only behind restrictive proxies (avoiding forced long-poll handshake stalls).
+  // 2) This app uses one-shot Firestore reads/writes (no onSnapshot listeners); forcing
+  //    long-polling avoids WebChannel streaming handshake failures (code=unavailable)
+  //    behind preview iframes, corporate proxies, and flaky mobile networks.
   // 3) Offline-first persistence & pending write queueing are already handled by useFarmStore localStorage + outbox.
   try {
     return initializeFirestore(
       app,
       {
-        experimentalAutoDetectLongPolling: true,
+        experimentalForceLongPolling: true,
         localCache: memoryLocalCache(),
       },
       databaseId
