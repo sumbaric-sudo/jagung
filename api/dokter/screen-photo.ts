@@ -224,7 +224,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
       },
     });
     const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+      model: 'gemini-3.5-flash-lite',
       system_instruction: CORN_SCREENING_SYSTEM_INSTRUCTION,
       input: [
         {
@@ -237,6 +237,9 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
           text: promptLines.join('\n'),
         },
       ],
+      generation_config: {
+        thinking_level: 'low',
+      },
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -245,17 +248,22 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
       store: false,
     });
 
-    const outputText = interaction.output_text?.trim() || '';
-    if (!outputText) {
+    const rawOutputText = interaction.output_text?.trim() || '';
+    if (!rawOutputText) {
       res.status(502).json({
         error: 'Model AI tidak mengembalikan hasil analisis. Silakan coba foto yang lebih jelas.',
       });
       return;
     }
 
+    const cleanedJsonText = rawOutputText
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+
     let parsed: unknown;
     try {
-      parsed = JSON.parse(outputText);
+      parsed = JSON.parse(cleanedJsonText);
     } catch {
       res.status(502).json({
         error: 'Format jawaban AI tidak dapat dibaca. Silakan ulangi analisis foto.',

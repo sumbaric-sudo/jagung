@@ -643,11 +643,10 @@ export const ValidasiLapanganModule: React.FC<ValidasiLapanganModuleProps> = ({
 
                   <label className="min-h-[42px] px-2.5 py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs font-bold text-tp-ink flex items-center justify-center gap-1.5 cursor-pointer min-w-0 transition-colors">
                     <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{localPhoto ? 'Ganti Foto' : 'Foto Daun'}</span>
+                    <span className="truncate">{localPhoto ? 'Ganti Foto' : 'Foto / Galeri'}</span>
                     <input
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       onChange={(e) => {
                         void handlePhotoSelect(e);
                       }}

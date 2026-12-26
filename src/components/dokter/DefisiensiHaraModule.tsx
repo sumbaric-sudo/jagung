@@ -542,11 +542,10 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
 
                   <label className="genz-pressable min-h-[40px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-note hover:bg-tp-note-hover text-xs font-bold text-tp-ink flex items-center gap-1.5 cursor-pointer">
                     <Camera className="w-3.5 h-3.5 shrink-0" />
-                    <span>{localPhoto ? 'Ganti Foto' : 'Foto Bukti'}</span>
+                    <span>{localPhoto ? 'Ganti Foto' : 'Foto / Galeri'}</span>
                     <input
                       type="file"
                       accept="image/*"
-                      capture="environment"
                       onChange={(e) => {
                         void handlePhotoSelect(activeId, e);
                       }}
@@ -1008,11 +1007,10 @@ export const DefisiensiHaraModule: React.FC<DefisiensiHaraModuleProps> = ({
 
                 <label className="min-h-[38px] px-3 py-1.5 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note text-xs font-bold text-tp-ink flex items-center gap-1.5 cursor-pointer transition-colors">
                   <Camera className="w-3.5 h-3.5 shrink-0" />
-                  <span>{localPhoto ? 'Ganti Foto Daun' : 'Foto Bukti'}</span>
+                  <span>{localPhoto ? 'Ganti Foto Daun' : 'Foto / Galeri'}</span>
                   <input
                     type="file"
                     accept="image/*"
-                    capture="environment"
                     onChange={(e) => {
                       void handlePhotoSelect(activeId, e);
                     }}
