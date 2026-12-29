@@ -39,6 +39,7 @@ import { WeeklyAgendaCard } from './beranda/WeeklyAgendaCard';
 import type { AppTheme } from '../hooks/useTheme';
 import { GardenLocationPicker, type GardenCoordinates, type LocationPickSource } from './GardenLocationPicker';
 import heroBerandaImg from '../assets/images/hero_beranda_corn_1798269541008.jpg';
+import senjaBerandaImg from '../assets/images/senja_beranda_editorial_1798550478859.jpg';
 
 interface BerandaViewProps {
   block: BlockProfile;
@@ -95,6 +96,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
 }) => {
   const isEditorial = theme === 'senja';
   const isCockpit = theme === 'malam';
+  const isLadang = !isEditorial && !isCockpit;
   const applyLab = farmerMode === 'profesional';
   const activeSeasonNumber = getActiveSeasonNumber(block);
   const seasonOptions = useMemo(
@@ -1151,10 +1153,40 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
     >
       {/* Plot Summary Header */}
       <section
-        className={`flex flex-col lg:flex-row lg:items-end justify-between gap-4 order-1 ${
-          isEditorial || isCockpit ? 'lg:col-span-12' : ''
+        className={`order-1 ${
+          isEditorial
+            ? 'lg:col-span-12 relative overflow-hidden rounded-2xl border border-tp-border bg-tp-surface senja-hero-mesh p-5 sm:p-6'
+            : isLadang
+              ? 'relative overflow-hidden rounded-2xl border border-tp-border bg-tp-surface ladang-hero-mesh p-4 sm:p-5'
+              : 'flex flex-col lg:flex-row lg:items-end justify-between gap-4 lg:col-span-12'
         }`}
       >
+        {(isLadang || isEditorial) && (
+          <>
+            <img
+              src={isEditorial ? senjaBerandaImg : '/assets/aistudio/IMG_4722_7fcb530d.webp'}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className={`pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-100 ${
+                isEditorial ? 'object-[right_50%]' : 'object-[center_42%]'
+              }`}
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 ${
+                isEditorial ? 'senja-hero-scrim' : 'ladang-hero-scrim'
+              }`}
+            />
+          </>
+        )}
+        <div
+          className={
+            isLadang || isEditorial
+              ? 'relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-4 w-full'
+              : 'contents'
+          }
+        >
         <div className="min-w-0 flex-1">
           <div className="text-xs font-semibold text-tp-muted flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{block.farmer_name}</span>
@@ -1180,8 +1212,8 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             <label
               className={
                 isEditorial
-                  ? 'inline-flex items-center gap-1.5 text-xs font-semibold text-tp-primary-text border-b border-tp-primary-border pb-0.5 shrink-0'
-                  : 'inline-flex items-center gap-1.5 text-xs font-bold text-tp-primary-text bg-tp-primary-soft border border-tp-primary-border rounded-xl px-2.5 py-1.5 shrink-0'
+                  ? 'inline-flex items-center gap-1.5 text-xs font-semibold text-tp-primary-text bg-tp-surface/90 border-b border-tp-primary-border rounded-md px-2 py-1 shrink-0'
+                  : 'inline-flex items-center gap-1.5 text-xs font-bold text-tp-primary-text bg-tp-primary-soft/95 border border-tp-primary-border rounded-xl px-2.5 py-1.5 shrink-0'
               }
             >
               <span>Siklus</span>
@@ -1205,7 +1237,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           <button
             type="button"
             onClick={() => onGoToTab('kebun')}
-            className="min-h-[44px] sm:min-h-[46px] px-3 sm:px-4 py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs sm:text-sm font-semibold text-tp-ink text-center whitespace-nowrap transition-colors"
+            className={`min-h-[44px] sm:min-h-[46px] px-3 sm:px-4 py-2 rounded-xl border border-tp-border-strong hover:bg-tp-note-hover text-xs sm:text-sm font-semibold text-tp-ink text-center whitespace-nowrap transition-colors ${
+              isLadang || isEditorial ? 'bg-tp-surface/95' : 'bg-tp-surface'
+            }`}
           >
             Lihat Dosis Pupuk
           </button>
@@ -1216,6 +1250,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           >
             + Catat Panen Cepat
           </button>
+        </div>
         </div>
       </section>
 

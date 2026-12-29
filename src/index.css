@@ -505,6 +505,58 @@
   transform: scale(0.985);
 }
 
+/* Pagi Ladang — Hero photographic backdrop mesh & contrast scrim (light & dark) */
+:root[data-theme="ladang"] .ladang-hero-mesh,
+:root[data-theme="ladang"][data-mode="light"] .ladang-hero-mesh {
+  background-image:
+    radial-gradient(circle at 92% 10%, rgba(28, 93, 36, 0.09), transparent 48%),
+    radial-gradient(circle at 6% 96%, rgba(180, 83, 9, 0.07), transparent 42%);
+}
+:root[data-theme="ladang"][data-mode="dark"] .ladang-hero-mesh,
+:root[data-theme="ladang"].dark .ladang-hero-mesh {
+  background-image:
+    radial-gradient(circle at 92% 10%, rgba(110, 231, 160, 0.12), transparent 46%),
+    radial-gradient(circle at 6% 96%, rgba(250, 204, 21, 0.07), transparent 42%);
+}
+:root[data-theme="ladang"] .ladang-hero-scrim,
+:root[data-theme="ladang"][data-mode="light"] .ladang-hero-scrim {
+  background-image:
+    linear-gradient(96deg, rgba(250, 252, 248, 0.92) 0%, rgba(247, 250, 245, 0.78) 42%, rgba(238, 244, 234, 0.22) 70%, rgba(238, 244, 234, 0.04) 100%),
+    linear-gradient(180deg, rgba(250, 252, 248, 0.08) 0%, rgba(250, 252, 248, 0) 45%, rgba(242, 247, 239, 0.22) 100%);
+}
+:root[data-theme="ladang"][data-mode="dark"] .ladang-hero-scrim,
+:root[data-theme="ladang"].dark .ladang-hero-scrim {
+  background-image:
+    linear-gradient(96deg, rgba(11, 19, 13, 0.90) 0%, rgba(15, 26, 18, 0.70) 42%, rgba(15, 26, 18, 0.20) 72%, rgba(15, 26, 18, 0.06) 100%),
+    linear-gradient(180deg, rgba(11, 19, 13, 0.14) 0%, rgba(11, 19, 13, 0) 48%, rgba(11, 19, 13, 0.30) 100%);
+}
+
+/* Panen Senja — Warm golden-hour editorial hero mesh & contrast scrim (light & dark) */
+:root[data-theme="senja"] .senja-hero-mesh,
+:root[data-theme="senja"][data-mode="light"] .senja-hero-mesh {
+  background-image:
+    radial-gradient(circle at 92% 10%, rgba(154, 52, 18, 0.10), transparent 48%),
+    radial-gradient(circle at 6% 96%, rgba(22, 101, 52, 0.07), transparent 42%);
+}
+:root[data-theme="senja"][data-mode="dark"] .senja-hero-mesh,
+:root[data-theme="senja"].dark .senja-hero-mesh {
+  background-image:
+    radial-gradient(circle at 92% 10%, rgba(253, 186, 116, 0.13), transparent 46%),
+    radial-gradient(circle at 6% 96%, rgba(52, 211, 153, 0.07), transparent 42%);
+}
+:root[data-theme="senja"] .senja-hero-scrim,
+:root[data-theme="senja"][data-mode="light"] .senja-hero-scrim {
+  background-image:
+    linear-gradient(96deg, rgba(251, 246, 238, 0.92) 0%, rgba(251, 246, 238, 0.78) 42%, rgba(247, 240, 228, 0.22) 70%, rgba(243, 235, 221, 0.04) 100%),
+    linear-gradient(180deg, rgba(251, 246, 238, 0.08) 0%, rgba(251, 246, 238, 0) 45%, rgba(245, 237, 224, 0.22) 100%);
+}
+:root[data-theme="senja"][data-mode="dark"] .senja-hero-scrim,
+:root[data-theme="senja"].dark .senja-hero-scrim {
+  background-image:
+    linear-gradient(96deg, rgba(20, 15, 12, 0.90) 0%, rgba(20, 15, 12, 0.70) 42%, rgba(26, 19, 15, 0.20) 72%, rgba(26, 19, 15, 0.06) 100%),
+    linear-gradient(180deg, rgba(20, 15, 12, 0.14) 0%, rgba(20, 15, 12, 0) 48%, rgba(20, 15, 12, 0.30) 100%);
+}
+
 /* Custom accessible focus ring across all 6 theme/mode combinations */
 button:focus-visible,
 a:focus-visible,

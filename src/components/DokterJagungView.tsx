@@ -22,6 +22,7 @@ import type {
 } from '../types/agronomy';
 import type { AppTheme } from '../hooks/useTheme';
 import heroDokterImg from '../assets/images/hero_dokter_leaf_1798269541741.jpg';
+import senjaDokterImg from '../assets/images/senja_dokter_editorial_1798550478423.jpg';
 import { resolveDiagnosticDisplay, type ScreeningMode } from '../utils/diagnosticEngine';
 import {
   getActiveSeasonNumber,
@@ -85,6 +86,8 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
   onDeleteDiagnosticReport,
 }) => {
   const isGenZMalam = theme === 'malam';
+  const isSenja = theme === 'senja';
+  const isLadang = !isGenZMalam && !isSenja;
   const activeSeason = getActiveSeasonNumber(block);
   const availableSeasons = useMemo(
     () => listBlockSeasons(block, [], fertilizations, [], diagnostics),
@@ -1010,7 +1013,41 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <section
+        className={
+          isSenja
+            ? 'relative overflow-hidden rounded-2xl border border-tp-border bg-tp-surface senja-hero-mesh p-5 sm:p-6'
+            : isLadang
+              ? 'relative overflow-hidden rounded-2xl border border-tp-border bg-tp-surface ladang-hero-mesh p-4 sm:p-5'
+              : 'flex flex-col lg:flex-row lg:items-center justify-between gap-3'
+        }
+      >
+        {(isLadang || isSenja) && (
+          <>
+            <img
+              src={isSenja ? senjaDokterImg : '/assets/aistudio/IMG_4724_d529c4ed.webp'}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className={`pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-100 ${
+                isSenja ? 'object-[right_52%]' : 'object-[center_52%]'
+              }`}
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 ${
+                isSenja ? 'senja-hero-scrim' : 'ladang-hero-scrim'
+              }`}
+            />
+          </>
+        )}
+        <div
+          className={
+            isLadang || isSenja
+              ? 'relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3 w-full'
+              : 'contents'
+          }
+        >
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-extrabold text-tp-ink leading-tight">
             {isExpert
@@ -1025,7 +1062,9 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
         <div
           role="tablist"
           aria-label="Modul Dokter Jagung"
-          className="grid grid-cols-3 sm:flex sm:flex-nowrap w-full lg:w-auto bg-tp-surface border border-tp-border-strong rounded-xl p-1 gap-1 self-start lg:self-auto"
+          className={`grid grid-cols-3 sm:flex sm:flex-nowrap w-full lg:w-auto border border-tp-border-strong rounded-xl p-1 gap-1 self-start lg:self-auto ${
+            isLadang || isSenja ? 'bg-tp-surface/95' : 'bg-tp-surface'
+          }`}
         >
           {subTabs.map((tab) => {
             const Icon = tab.icon;
@@ -1050,7 +1089,8 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
             );
           })}
         </div>
-      </div>
+        </div>
+      </section>
 
       {subTabPanelNode}
 

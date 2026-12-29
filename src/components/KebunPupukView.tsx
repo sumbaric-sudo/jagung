@@ -32,6 +32,7 @@ import type {
 } from '../types/agronomy';
 import type { AppTheme } from '../hooks/useTheme';
 import heroLahanImg from '../assets/images/hero_lahan_soil_1798269543026.jpg';
+import senjaLahanImg from '../assets/images/senja_lahan_craft_1798550502989.jpg';
 import {
   calculateCornFertilizationPlan,
   checkFertilizerIncompatibility,
@@ -137,6 +138,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
   onDeleteFertilization,
 }) => {
   const isGenZMalam = theme === 'malam';
+  const isSenja = theme === 'senja';
+  const isLadang = !isGenZMalam && !isSenja;
   const applyLab = farmerMode === 'profesional';
   const activeSeason = getActiveSeasonNumber(block);
   const [selectedSeason, setSelectedSeason] = useState<number>(activeSeason);
@@ -1060,7 +1063,41 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
         </>
       ) : (
         <>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <section
+            className={
+              isSenja
+                ? 'relative overflow-hidden rounded-2xl border border-tp-border bg-tp-surface senja-hero-mesh p-5 sm:p-6'
+                : isLadang
+                  ? 'relative overflow-hidden rounded-2xl border border-tp-border bg-tp-surface ladang-hero-mesh p-4 sm:p-5'
+                  : 'flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+            }
+          >
+            {(isLadang || isSenja) && (
+              <>
+                <img
+                  src={isSenja ? senjaLahanImg : '/assets/aistudio/IMG_4723_25b46ebd.webp'}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className={`pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-100 ${
+                    isSenja ? 'object-[right_68%]' : 'object-[center_52%]'
+                  }`}
+                />
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 ${
+                    isSenja ? 'senja-hero-scrim' : 'ladang-hero-scrim'
+                  }`}
+                />
+              </>
+            )}
+            <div
+              className={
+                isLadang || isSenja
+                  ? 'relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full'
+                  : 'contents'
+              }
+            >
             <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-extrabold text-tp-ink">
                 Lahan Jagung &amp; Pemupukan Presisi
@@ -1077,7 +1114,9 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                   setBlockError('');
                   setShowAddBlockModal(true);
                 }}
-                className="min-h-[44px] px-3 sm:px-4 py-2 rounded-xl border border-tp-border-strong bg-tp-surface hover:bg-tp-note-hover text-xs sm:text-sm font-bold text-tp-ink flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-xl border border-tp-border-strong hover:bg-tp-note-hover text-xs sm:text-sm font-bold text-tp-ink flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                  isLadang || isSenja ? 'bg-tp-surface/95' : 'bg-tp-surface'
+                }`}
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="sm:hidden">Petak Baru</span>
@@ -1098,7 +1137,8 @@ export const KebunPupukView: React.FC<KebunPupukViewProps> = ({
                 <span>Catat Pupuk</span>
               </button>
             </div>
-          </div>
+            </div>
+          </section>
 
           <section className="bg-tp-surface rounded-2xl border border-tp-border p-3.5 sm:p-5 space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
