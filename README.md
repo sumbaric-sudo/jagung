@@ -29,9 +29,10 @@ Aplikasi mendukung dua mode deployment secara otomatis:
 1. **Hosting Statis Gratis (Vercel / Netlify / Firebase Hosting — direkomendasikan untuk paket Spark gratis)**  
    Seluruh path diarahkan ke `index.html`. Modal Mode Peneliti otomatis berjalan dalam mode `firebase_admin_only`, di mana akses Peneliti diverifikasi langsung oleh akun Google Owner/Co-Admin dan `firestore.rules`.
 2. **Node.js Server (`server.ts`)**  
-   Menyediakan endpoint `/api/researcher-auth/*` untuk login password peneliti tambahan:
-   - Setup awal (`POST /api/researcher-auth/setup`) wajib menyertakan Firebase ID Token terverifikasi milik **Owner Utama**, diproses secara atomik satu kali, dengan panjang password minimal **8 karakter**.
-   - Rate limiter login menggunakan IP tepercaya (`TRUST_PROXY` opt-in, tidak mempercayai header `X-Forwarded-For` mentah dari klien).
+   Menyediakan endpoint `/api/researcher-auth/*` untuk login password peneliti tambahan dan `/api/dokter/screen-photo` untuk skrining foto AI:
+   - Hash password peneliti disimpan di **Cloud Firestore** (`/system_config/researcher_auth`, khusus akun Owner/Co-Admin terdaftar); variabel `RESEARCHER_PASSWORD` tetap dapat mengunci password dari environment server.
+   - Token sesi peneliti bersifat stateless (HMAC) dan terikat pada versi hash password (`pwdVersion`), sehingga penggantian password langsung membatalkan token lama di semua perangkat/instance.
+   - Seluruh jalur API memakai pembatasan laju (*rate limiting*), sanitasi pesan error provider, dan header keamanan HTTP dasar (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`).
 
 ---
 
@@ -57,7 +58,7 @@ Salin `.env.example` menjadi `.env` jika diperlukan:
 # Jalankan mode pengembangan (Express + Vite middleware pada port 3000)
 npm run dev
 
-# Pemeriksaan tipe TypeScript
+# Pemeriksaan tipe TypeScript (mode strict + deteksi kode tidak terpakai)
 npm run typecheck
 
 # Linting aturan keamanan Firestore (ESLint)
@@ -92,4 +93,5 @@ firebase emulators:exec --only firestore "npx tsx --test firestore.rules.test.ts
 
 - **Pagination & Rekonsiliasi Cloud**: Seluruh pembacaan koleksi `blocks`, subkoleksi (`harvests`, `fertilizations`, `cashbook`, `diagnostics`), dan direktori Co-Admin menggunakan cursor pagination (`orderBy(documentId())` + `startAfter`). Rekonsiliasi snapshot cloud memperlakukan cloud sebagai sumber kebenaran untuk data tersinkron (termasuk snapshot kosong saat petak terakhir dihapus), sambil mempertahankan perubahan offline yang masih berstatus `pending` di *outbox*.
 - **Penghapusan & Cadangan Petak**: Penghapusan petak membersihkan seluruh subkoleksi secara bertahap sebelum menghapus dokumen induk. Fitur salin/backup cloud menyalin seluruh riwayat petak secara bertahap (deduplikasi per ID) tanpa pemotongan.
-- **Penyimpanan Foto Lapangan**: Agar aplikasi dapat tetap berjalan **100% gratis pada paket Firebase Spark** (tanpa mewajibkan upgrade billing Blaze untuk Firebase Cloud Storage), foto bukti lapangan dikompresi dan disimpan pada penyimpanan lokal perangkat dengan kapasitas maksimal 25 foto dan pelaporan status eksplisit (tidak ada penghapusan foto lama diam-diam dan tidak ada status sukses palsu). Jika di masa mendatang Anda mengaktifkan Firebase Storage (paket Blaze) atau penyimpanan objek eksternal, modul `src/utils/fieldPhotoStorage.ts` dapat diperluas untuk sinkronisasi foto lintas perangkat.
+- **Penyimpanan Foto Lapangan**: Foto bukti lapangan dikompresi lalu disimpan lokal pada **IndexedDB** (terpisah dari batas 5 MB `localStorage`, dilengkapi cadangan status eksplisit) dan disinkronkan secara otomatis ke **Firebase Storage** bila bucket Storage dan berkas `storage.rules` sudah diaktifkan pada Firebase Console (tanpa menyimpan blob base64 di dokumen Firestore).
+- **Arsitektur API Skrining AI**: Endpoint Express (`server.ts`) dan fungsi serverless (`api/dokter/screen-photo.ts`) berbagi modul validasi, cache sertifikat Firebase, *rate limiting* per akun (`uid`), dan sanitasi error pada `src/utils/serverPhotoScreening.ts`.

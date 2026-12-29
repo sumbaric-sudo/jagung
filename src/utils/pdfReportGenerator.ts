@@ -12,7 +12,6 @@ import type { VarietyPerformanceSummary } from './researchAnalyticsEngine';
 import {
   CASHBOOK_CATEGORY_LABELS,
   formatIdr,
-  HARVEST_FORM_LABELS,
   type ResearchAggregationResult,
   type ResearchBlockRow,
 } from './farmMetrics';

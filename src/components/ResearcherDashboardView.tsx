@@ -41,6 +41,7 @@ import {
   type AdminDirectoryUser,
   type UserAccessStatus,
 } from '../firebase/firestoreSync';
+import { auth } from '../firebase/firebaseApp';
 import { formatUserFacingFirestoreError } from '../firebase/firestoreErrors';
 import {
   aggregateResearchMetrics,
@@ -83,6 +84,7 @@ interface ResearcherDashboardViewProps {
   onLockResearcher?: () => void;
   onSignOut?: () => void;
   onNotify?: (message: string) => void;
+  onResearcherTokenRotated?: (token: string) => void;
 }
 
 function escapeCsvCell(value: unknown): string {
@@ -183,6 +185,7 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
   onLockResearcher,
   onSignOut,
   onNotify,
+  onResearcherTokenRotated,
 }) => {
   const [villageFilter, setVillageFilter] = useState<string>('ALL');
   const [groupCodeFilter, setGroupCodeFilter] = useState<string>('ALL');
@@ -204,7 +207,9 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
 
   // Security & Co-Admin Management state
   const [showSecurityPanel, setShowSecurityPanel] = useState(false);
-  const [authServerMode, setAuthServerMode] = useState<'env' | 'claimed' | 'unconfigured' | 'static'>('claimed');
+  const [authServerMode, setAuthServerMode] = useState<
+    'env' | 'firestore' | 'claimed' | 'unconfigured' | 'static'
+  >('firestore');
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [confirmNewPwd, setConfirmNewPwd] = useState('');
@@ -249,20 +254,26 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
 
   useEffect(() => {
     if (!showSecurityPanel) return;
-    fetch('/api/researcher-auth/status')
-      .then(async (res) => {
+    let cancelled = false;
+    const loadAuthStatus = async () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (auth.currentUser) {
+          const idToken = await auth.currentUser.getIdToken();
+          headers.Authorization = `Bearer ${idToken}`;
+        }
+        const res = await fetch('/api/researcher-auth/status', { headers });
         const contentType = res.headers.get('content-type') || '';
         if (!res.ok || !contentType.includes('application/json')) {
           throw new Error('static');
         }
-        return res.json();
-      })
-      .then((data) => {
-        if (data?.mode) setAuthServerMode(data.mode);
-      })
-      .catch(() => {
-        setAuthServerMode('static');
-      });
+        const data = await res.json();
+        if (!cancelled && data?.mode) setAuthServerMode(data.mode);
+      } catch {
+        if (!cancelled) setAuthServerMode('static');
+      }
+    };
+    void loadAuthStatus();
 
     if (isFirebaseAdmin && !directoryLoadedOnce) {
       setDirectoryLoading(true);
@@ -299,12 +310,17 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
     }
     setPwdSaving(true);
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${researcherToken}`,
+      };
+      if (auth.currentUser) {
+        const idToken = await auth.currentUser.getIdToken();
+        headers['X-Firebase-Id-Token'] = idToken;
+      }
       const res = await fetch('/api/researcher-auth/change-password', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${researcherToken}`,
-        },
+        headers,
         body: JSON.stringify({ currentPassword: currentPwd, newPassword: newPwd }),
       });
       const data = await res.json();
@@ -312,14 +328,17 @@ export const ResearcherDashboardView: React.FC<ResearcherDashboardViewProps> = (
         setPwdFeedback({ type: 'err', text: data?.error || 'Gagal mengganti password peneliti.' });
         return;
       }
+      if (typeof data?.token === 'string' && data.token) {
+        onResearcherTokenRotated?.(data.token);
+      }
       setCurrentPwd('');
       setNewPwd('');
       setConfirmNewPwd('');
       setPwdFeedback({
         type: 'ok',
-        text: 'Password peneliti berhasil diperbarui & tersimpan permanen di server.',
+        text: 'Password peneliti diperbarui di Cloud Firestore. Seluruh sesi lama di perangkat lain otomatis kedaluwarsa.',
       });
-      onNotify?.('Password peneliti berhasil diperbarui.');
+      onNotify?.('Password peneliti diperbarui di Cloud Firestore.');
     } catch {
       setPwdFeedback({ type: 'err', text: 'Gagal menghubungi server autentikasi.' });
     } finally {

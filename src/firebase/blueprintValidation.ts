@@ -317,6 +317,20 @@ export function buildFirestoreDiagnosticPayload(
     photo_coords: d.photo_coords
       ? clampString(d.photo_coords, getMaxLen('DiagnosticReport', 'photo_coords', 64), '')
       : null,
+    photo_storage_path:
+      typeof d.photo_storage_path === 'string' &&
+      /^blocks\/[a-zA-Z0-9_-]+\/diagnostics\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(
+        d.photo_storage_path
+      ) &&
+      d.photo_storage_path.length <= getMaxLen('DiagnosticReport', 'photo_storage_path', 256)
+        ? d.photo_storage_path
+        : null,
+    photo_url:
+      typeof d.photo_url === 'string' &&
+      /^https:\/\/firebasestorage\.googleapis\.com\/.*$/.test(d.photo_url) &&
+      d.photo_url.length <= getMaxLen('DiagnosticReport', 'photo_url', 512)
+        ? d.photo_url
+        : null,
     gps_source: d.gps_source === 'device' || d.gps_source === 'block_center' ? d.gps_source : null,
     has_fertilizer_history_12m: Boolean(d.has_fertilizer_history_12m),
     differential_checks_verified: checks,

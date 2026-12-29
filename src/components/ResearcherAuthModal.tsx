@@ -3,7 +3,7 @@ import { Lock, Eye, EyeOff, ShieldCheck, X, KeyRound } from 'lucide-react';
 import { auth } from '../firebase/firebaseApp';
 
 interface AuthStatusResponse {
-  mode: 'env' | 'claimed' | 'unconfigured';
+  mode: 'env' | 'firestore' | 'claimed' | 'unconfigured';
   configured: boolean;
   authenticated: boolean;
 }
@@ -24,7 +24,9 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
   onAuthenticated,
 }) => {
   const [statusLoading, setStatusLoading] = useState(false);
-  const [mode, setMode] = useState<'env' | 'claimed' | 'unconfigured' | 'firebase_admin_only'>('env');
+  const [mode, setMode] = useState<
+    'env' | 'firestore' | 'claimed' | 'unconfigured' | 'firebase_admin_only'
+  >('env');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -40,27 +42,31 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
     setStatusLoading(true);
 
     let cancelled = false;
-    fetch('/api/researcher-auth/status')
-      .then(async (res) => {
+    const loadStatus = async () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (auth.currentUser) {
+          const idToken = await auth.currentUser.getIdToken();
+          headers.Authorization = `Bearer ${idToken}`;
+        }
+        const res = await fetch('/api/researcher-auth/status', { headers });
         const contentType = res.headers.get('content-type') || '';
         if (!res.ok || !contentType.includes('application/json')) {
           throw new Error('static_host');
         }
-        return (await res.json()) as AuthStatusResponse;
-      })
-      .then((data: AuthStatusResponse) => {
+        const data = (await res.json()) as AuthStatusResponse;
         if (!cancelled && data?.mode) {
           setMode(data.mode);
         }
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) {
           setMode('firebase_admin_only');
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setStatusLoading(false);
-      });
+      }
+    };
+    void loadStatus();
 
     return () => {
       cancelled = true;
@@ -114,7 +120,7 @@ export const ResearcherAuthModal: React.FC<ResearcherAuthModalProps> = ({
         ? '/api/researcher-auth/setup'
         : '/api/researcher-auth/login';
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (isSetupMode && auth.currentUser) {
+      if (auth.currentUser) {
         const idToken = await auth.currentUser.getIdToken();
         headers.Authorization = `Bearer ${idToken}`;
       }

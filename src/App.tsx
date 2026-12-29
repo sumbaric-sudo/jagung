@@ -613,6 +613,7 @@ export default function App() {
                 onLockResearcher={lockResearcherSession}
                 onSignOut={handleSignOut}
                 onNotify={(msg) => setProfileSavedNotice(msg)}
+                onResearcherTokenRotated={(nextToken) => setResearcherToken(nextToken)}
               />
             </Suspense>
           ) : (

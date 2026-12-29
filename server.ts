@@ -6,18 +6,26 @@ import { fileURLToPath } from 'node:url';
 import express, { type Request, type Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import {
-  CORN_SCREENING_JSON_SCHEMA,
-  CORN_SCREENING_SYSTEM_INSTRUCTION,
-  normalizeAiScreeningResponse,
-} from './src/utils/aiPhotoScreening.ts';
-import {
   checkFirestoreAccessApproved,
+  computePasswordVersion,
+  createStatelessResearcherToken,
+  fetchResearcherAuthFromFirestore,
   isAuthorizedOwnerEmail,
-  parseMaxAgeSeconds,
   resolveTrustedClientIp,
   resolveTrustProxySetting,
   verifyFirebaseIdTokenWithCerts,
+  verifyStatelessResearcherToken,
+  writeResearcherAuthToFirestore,
 } from './src/utils/serverAuthUtils.ts';
+import {
+  createGooglePublicCertsFetcher,
+  createSlidingWindowRateLimiter,
+  getAuthorizedOwnerEmails,
+  loadFirebaseServerConfig,
+  mapAiScreeningError,
+  runGeminiPhotoScreening,
+  validatePhotoScreeningPayload,
+} from './src/utils/serverPhotoScreening.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,137 +46,23 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 const SESSION_SECRET =
   process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
 
-// Persisted owner/researcher password hash when RESEARCHER_PASSWORD env var is unset
 interface PasswordHashRecord {
   salt: string;
   hash: string;
   updatedAt: string;
 }
 
-const DATA_DIR = path.resolve(__dirname, '.data');
-const AUTH_STORE_FILE = path.join(DATA_DIR, 'researcher-auth.json');
-
-function isValidHex(str: unknown, expectedLen: number): str is string {
-  return typeof str === 'string' && str.length === expectedLen && /^[0-9a-f]+$/i.test(str);
-}
-
-function loadPersistedPasswordHash(): PasswordHashRecord | null {
-  try {
-    if (!fs.existsSync(AUTH_STORE_FILE)) return null;
-    const raw = fs.readFileSync(AUTH_STORE_FILE, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<PasswordHashRecord>;
-    if (!isValidHex(parsed.salt, 32) || !isValidHex(parsed.hash, 128)) {
-      return null;
-    }
-    return {
-      salt: parsed.salt,
-      hash: parsed.hash,
-      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
-    };
-  } catch (err) {
-    console.warn('Warning: failed to read persisted researcher auth store:', err);
-    return null;
-  }
-}
-
 const MIN_PASSWORD_LENGTH = 8;
-const FIREBASE_CERTS_URL =
-  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-const DEFAULT_OWNER_EMAILS = ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com'];
 
-function loadFirebaseProjectId(): string {
-  const envId = process.env.FIREBASE_PROJECT_ID?.trim();
-  if (envId) return envId;
-  try {
-    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    if (fs.existsSync(configPath)) {
-      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { projectId?: string };
-      if (typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
-        return parsed.projectId.trim();
-      }
-    }
-  } catch (err) {
-    console.warn('Warning: failed to read firebase-applet-config.json:', err);
-  }
-  return '';
-}
+const { projectId: FIREBASE_PROJECT_ID, databaseId: FIREBASE_DATABASE_ID } =
+  loadFirebaseServerConfig(__dirname);
+const fetchGooglePublicCerts = createGooglePublicCertsFetcher();
 
-function getAuthorizedOwnerEmails(): string[] {
-  const fromEnv = (process.env.RESEARCHER_OWNER_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return Array.from(new Set([...DEFAULT_OWNER_EMAILS, ...fromEnv]));
-}
-
-function loadFirebaseDatabaseId(): string {
-  const envDb =
-    process.env.FIREBASE_DATABASE_ID?.trim() ||
-    process.env.VITE_FIREBASE_DATABASE_ID?.trim() ||
-    '';
-  if (envDb) return envDb;
-  try {
-    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    if (fs.existsSync(configPath)) {
-      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
-        firestoreDatabaseId?: string;
-      };
-      if (
-        typeof parsed.firestoreDatabaseId === 'string' &&
-        parsed.firestoreDatabaseId.trim()
-      ) {
-        return parsed.firestoreDatabaseId.trim();
-      }
-    }
-  } catch (err) {
-    console.warn('Warning: failed to read firestoreDatabaseId:', err);
-  }
-  return '(default)';
-}
-
-const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
-const FIREBASE_DATABASE_ID = loadFirebaseDatabaseId();
-let cachedCerts: Record<string, string> | null = null;
-let cachedCertsExpiresAt = 0;
-
-async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (cachedCerts && now < cachedCertsExpiresAt) {
-    return cachedCerts;
-  }
-  const resp = await fetch(FIREBASE_CERTS_URL);
-  if (!resp.ok) {
-    throw new Error(`Gagal memuat sertifikat Firebase Auth (${resp.status}).`);
-  }
-  const certs = (await resp.json()) as Record<string, string>;
-  const maxAgeSec = parseMaxAgeSeconds(resp.headers.get('cache-control'));
-  cachedCerts = certs;
-  cachedCertsExpiresAt = now + maxAgeSec * 1000;
-  return certs;
-}
-
-function savePersistedPasswordHash(record: PasswordHashRecord, exclusiveCreate = false): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-  if (exclusiveCreate) {
-    // Atomic first-time claim: fails with EEXIST if another process/request already wrote it
-    fs.writeFileSync(AUTH_STORE_FILE, JSON.stringify(record, null, 2), {
-      mode: 0o600,
-      encoding: 'utf8',
-      flag: 'wx',
-    });
-    return;
-  }
-  const tmpFile = `${AUTH_STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(record, null, 2), { mode: 0o600, encoding: 'utf8' });
-  fs.renameSync(tmpFile, AUTH_STORE_FILE);
-}
-
-let claimedPasswordHash: PasswordHashRecord | null = loadPersistedPasswordHash();
 let setupClaimInFlight = false;
 
-// Active Bearer sessions stored in server memory
-const activeSessions = new Map<string, number>();
-const MAX_ACTIVE_SESSIONS = 1000;
+// Bounded logout revocation set (password rotation globally invalidates all tokens via pwdVersion)
+const revokedTokenHashes = new Map<string, number>();
+const MAX_REVOKED_TOKENS = 1000;
 
 // Layered rate limiting: per trusted IP + global fallback bucket to deter brute-force attacks
 interface AttemptTracker {
@@ -184,17 +78,21 @@ const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const GLOBAL_MAX_FAILURES_PER_MINUTE = 25;
 let globalFailedTimestamps: number[] = [];
 
+function hashTokenForRevocation(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex').slice(0, 32);
+}
+
 function pruneAuthMaps(now: number): void {
-  for (const [sid, exp] of activeSessions.entries()) {
+  for (const [tokenHash, exp] of revokedTokenHashes.entries()) {
     if (exp <= now) {
-      activeSessions.delete(sid);
+      revokedTokenHashes.delete(tokenHash);
     }
   }
-  if (activeSessions.size > MAX_ACTIVE_SESSIONS) {
-    const excess = activeSessions.size - MAX_ACTIVE_SESSIONS;
+  if (revokedTokenHashes.size > MAX_REVOKED_TOKENS) {
+    const excess = revokedTokenHashes.size - MAX_REVOKED_TOKENS;
     let deleted = 0;
-    for (const sid of activeSessions.keys()) {
-      activeSessions.delete(sid);
+    for (const tokenHash of revokedTokenHashes.keys()) {
+      revokedTokenHashes.delete(tokenHash);
       deleted++;
       if (deleted >= excess) break;
     }
@@ -223,12 +121,6 @@ function getEnvPassword(): string {
   return process.env.RESEARCHER_PASSWORD?.trim() || '';
 }
 
-function getAuthMode(): 'env' | 'claimed' | 'unconfigured' {
-  if (getEnvPassword()) return 'env';
-  if (claimedPasswordHash) return 'claimed';
-  return 'unconfigured';
-}
-
 function hashPassword(password: string): PasswordHashRecord {
   const salt = crypto.randomBytes(16).toString('hex');
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -248,39 +140,95 @@ function verifyPasswordAgainstEnv(password: string, envPass: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-function issueSessionToken(): string {
-  pruneAuthMaps(Date.now());
-  const sessionId = crypto.randomBytes(24).toString('hex');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(sessionId).digest('hex');
-  const token = `${sessionId}.${sig}`;
-  activeSessions.set(sessionId, Date.now() + SESSION_TTL_MS);
-  return token;
+function getEnvPasswordVersion(envPass: string): string {
+  return computePasswordVersion(crypto.createHash('sha256').update(envPass, 'utf8').digest('hex'));
 }
 
-function extractSessionIdFromHeader(req: Request): string | null {
-  const auth = req.headers.authorization;
-  if (!auth || !auth.startsWith('Bearer ')) return null;
-  const token = auth.slice(7).trim();
-  const parts = token.split('.');
-  if (parts.length !== 2) return null;
-  const [sessionId, sig] = parts;
-  if (!sessionId || !sig) return null;
+function issueResearcherSessionToken(uid: string, pwdVersion: string): string {
+  pruneAuthMaps(Date.now());
+  return createStatelessResearcherToken({
+    uid,
+    pwdVersion,
+    secret: SESSION_SECRET,
+    ttlMs: SESSION_TTL_MS,
+  });
+}
 
-  const expectedSig = crypto
-    .createHmac('sha256', SESSION_SECRET)
-    .update(sessionId)
-    .digest('hex');
-  const sigBuf = Buffer.from(sig, 'utf8');
-  const expectedBuf = Buffer.from(expectedSig, 'utf8');
-  if (sigBuf.length !== expectedBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+function extractBearerToken(headerValue: string | string[] | undefined): string | null {
+  const raw = Array.isArray(headerValue) ? headerValue[0] : headerValue;
+  if (!raw || !raw.startsWith('Bearer ')) return null;
+  const trimmed = raw.slice(7).trim();
+  return trimmed || null;
+}
 
-  const expiresAt = activeSessions.get(sessionId);
-  if (!expiresAt || expiresAt < Date.now()) {
-    activeSessions.delete(sessionId);
-    return null;
+function verifyResearcherBearerToken(
+  req: Request,
+  expectedPwdVersion?: string
+): { token: string; uid: string; exp: number } | null {
+  const token = extractBearerToken(req.headers.authorization);
+  if (!token) return null;
+  if (revokedTokenHashes.has(hashTokenForRevocation(token))) return null;
+  const payload = verifyStatelessResearcherToken(token, {
+    secret: SESSION_SECRET,
+    expectedPwdVersion,
+  });
+  if (!payload) return null;
+  return { token, uid: payload.u, exp: payload.exp };
+}
+
+async function verifyAdminFirebaseTokenFromHeader(
+  rawToken: string | null
+): Promise<{ uid: string; email: string; idToken: string } | { error: string; status: number }> {
+  if (!rawToken) {
+    return {
+      status: 401,
+      error: 'Autentikasi Google Admin diperlukan untuk mengakses konfigurasi peneliti.',
+    };
   }
-  return sessionId;
+  if (!FIREBASE_PROJECT_ID) {
+    return {
+      status: 503,
+      error: 'Konfigurasi proyek Firebase server belum tersedia.',
+    };
+  }
+  try {
+    const certsByKid = await fetchGooglePublicCerts();
+    const verified = verifyFirebaseIdTokenWithCerts(rawToken, {
+      projectId: FIREBASE_PROJECT_ID,
+      certsByKid,
+    });
+    const allowedOwners = getAuthorizedOwnerEmails();
+    const isBootstrapped = isAuthorizedOwnerEmail(verified.email, allowedOwners);
+    if (!isBootstrapped) {
+      const dbId = encodeURIComponent(FIREBASE_DATABASE_ID.trim() || '(default)');
+      const projId = encodeURIComponent(FIREBASE_PROJECT_ID.trim());
+      const adminResp = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${projId}/databases/${dbId}/documents/admins/${encodeURIComponent(verified.uid)}`,
+        {
+          headers: { Authorization: `Bearer ${rawToken}` },
+          signal:
+            typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+              ? AbortSignal.timeout(5000)
+              : undefined,
+        }
+      );
+      if (!adminResp.ok) {
+        return {
+          status: 403,
+          error: 'Akses ditolak. Hanya akun Owner / Co-Admin terdaftar yang diizinkan.',
+        };
+      }
+    }
+    return { uid: verified.uid, email: verified.email, idToken: rawToken };
+  } catch (err) {
+    return {
+      status: 401,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Token autentikasi Google tidak valid atau telah kedaluwarsa.',
+    };
+  }
 }
 
 function getClientIp(req: Request): string {
@@ -301,12 +249,18 @@ async function startServer() {
     console.warn('Warning: failed to apply trust proxy setting; falling back to false.');
     app.set('trust proxy', false);
   }
+  // Baseline HTTP security headers (iframe-safe for embedded previews and popup-safe for Google Sign-In)
+  app.use((_req: Request, res: Response, next: express.NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('Permissions-Policy', 'microphone=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    next();
+  });
+
   // Mount photo screening route BEFORE the global 32kb JSON parser so base64 images are accepted safely
-  const aiScreenRateBuckets = new Map<string, number[]>();
-  const AI_RATE_WINDOW_MS = 10 * 60 * 1000;
-  const AI_RATE_MAX_PER_IP = 20;
-  const ALLOWED_AI_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-  const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+  const aiScreenRateLimiter = createSlidingWindowRateLimiter();
   let geminiClient: GoogleGenAI | null = null;
   let geminiClientKey = '';
 
@@ -329,6 +283,7 @@ async function startServer() {
     '/api/dokter/screen-photo',
     express.json({ limit: '6mb' }),
     async (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
       const authHeader = req.headers.authorization;
       if (!authHeader || !authHeader.startsWith('Bearer ')) {
         res.status(401).json({
@@ -345,12 +300,14 @@ async function startServer() {
       }
 
       const idToken = authHeader.slice(7).trim();
+      let verifiedUid = '';
       try {
         const certsByKid = await fetchGooglePublicCerts();
         const verified = verifyFirebaseIdTokenWithCerts(idToken, {
           projectId: FIREBASE_PROJECT_ID,
           certsByKid,
         });
+        verifiedUid = verified.uid;
         const approval = await checkFirestoreAccessApproved({
           projectId: FIREBASE_PROJECT_ID,
           databaseId: FIREBASE_DATABASE_ID,
@@ -380,26 +337,13 @@ async function startServer() {
         return;
       }
 
-      const now = Date.now();
-      if (aiScreenRateBuckets.size > 500) {
-        for (const [ip, timestamps] of aiScreenRateBuckets.entries()) {
-          const active = timestamps.filter((ts) => now - ts < AI_RATE_WINDOW_MS);
-          if (active.length === 0) aiScreenRateBuckets.delete(ip);
-          else aiScreenRateBuckets.set(ip, active);
-        }
-      }
-      const clientIp = getClientIp(req);
-      const history = (aiScreenRateBuckets.get(clientIp) ?? []).filter(
-        (ts) => now - ts < AI_RATE_WINDOW_MS
-      );
-      if (history.length >= AI_RATE_MAX_PER_IP) {
+      if (!aiScreenRateLimiter.consume(verifiedUid)) {
         res.status(429).json({
-          error: 'Batas skrining foto AI sementara tercapai (20 foto per 10 menit). Coba beberapa saat lagi.',
+          error:
+            'Batas skrining foto AI sementara tercapai (20 foto per 10 menit). Coba beberapa saat lagi.',
         });
         return;
       }
-      history.push(now);
-      aiScreenRateBuckets.set(clientIp, history);
 
       const ai = getGeminiClient();
       if (!ai) {
@@ -410,117 +354,29 @@ async function startServer() {
         return;
       }
 
-      const mimeType =
-        typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
-      const rawBase64 =
-        typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
-      const note =
-        typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
-      const plantPhase =
-        typeof req.body?.plantPhase === 'string' ? req.body.plantPhase.trim().slice(0, 80) : '';
-
-      if (!ALLOWED_AI_MIME_TYPES.has(mimeType)) {
-        res.status(400).json({
-          error: 'Format foto tidak didukung. Gunakan foto JPG, PNG, atau WebP.',
-        });
+      const validated = validatePhotoScreeningPayload(req.body);
+      if (!validated.ok) {
+        res.status(400).json({ error: validated.error });
         return;
       }
-      if (!rawBase64 || !/^[A-Za-z0-9+/=\s]+$/.test(rawBase64)) {
-        res.status(400).json({
-          error: 'Data gambar tidak valid atau kosong.',
-        });
-        return;
-      }
-      const cleanBase64 = rawBase64.replace(/\s+/g, '');
-      const decodedBytes = Math.floor((cleanBase64.length * 3) / 4);
-      if (decodedBytes <= 0 || decodedBytes > MAX_IMAGE_BYTES) {
-        res.status(400).json({
-          error: 'Ukuran foto terlalu besar (maksimal 4 MB setelah kompresi).',
-        });
-        return;
-      }
-
-      const promptLines = [
-        'Lakukan skrining awal gejala tanaman jagung pada foto ini dan kembalikan JSON sesuai skema.',
-      ];
-      if (plantPhase) promptLines.push(`Fase pertumbuhan tanaman: ${plantPhase}.`);
-      if (note) promptLines.push(`Catatan tambahan petani: ${note}.`);
 
       try {
-        const interaction = await ai.interactions.create({
-          model: 'gemini-3.5-flash-lite',
-          system_instruction: CORN_SCREENING_SYSTEM_INSTRUCTION,
-          input: [
-            {
-              type: 'image',
-              mime_type: mimeType as 'image/jpeg' | 'image/png' | 'image/webp',
-              data: cleanBase64,
-            },
-            {
-              type: 'text',
-              text: promptLines.join('\n'),
-            },
-          ],
-          generation_config: {
-            thinking_level: 'low',
-          },
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: CORN_SCREENING_JSON_SCHEMA as unknown as Record<string, unknown>,
-          },
-          store: false,
+        const outcome = await runGeminiPhotoScreening({
+          ai,
+          mimeType: validated.mimeType,
+          cleanBase64: validated.cleanBase64,
+          note: validated.note,
+          plantPhase: validated.plantPhase,
         });
-
-        const rawOutputText = interaction.output_text?.trim() || '';
-        if (!rawOutputText) {
-          res.status(502).json({
-            error: 'Model AI tidak mengembalikan hasil analisis. Silakan coba foto yang lebih jelas.',
-          });
+        if (!outcome.ok) {
+          res.status(outcome.status).json({ error: outcome.error });
           return;
         }
-
-        const cleanedJsonText = rawOutputText
-          .replace(/^```(?:json)?\s*/i, '')
-          .replace(/\s*```$/, '')
-          .trim();
-
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(cleanedJsonText);
-        } catch {
-          res.status(502).json({
-            error: 'Format jawaban AI tidak dapat dibaca. Silakan ulangi analisis foto.',
-          });
-          return;
-        }
-
-        const result = normalizeAiScreeningResponse(parsed);
-        if (!result) {
-          res.status(502).json({
-            error: 'Hasil skrining AI tidak lengkap. Silakan ulangi analisis foto.',
-          });
-          return;
-        }
-
-        res.setHeader('Cache-Control', 'no-store');
-        res.json({ ok: true, result });
+        res.json({ ok: true, result: outcome.result });
       } catch (err) {
-        const status =
-          typeof (err as { status?: unknown })?.status === 'number'
-            ? (err as { status: number }).status
-            : 502;
-        const message =
-          err instanceof Error && err.message
-            ? err.message
-            : 'Terjadi gangguan saat menghubungi layanan AI.';
-        console.error('AI photo screening error:', message);
-        res.status(status >= 400 && status < 600 ? status : 502).json({
-          error:
-            status === 429
-              ? 'Kuota permintaan AI sedang sibuk. Tunggu sebentar lalu coba lagi.'
-              : `Gagal menganalisis foto: ${message}`,
-        });
+        const mapped = mapAiScreeningError(err);
+        console.error('AI photo screening error:', mapped.logMessage);
+        res.status(mapped.status).json({ error: mapped.userError });
       }
     }
   );
@@ -536,62 +392,99 @@ async function startServer() {
     res.json({ googleMapsApiKey });
   });
 
-  app.get('/api/researcher-auth/status', (req: Request, res: Response) => {
-    const mode = getAuthMode();
-    const sessionId = extractSessionIdFromHeader(req);
-    res.json({
-      mode,
-      configured: mode !== 'unconfigured',
-      authenticated: sessionId !== null,
-      persisted: mode === 'claimed',
-      minPasswordLength: MIN_PASSWORD_LENGTH,
+  app.get('/api/researcher-auth/status', async (req: Request, res: Response) => {
+    const envPass = getEnvPassword();
+    if (envPass) {
+      const verifiedSession = verifyResearcherBearerToken(req, getEnvPasswordVersion(envPass));
+      res.json({
+        mode: 'env',
+        configured: true,
+        authenticated: verifiedSession !== null,
+        persisted: true,
+        storage: 'env',
+        minPasswordLength: MIN_PASSWORD_LENGTH,
+      });
+      return;
+    }
+
+    const fbToken =
+      extractBearerToken(req.headers.authorization) ||
+      (typeof req.headers['x-firebase-id-token'] === 'string'
+        ? req.headers['x-firebase-id-token'].trim()
+        : null);
+    if (!fbToken) {
+      res.json({
+        mode: 'unconfigured',
+        configured: false,
+        authenticated: false,
+        persisted: false,
+        storage: 'firestore',
+        requiresAdminToken: true,
+        minPasswordLength: MIN_PASSWORD_LENGTH,
+      });
+      return;
+    }
+
+    const admin = await verifyAdminFirebaseTokenFromHeader(fbToken);
+    if ('error' in admin) {
+      res.status(admin.status).json({ error: admin.error });
+      return;
+    }
+
+    const cloud = await fetchResearcherAuthFromFirestore({
+      projectId: FIREBASE_PROJECT_ID,
+      databaseId: FIREBASE_DATABASE_ID,
+      idToken: admin.idToken,
+    });
+    if (cloud.status === 'ok' && cloud.record) {
+      res.json({
+        mode: 'firestore',
+        configured: true,
+        authenticated: false,
+        persisted: true,
+        storage: 'firestore',
+        minPasswordLength: MIN_PASSWORD_LENGTH,
+      });
+      return;
+    }
+    if (cloud.status === 'missing') {
+      res.json({
+        mode: 'unconfigured',
+        configured: false,
+        authenticated: false,
+        persisted: false,
+        storage: 'firestore',
+        minPasswordLength: MIN_PASSWORD_LENGTH,
+      });
+      return;
+    }
+    res.status(cloud.status === 'forbidden' ? 403 : 503).json({
+      error:
+        cloud.status === 'forbidden'
+          ? 'Hanya Admin terdaftar yang dapat membaca status password peneliti.'
+          : 'Tidak dapat terhubung ke Cloud Firestore untuk memeriksa status autentikasi.',
     });
   });
 
   app.post('/api/researcher-auth/setup', async (req: Request, res: Response) => {
-    // Require verified Firebase ID token belonging to an authorized Owner account BEFORE any state check
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      res.status(401).json({
-        error: 'Autentikasi Google Owner diperlukan untuk mengatur password peneliti pertama kali.',
-      });
-      return;
-    }
-
-    if (getAuthMode() !== 'unconfigured' || setupClaimInFlight) {
+    if (getEnvPassword()) {
       res.status(409).json({
-        error: 'Password peneliti sudah dikonfigurasi atau sedang diproses. Gunakan formulir masuk.',
+        error: 'Password peneliti sudah dikunci oleh variabel server RESEARCHER_PASSWORD.',
       });
       return;
     }
 
-    if (!FIREBASE_PROJECT_ID) {
-      res.status(503).json({
-        error: 'Konfigurasi proyek Firebase di server belum tersedia untuk verifikasi Owner.',
-      });
+    const admin = await verifyAdminFirebaseTokenFromHeader(
+      extractBearerToken(req.headers.authorization)
+    );
+    if ('error' in admin) {
+      res.status(admin.status).json({ error: admin.error });
       return;
     }
 
-    const idToken = authHeader.slice(7).trim();
-    try {
-      const certsByKid = await fetchGooglePublicCerts();
-      const verified = verifyFirebaseIdTokenWithCerts(idToken, {
-        projectId: FIREBASE_PROJECT_ID,
-        certsByKid,
-      });
-      const allowedOwners = getAuthorizedOwnerEmails();
-      if (!isAuthorizedOwnerEmail(verified.email, allowedOwners)) {
-        res.status(403).json({
-          error: 'Akses ditolak. Hanya akun Owner terdaftar yang berwenang mengatur password peneliti awal.',
-        });
-        return;
-      }
-    } catch (err) {
-      res.status(401).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Token autentikasi Google tidak valid atau telah kedaluwarsa.',
+    if (setupClaimInFlight) {
+      res.status(409).json({
+        error: 'Password peneliti sedang diproses. Tunggu sebentar.',
       });
       return;
     }
@@ -604,64 +497,82 @@ async function startServer() {
       return;
     }
 
-    // Re-check atomically after async token verification before acquiring claim lock
-    if (getAuthMode() !== 'unconfigured' || setupClaimInFlight) {
-      res.status(409).json({
-        error: 'Password peneliti sudah diklaim. Gunakan formulir masuk.',
-      });
-      return;
-    }
     setupClaimInFlight = true;
-
     try {
       const record = hashPassword(password);
-      savePersistedPasswordHash(record, true);
-      claimedPasswordHash = record;
-      const token = issueSessionToken();
-      res.status(201).json({
-        token,
-        expiresInMs: SESSION_TTL_MS,
-        mode: 'claimed',
-        persisted: true,
+      const saved = await writeResearcherAuthToFirestore({
+        projectId: FIREBASE_PROJECT_ID,
+        databaseId: FIREBASE_DATABASE_ID,
+        idToken: admin.idToken,
+        uid: admin.uid,
+        salt: record.salt,
+        hash: record.hash,
+        createOnly: true,
       });
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException)?.code;
-      if (code === 'EEXIST') {
-        claimedPasswordHash = loadPersistedPasswordHash();
-        res.status(409).json({
-          error: 'Password peneliti sudah diklaim oleh permintaan lain. Gunakan formulir masuk.',
+      if (!saved.ok) {
+        res.status(saved.conflict ? 409 : saved.forbidden ? 403 : 503).json({
+          error: saved.error || 'Gagal menyimpan password peneliti ke Cloud Firestore.',
         });
         return;
       }
-      console.error('Failed to persist researcher auth hash:', err);
-      res.status(500).json({ error: 'Gagal menyimpan password peneliti secara permanen.' });
+      const token = issueResearcherSessionToken(admin.uid, computePasswordVersion(record.hash));
+      res.status(201).json({
+        token,
+        expiresInMs: SESSION_TTL_MS,
+        mode: 'firestore',
+        persisted: true,
+        storage: 'firestore',
+      });
     } finally {
       setupClaimInFlight = false;
     }
   });
 
-  app.post('/api/researcher-auth/change-password', (req: Request, res: Response) => {
-    const sessionId = extractSessionIdFromHeader(req);
-    if (!sessionId) {
-      res.status(401).json({ error: 'Sesi peneliti tidak valid atau kedaluwarsa.' });
-      return;
-    }
-    const mode = getAuthMode();
-    if (mode === 'env') {
+  app.post('/api/researcher-auth/change-password', async (req: Request, res: Response) => {
+    const envPass = getEnvPassword();
+    if (envPass) {
       res.status(409).json({
         error: 'Password peneliti dikunci oleh variabel server RESEARCHER_PASSWORD.',
       });
       return;
     }
-    if (!claimedPasswordHash) {
-      res.status(400).json({ error: 'Password peneliti belum diatur.' });
+
+    const fbToken =
+      typeof req.headers['x-firebase-id-token'] === 'string'
+        ? req.headers['x-firebase-id-token'].trim()
+        : null;
+    const admin = await verifyAdminFirebaseTokenFromHeader(fbToken);
+    if ('error' in admin) {
+      res.status(admin.status).json({ error: admin.error });
+      return;
+    }
+
+    const cloud = await fetchResearcherAuthFromFirestore({
+      projectId: FIREBASE_PROJECT_ID,
+      databaseId: FIREBASE_DATABASE_ID,
+      idToken: admin.idToken,
+    });
+    if (cloud.status !== 'ok' || !cloud.record) {
+      res.status(cloud.status === 'missing' ? 400 : 503).json({
+        error:
+          cloud.status === 'missing'
+            ? 'Password peneliti belum diatur di Cloud Firestore.'
+            : 'Gagal memuat konfigurasi autentikasi peneliti dari Cloud Firestore.',
+      });
+      return;
+    }
+
+    const currentPwdVersion = computePasswordVersion(cloud.record.hash);
+    const verifiedSession = verifyResearcherBearerToken(req, currentPwdVersion);
+    if (!verifiedSession) {
+      res.status(401).json({ error: 'Sesi peneliti tidak valid atau kedaluwarsa.' });
       return;
     }
 
     const currentPassword =
       typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
     const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
-    if (!verifyPasswordAgainstRecord(currentPassword, claimedPasswordHash)) {
+    if (!verifyPasswordAgainstRecord(currentPassword, cloud.record)) {
       res.status(401).json({ error: 'Password saat ini tidak cocok.' });
       return;
     }
@@ -673,18 +584,34 @@ async function startServer() {
     }
 
     const updatedRecord = hashPassword(newPassword);
-    try {
-      savePersistedPasswordHash(updatedRecord, false);
-    } catch (err) {
-      console.error('Failed to update persisted researcher auth hash:', err);
-      res.status(500).json({ error: 'Gagal memperbarui password peneliti di server.' });
+    const saved = await writeResearcherAuthToFirestore({
+      projectId: FIREBASE_PROJECT_ID,
+      databaseId: FIREBASE_DATABASE_ID,
+      idToken: admin.idToken,
+      uid: admin.uid,
+      salt: updatedRecord.salt,
+      hash: updatedRecord.hash,
+      createOnly: false,
+    });
+    if (!saved.ok) {
+      res.status(saved.forbidden ? 403 : 503).json({
+        error: saved.error || 'Gagal memperbarui password peneliti di Cloud Firestore.',
+      });
       return;
     }
-    claimedPasswordHash = updatedRecord;
-    res.json({ ok: true, mode: 'claimed', persisted: true });
+
+    // Issue fresh token tied to new password version; all older tokens across all instances instantly expire
+    const newToken = issueResearcherSessionToken(admin.uid, computePasswordVersion(updatedRecord.hash));
+    res.json({
+      ok: true,
+      token: newToken,
+      mode: 'firestore',
+      persisted: true,
+      storage: 'firestore',
+    });
   });
 
-  app.post('/api/researcher-auth/login', (req: Request, res: Response) => {
+  app.post('/api/researcher-auth/login', async (req: Request, res: Response) => {
     const now = Date.now();
     pruneAuthMaps(now);
     globalFailedTimestamps = globalFailedTimestamps.filter((ts) => now - ts < BLOCK_DURATION_MS);
@@ -710,26 +637,62 @@ async function startServer() {
         ? undefined
         : existingTracker;
 
-    const mode = getAuthMode();
-    if (mode === 'unconfigured') {
-      res.status(400).json({
-        error: 'Password peneliti belum diatur. Silakan buat password owner terlebih dahulu.',
-      });
-      return;
-    }
-
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     if (!password) {
       res.status(400).json({ error: 'Masukkan password peneliti terlebih dahulu.' });
       return;
     }
 
-    const valid =
-      mode === 'env'
-        ? verifyPasswordAgainstEnv(password, getEnvPassword())
-        : claimedPasswordHash !== null && verifyPasswordAgainstRecord(password, claimedPasswordHash);
+    const envPass = getEnvPassword();
+    if (envPass) {
+      if (!verifyPasswordAgainstEnv(password, envPass)) {
+        globalFailedTimestamps.push(now);
+        const nextFailures = (tracker?.failures ?? 0) + 1;
+        loginAttempts.set(clientIp, {
+          failures: nextFailures,
+          blockedUntil: nextFailures >= MAX_FAILED_ATTEMPTS ? now + BLOCK_DURATION_MS : 0,
+          lastAttemptAt: now,
+        });
+        res.status(401).json({
+          error: 'Password salah. Hanya Peneliti / Owner yang dapat mengakses data semua petani.',
+        });
+        return;
+      }
+      loginAttempts.delete(clientIp);
+      const token = issueResearcherSessionToken('env-admin', getEnvPasswordVersion(envPass));
+      res.json({
+        token,
+        expiresInMs: SESSION_TTL_MS,
+        mode: 'env',
+        storage: 'env',
+      });
+      return;
+    }
 
-    if (!valid) {
+    const admin = await verifyAdminFirebaseTokenFromHeader(
+      extractBearerToken(req.headers.authorization)
+    );
+    if ('error' in admin) {
+      res.status(admin.status).json({ error: admin.error });
+      return;
+    }
+
+    const cloud = await fetchResearcherAuthFromFirestore({
+      projectId: FIREBASE_PROJECT_ID,
+      databaseId: FIREBASE_DATABASE_ID,
+      idToken: admin.idToken,
+    });
+    if (cloud.status === 'missing' || !cloud.record) {
+      res.status(cloud.status === 'missing' ? 400 : 503).json({
+        error:
+          cloud.status === 'missing'
+            ? 'Password peneliti belum diatur. Silakan buat password owner terlebih dahulu.'
+            : 'Tidak dapat memuat password peneliti dari Cloud Firestore saat ini.',
+      });
+      return;
+    }
+
+    if (!verifyPasswordAgainstRecord(password, cloud.record)) {
       globalFailedTimestamps.push(now);
       const nextFailures = (tracker?.failures ?? 0) + 1;
       loginAttempts.set(clientIp, {
@@ -744,18 +707,19 @@ async function startServer() {
     }
 
     loginAttempts.delete(clientIp);
-    const token = issueSessionToken();
+    const token = issueResearcherSessionToken(admin.uid, computePasswordVersion(cloud.record.hash));
     res.json({
       token,
       expiresInMs: SESSION_TTL_MS,
-      mode,
+      mode: 'firestore',
+      storage: 'firestore',
     });
   });
 
   app.post('/api/researcher-auth/logout', (req: Request, res: Response) => {
-    const sessionId = extractSessionIdFromHeader(req);
-    if (sessionId) {
-      activeSessions.delete(sessionId);
+    const verifiedSession = verifyResearcherBearerToken(req);
+    if (verifiedSession) {
+      revokedTokenHashes.set(hashTokenForRevocation(verifiedSession.token), verifiedSession.exp);
     }
     res.json({ ok: true });
   });

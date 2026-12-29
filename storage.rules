@@ -1,0 +1,48 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Global default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        (('email' in request.auth.token) &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() in ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com']) ||
+        firestore.exists(/databases/ai-studio-projectmhs-e2e24b9d-9dcd-4c32-8982-224accc88899/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBlockOwner(blockId) {
+      return isVerifiedUser() &&
+        firestore.exists(/databases/ai-studio-projectmhs-e2e24b9d-9dcd-4c32-8982-224accc88899/documents/blocks/$(blockId)) &&
+        firestore.get(/databases/ai-studio-projectmhs-e2e24b9d-9dcd-4c32-8982-224accc88899/documents/blocks/$(blockId)).data.ownerUid == request.auth.uid;
+    }
+
+    // Diagnostic field photos — strictly isolated to block owner or verified admin
+    match /blocks/{blockId}/diagnostics/{fileName} {
+      allow read: if isValidId(blockId)
+        && fileName.matches('^[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        && (isAdmin() || isBlockOwner(blockId));
+      allow create, update: if isValidId(blockId)
+        && fileName.matches('^[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        && (isAdmin() || isBlockOwner(blockId))
+        && request.resource != null
+        && request.resource.size <= 1024 * 1024
+        && request.resource.contentType.matches('^image/(jpeg|png|webp)$');
+      allow delete: if isValidId(blockId)
+        && fileName.matches('^[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        && (isAdmin() || isBlockOwner(blockId));
+    }
+  }
+}

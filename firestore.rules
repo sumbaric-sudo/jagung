@@ -82,6 +82,15 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidResearcherAuth(data) {
+      return data.keys().hasAll(['salt', 'hash', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['salt', 'hash', 'updatedByUid', 'updatedAt'])
+        && data.salt is string && data.salt.size() == 32 && data.salt.matches('^[0-9a-fA-F]+$')
+        && data.hash is string && data.hash.size() == 128 && data.hash.matches('^[0-9a-fA-F]+$')
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
     function isValidLabCorrection(lab) {
       return lab is map
         && lab.keys().hasOnly(['earLeafNPercent', 'earLeafPPercent', 'earLeafKPercent', 'earLeafMgPercent', 'bwdScore', 'soilPh'])
@@ -313,7 +322,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'block_id', 'ownerUid', 'season_number', 'date', 'zone', 'symptom', 'spread_pattern',
-          'has_gps_photo', 'photo_coords', 'gps_source', 'has_fertilizer_history_12m',
+          'has_gps_photo', 'photo_coords', 'photo_storage_path', 'photo_url', 'gps_source', 'has_fertilizer_history_12m',
           'differential_checks_verified', 'evidence_score', 'gate_tier', 'recheck_date',
           'resolution_status', 'resolved_at', 'resolution_note',
           'notes', 'source_module', 'condition_code', 'condition_title', 'severity_level',
@@ -330,6 +339,8 @@ service cloud.firestore {
         && data.spread_pattern in ['single_random', 'clustered', 'uniform']
         && data.has_gps_photo is bool
         && (!('photo_coords' in data) || data.photo_coords == null || (data.photo_coords is string && data.photo_coords.size() <= 64))
+        && (!('photo_storage_path' in data) || data.photo_storage_path == null || (data.photo_storage_path is string && data.photo_storage_path.size() <= 256 && data.photo_storage_path.matches('^blocks/[a-zA-Z0-9_\\-]+/diagnostics/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')))
+        && (!('photo_url' in data) || data.photo_url == null || (data.photo_url is string && data.photo_url.size() <= 512 && data.photo_url.matches('^https://firebasestorage\\.googleapis\\.com/.*$')))
         && (!('gps_source' in data) || data.gps_source == null || data.gps_source in ['device', 'block_center'])
         && data.has_fertilizer_history_12m is bool
         && data.differential_checks_verified is list
@@ -429,6 +440,25 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /system_config/{docId} {
+      allow get: if isValidId(docId) && docId == 'researcher_auth' && isAdmin();
+      allow list: if false;
+      allow create: if isValidId(docId)
+        && docId == 'researcher_auth'
+        && isAdmin()
+        && isValidResearcherAuth(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId)
+        && docId == 'researcher_auth'
+        && isAdmin()
+        && isValidResearcherAuth(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['salt', 'hash', 'updatedByUid', 'updatedAt']);
+      allow delete: if false;
     }
 
     match /blocks/{blockId} {
@@ -595,7 +625,7 @@ service cloud.firestore {
           && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'season_number', 'date', 'zone', 'symptom', 'spread_pattern',
-            'has_gps_photo', 'photo_coords', 'gps_source', 'has_fertilizer_history_12m',
+            'has_gps_photo', 'photo_coords', 'photo_storage_path', 'photo_url', 'gps_source', 'has_fertilizer_history_12m',
             'differential_checks_verified', 'evidence_score', 'gate_tier', 'recheck_date',
             'resolution_status', 'resolved_at', 'resolution_note', 'notes',
             'source_module', 'condition_code', 'condition_title', 'severity_level', 'updatedAt'

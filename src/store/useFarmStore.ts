@@ -45,7 +45,11 @@ import type {
 import { reconcileCloudSnapshot } from '../utils/cloudReconcile';
 import { computeBlockMetrics, getActiveSeasonNumber } from '../utils/farmMetrics';
 import { coordsSignificantlyChanged } from '../utils/locationCoordHelper';
-import { deleteFieldPhoto } from '../utils/fieldPhotoStorage';
+import { deleteFieldPhoto, getFieldPhotoAsync } from '../utils/fieldPhotoStorage';
+import {
+  deleteDiagnosticPhotoFromCloud,
+  uploadDiagnosticPhotoToCloud,
+} from '../firebase/fieldPhotoCloud';
 import {
   buildSimulatedForecast,
   fetchOpenMeteoWeather,
@@ -1535,10 +1539,13 @@ export function useFarmStore() {
       const existingBlock = snapshotBefore.blocks.find((b) => b.id === blockId);
       if (!existingBlock) return;
 
-      // Remove locally cached diagnostic photos belonging to this block
+      // Remove locally cached and cloud-stored diagnostic photos belonging to this block
       for (const diag of snapshotBefore.diagnostics) {
         if (diag.block_id === blockId) {
           deleteFieldPhoto(diag.id);
+          if (diag.photo_storage_path) {
+            void deleteDiagnosticPhotoFromCloud(diag.photo_storage_path);
+          }
         }
       }
 
@@ -2171,6 +2178,30 @@ export function useFarmStore() {
           const ownerUid = targetBlock?.ownerUid ?? user.uid;
           await saveDiagnosticToFirestore(newReport, ownerUid);
           markOutboxItemsSynced(new Set([outboxId]));
+
+          // Best-effort cloud upload of migrated diagnostic field photo (never blocks record creation)
+          const localDataUrl = await getFieldPhotoAsync(newReport.id);
+          if (localDataUrl) {
+            const uploadRes = await uploadDiagnosticPhotoToCloud({
+              blockId: newReport.block_id,
+              diagId: newReport.id,
+              dataUrl: localDataUrl,
+            });
+            if (uploadRes.status === 'uploaded' && uploadRes.storagePath && uploadRes.downloadUrl) {
+              const withCloudPhoto: DiagnosticReport = {
+                ...newReport,
+                photo_storage_path: uploadRes.storagePath,
+                photo_url: uploadRes.downloadUrl,
+              };
+              setState((prev) => ({
+                ...prev,
+                diagnostics: prev.diagnostics.map((d) =>
+                  d.id === newReport.id ? withCloudPhoto : d
+                ),
+              }));
+              await updateDiagnosticInFirestore(withCloudPhoto, ownerUid);
+            }
+          }
         })().catch((err) => {
           handleBackgroundSyncError(err);
         });
@@ -2240,6 +2271,9 @@ export function useFarmStore() {
       const existingDiag = snapshotBefore.diagnostics.find((d) => d.id === diagId);
       if (!existingDiag) return;
       deleteFieldPhoto(diagId);
+      if (existingDiag.photo_storage_path) {
+        void deleteDiagnosticPhotoFromCloud(existingDiag.photo_storage_path);
+      }
 
       const outboxId = makeUniqueId('ob');
       const wasOffline = snapshotBefore.isOffline || isBrowserOffline();

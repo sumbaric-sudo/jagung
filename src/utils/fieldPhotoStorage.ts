@@ -1,6 +1,14 @@
+import {
+  idbDeleteFieldPhoto,
+  idbGetFieldPhoto,
+  idbMigrateFieldPhoto,
+  idbSaveFieldPhoto,
+} from './fieldPhotoIndexedDb';
+
 const PHOTO_STORAGE_KEY = 'bpj_field_photos_v1';
 export const MAX_STORED_PHOTOS = 25;
 const SAFE_DATA_URL_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const SAFE_CLOUD_PHOTO_URL_RE = /^https:\/\/firebasestorage\.googleapis\.com\/.*$/;
 
 interface StoredPhotoRecord {
   dataUrl: string;
@@ -24,6 +32,13 @@ export interface StoredPhotoStats {
 
 export function isValidFieldPhotoUrl(url: unknown): url is string {
   return typeof url === 'string' && url.length <= 220000 && SAFE_DATA_URL_RE.test(url);
+}
+
+export function isValidDisplayableFieldPhotoUrl(url: unknown): url is string {
+  return (
+    isValidFieldPhotoUrl(url) ||
+    (typeof url === 'string' && url.length <= 512 && SAFE_CLOUD_PHOTO_URL_RE.test(url))
+  );
 }
 
 function getStorage(): Storage | null {
@@ -145,7 +160,11 @@ export function saveFieldPhotoWithStatus(photoId: string, dataUrl: string): Phot
     ...map,
     [photoId]: { dataUrl, updatedAt: Date.now() },
   };
-  return writePhotoMap(nextMap, prevCount);
+  const result = writePhotoMap(nextMap, prevCount);
+  if (result.ok) {
+    void idbSaveFieldPhoto(photoId, dataUrl);
+  }
+  return result;
 }
 
 export function saveFieldPhoto(photoId: string, dataUrl: string): boolean {
@@ -157,6 +176,13 @@ export function getFieldPhoto(photoId?: string): string | null {
   const map = readPhotoMap();
   const found = map[photoId];
   return found && isValidFieldPhotoUrl(found.dataUrl) ? found.dataUrl : null;
+}
+
+export async function getFieldPhotoAsync(photoId?: string): Promise<string | null> {
+  if (!photoId) return null;
+  const local = getFieldPhoto(photoId);
+  if (local) return local;
+  return idbGetFieldPhoto(photoId);
 }
 
 export function migrateFieldPhotoWithStatus(
@@ -186,7 +212,11 @@ export function migrateFieldPhotoWithStatus(
   const nextMap: PhotoMap = { ...map };
   nextMap[toPhotoId] = { dataUrl: existing.dataUrl, updatedAt: Date.now() };
   delete nextMap[fromPhotoId];
-  return writePhotoMap(nextMap, prevCount);
+  const result = writePhotoMap(nextMap, prevCount);
+  if (result.ok) {
+    void idbMigrateFieldPhoto(fromPhotoId, toPhotoId);
+  }
+  return result;
 }
 
 export function migrateFieldPhoto(fromPhotoId: string, toPhotoId: string): boolean {
@@ -196,6 +226,9 @@ export function migrateFieldPhoto(fromPhotoId: string, toPhotoId: string): boole
 export function deleteFieldPhoto(photoId?: string): PhotoStorageResult {
   const map = readPhotoMap();
   const prevCount = Object.keys(map).length;
+  if (photoId) {
+    void idbDeleteFieldPhoto(photoId);
+  }
   if (!photoId || !(photoId in map)) {
     return { ok: true, count: prevCount, maxPhotos: MAX_STORED_PHOTOS };
   }

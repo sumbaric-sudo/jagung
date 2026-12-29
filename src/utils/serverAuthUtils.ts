@@ -237,3 +237,220 @@ export async function checkFirestoreAccessApproved(params: {
     return { approved: false, reason: 'unreachable' };
   }
 }
+
+export interface StatelessResearcherTokenPayload {
+  u: string;
+  pv: string;
+  iat: number;
+  exp: number;
+}
+
+export interface CloudResearcherAuthRecord {
+  salt: string;
+  hash: string;
+  updatedByUid: string;
+  updatedAt: string;
+}
+
+const HEX_32_RE = /^[0-9a-f]{32}$/i;
+const HEX_128_RE = /^[0-9a-f]{128}$/i;
+
+export function computePasswordVersion(hashHex: string): string {
+  return crypto.createHash('sha256').update(hashHex, 'utf8').digest('hex').slice(0, 16);
+}
+
+export function createStatelessResearcherToken(params: {
+  uid: string;
+  pwdVersion: string;
+  secret: string;
+  ttlMs: number;
+  nowMs?: number;
+}): string {
+  const now = params.nowMs ?? Date.now();
+  const payload: StatelessResearcherTokenPayload = {
+    u: params.uid,
+    pv: params.pwdVersion,
+    iat: now,
+    exp: now + params.ttlMs,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', params.secret)
+    .update(encoded, 'utf8')
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifyStatelessResearcherToken(
+  token: string,
+  params: {
+    expectedPwdVersion?: string;
+    secret: string;
+    nowMs?: number;
+  }
+): StatelessResearcherTokenPayload | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.trim().split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', params.secret)
+    .update(encoded, 'utf8')
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  let parsed: Partial<StatelessResearcherTokenPayload>;
+  try {
+    parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+
+  if (
+    typeof parsed.u !== 'string' ||
+    !VALID_DOC_ID_RE.test(parsed.u) ||
+    typeof parsed.pv !== 'string' ||
+    parsed.pv.length < 8 ||
+    typeof parsed.iat !== 'number' ||
+    typeof parsed.exp !== 'number'
+  ) {
+    return null;
+  }
+
+  const now = params.nowMs ?? Date.now();
+  if (parsed.exp <= now || parsed.iat > now + 60_000) {
+    return null;
+  }
+  if (params.expectedPwdVersion && parsed.pv !== params.expectedPwdVersion) {
+    return null;
+  }
+  return parsed as StatelessResearcherTokenPayload;
+}
+
+function getFirestoreDocBaseUrl(projectId: string, databaseId: string): string {
+  const dbId = encodeURIComponent(databaseId.trim() || '(default)');
+  const projId = encodeURIComponent(projectId.trim());
+  return `https://firestore.googleapis.com/v1/projects/${projId}/databases/${dbId}/documents`;
+}
+
+export async function fetchResearcherAuthFromFirestore(params: {
+  projectId: string;
+  databaseId: string;
+  idToken: string;
+}): Promise<{
+  status: 'ok' | 'missing' | 'forbidden' | 'error';
+  record: CloudResearcherAuthRecord | null;
+}> {
+  const baseUrl = getFirestoreDocBaseUrl(params.projectId, params.databaseId);
+  try {
+    const resp = await fetch(`${baseUrl}/system_config/researcher_auth`, {
+      headers: { Authorization: `Bearer ${params.idToken}` },
+      signal:
+        typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+          ? AbortSignal.timeout(6000)
+          : undefined,
+    });
+    if (resp.status === 404) return { status: 'missing', record: null };
+    if (resp.status === 403 || resp.status === 401) return { status: 'forbidden', record: null };
+    if (!resp.ok) return { status: 'error', record: null };
+
+    const json = (await resp.json()) as {
+      fields?: {
+        salt?: { stringValue?: string };
+        hash?: { stringValue?: string };
+        updatedByUid?: { stringValue?: string };
+        updatedAt?: { timestampValue?: string };
+      };
+    };
+    const salt = json?.fields?.salt?.stringValue ?? '';
+    const hash = json?.fields?.hash?.stringValue ?? '';
+    const updatedByUid = json?.fields?.updatedByUid?.stringValue ?? '';
+    const updatedAt = json?.fields?.updatedAt?.timestampValue ?? '';
+    if (!HEX_32_RE.test(salt) || !HEX_128_RE.test(hash) || !VALID_DOC_ID_RE.test(updatedByUid)) {
+      return { status: 'error', record: null };
+    }
+    return {
+      status: 'ok',
+      record: { salt, hash, updatedByUid, updatedAt },
+    };
+  } catch {
+    return { status: 'error', record: null };
+  }
+}
+
+export async function writeResearcherAuthToFirestore(params: {
+  projectId: string;
+  databaseId: string;
+  idToken: string;
+  uid: string;
+  salt: string;
+  hash: string;
+  createOnly: boolean;
+}): Promise<{ ok: boolean; conflict?: boolean; forbidden?: boolean; error?: string }> {
+  const baseUrl = getFirestoreDocBaseUrl(params.projectId, params.databaseId);
+  // Use Firestore commit API with server transform REQUEST_TIME so updatedAt == request.time rule always passes
+  const commitUrl = `${baseUrl}:commit`;
+  const docName = `projects/${params.projectId.trim()}/databases/${params.databaseId.trim() || '(default)'}/documents/system_config/researcher_auth`;
+
+  const body = {
+    writes: [
+      {
+        update: {
+          name: docName,
+          fields: {
+            salt: { stringValue: params.salt },
+            hash: { stringValue: params.hash },
+            updatedByUid: { stringValue: params.uid },
+          },
+        },
+        updateTransforms: [
+          {
+            fieldPath: 'updatedAt',
+            setToServerValue: 'REQUEST_TIME',
+          },
+        ],
+        updateMask: {
+          fieldPaths: ['salt', 'hash', 'updatedByUid'],
+        },
+        currentDocument: {
+          exists: !params.createOnly,
+        },
+      },
+    ],
+  };
+
+  try {
+    const resp = await fetch(commitUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.idToken}`,
+      },
+      body: JSON.stringify(body),
+      signal:
+        typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+          ? AbortSignal.timeout(8000)
+          : undefined,
+    });
+    if (resp.ok) return { ok: true };
+    if (resp.status === 409 || resp.status === 400 || resp.status === 412) {
+      const text = await resp.text().catch(() => '');
+      if (params.createOnly && /already exists/i.test(text)) {
+        return { ok: false, conflict: true, error: 'Password peneliti sudah dibuat sebelumnya.' };
+      }
+      return { ok: false, error: 'Gagal menyimpan konfigurasi autentikasi ke Firestore.' };
+    }
+    if (resp.status === 403 || resp.status === 401) {
+      return { ok: false, forbidden: true, error: 'Hanya Admin terdaftar yang diizinkan.' };
+    }
+    return { ok: false, error: `Gagal menyimpan ke Firestore (${resp.status}).` };
+  } catch {
+    return { ok: false, error: 'Tidak dapat terhubung ke Cloud Firestore.' };
+  }
+}
+

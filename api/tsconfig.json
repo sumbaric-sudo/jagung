@@ -9,11 +9,16 @@
     "moduleDetection": "force",
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
   },
   "include": [
     "./**/*.ts",
     "../src/utils/aiPhotoScreening.ts",
-    "../src/utils/serverAuthUtils.ts"
+    "../src/utils/serverAuthUtils.ts",
+    "../src/utils/serverPhotoScreening.ts"
   ]
 }

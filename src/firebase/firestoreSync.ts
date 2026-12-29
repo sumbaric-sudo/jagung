@@ -317,6 +317,9 @@ export async function fetchUserCloudFarmData(
           spread_pattern: data.spread_pattern,
           has_gps_photo: Boolean(data.has_gps_photo),
           photo_coords: typeof data.photo_coords === 'string' ? data.photo_coords : undefined,
+          photo_storage_path:
+            typeof data.photo_storage_path === 'string' ? data.photo_storage_path : undefined,
+          photo_url: typeof data.photo_url === 'string' ? data.photo_url : undefined,
           gps_source:
             data.gps_source === 'device' || data.gps_source === 'block_center'
               ? data.gps_source
@@ -1455,6 +1458,8 @@ export async function updateDiagnosticInFirestore(
       spread_pattern: payload.spread_pattern,
       has_gps_photo: payload.has_gps_photo,
       photo_coords: payload.photo_coords,
+      photo_storage_path: payload.photo_storage_path,
+      photo_url: payload.photo_url,
       gps_source: payload.gps_source,
       has_fertilizer_history_12m: payload.has_fertilizer_history_12m,
       differential_checks_verified: payload.differential_checks_verified,
@@ -1886,6 +1891,8 @@ export async function seedBlockSnapshotToFirestore(
           spread_pattern: payload.spread_pattern,
           has_gps_photo: payload.has_gps_photo,
           photo_coords: payload.photo_coords,
+          photo_storage_path: payload.photo_storage_path,
+          photo_url: payload.photo_url,
           gps_source: payload.gps_source,
           has_fertilizer_history_12m: payload.has_fertilizer_history_12m,
           differential_checks_verified: payload.differential_checks_verified,

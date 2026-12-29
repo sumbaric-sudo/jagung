@@ -32,7 +32,7 @@ import {
 import {
   getFieldPhoto,
   getStoredPhotoStats,
-  isValidFieldPhotoUrl,
+  isValidDisplayableFieldPhotoUrl,
   saveFieldPhotoWithStatus,
 } from '../utils/fieldPhotoStorage';
 import {
@@ -608,6 +608,8 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
               const isResolved = rep.resolution_status === 'resolved';
               const isRecheckOverdue = !isResolved && Boolean(rep.recheck_date && rep.recheck_date < todayIso);
               const localPhoto = getFieldPhoto(rep.id);
+              const photoSrc = localPhoto || rep.photo_url || null;
+              const isCloudPhoto = Boolean(rep.photo_url && isValidDisplayableFieldPhotoUrl(rep.photo_url));
               const isEditingNotes = editingNotesId === rep.id;
               const isResolving = resolvingId === rep.id;
 
@@ -615,12 +617,23 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                 <div key={rep.id} className="px-4 sm:px-5 py-4 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-start gap-3 min-w-0 flex-1">
-                      {isValidFieldPhotoUrl(localPhoto) && (
-                        <img
-                          src={localPhoto}
-                          alt={`Foto bukti lapangan ${disp.title}`}
-                          className="w-16 h-16 object-cover rounded-lg border border-tp-border-strong shrink-0"
-                        />
+                      {isValidDisplayableFieldPhotoUrl(photoSrc) && (
+                        <div className="shrink-0 flex flex-col items-center gap-1">
+                          <img
+                            src={photoSrc}
+                            alt={`Foto bukti lapangan ${disp.title}`}
+                            className="w-16 h-16 object-cover rounded-lg border border-tp-border-strong"
+                          />
+                          <span
+                            className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                              isCloudPhoto
+                                ? 'bg-tp-primary-soft border-tp-primary-border text-tp-primary-text'
+                                : 'bg-tp-note border-tp-border text-tp-muted'
+                            }`}
+                          >
+                            {isCloudPhoto ? 'Cloud' : 'Lokal'}
+                          </span>
+                        </div>
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -647,13 +660,17 @@ export const DokterJagungView: React.FC<DokterJagungViewProps> = ({
                             ? ` · ${rep.gps_source === 'device' ? 'GPS Lapangan' : 'Titik Petak'}: ${rep.photo_coords}`
                             : ''}
                         </div>
-                        {isValidFieldPhotoUrl(localPhoto) ? (
+                        {isCloudPhoto ? (
+                          <div className="text-[11px] text-tp-primary-text mt-1">
+                            Bukti foto tersinkron di Cloud Storage.
+                          </div>
+                        ) : isValidDisplayableFieldPhotoUrl(localPhoto) ? (
                           <div className="text-[11px] text-tp-muted mt-1">
-                            Bukti foto tersimpan lokal di perangkat ini.
+                            Bukti foto tersimpan lokal di perangkat ini (IndexedDB).
                           </div>
                         ) : rep.has_gps_photo && !rep.photo_coords ? (
                           <div className="text-[11px] text-tp-accent-text mt-1">
-                            Foto bukti tersimpan lokal di perangkat asal (tidak ikut sinkron antar-perangkat).
+                            Foto bukti tersimpan lokal di perangkat asal (belum tersinkron ke Cloud).
                           </div>
                         ) : null}
                       </div>

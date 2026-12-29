@@ -1,16 +1,17 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 import {
-  CORN_SCREENING_JSON_SCHEMA,
-  CORN_SCREENING_SYSTEM_INSTRUCTION,
-  normalizeAiScreeningResponse,
-} from '../../src/utils/aiPhotoScreening.ts';
-import {
   checkFirestoreAccessApproved,
-  parseMaxAgeSeconds,
   verifyFirebaseIdTokenWithCerts,
 } from '../../src/utils/serverAuthUtils.ts';
+import {
+  createGooglePublicCertsFetcher,
+  createSlidingWindowRateLimiter,
+  getAuthorizedOwnerEmails,
+  loadFirebaseServerConfig,
+  mapAiScreeningError,
+  runGeminiPhotoScreening,
+  validatePhotoScreeningPayload,
+} from '../../src/utils/serverPhotoScreening.ts';
 
 interface ServerlessReq {
   method?: string;
@@ -24,81 +25,8 @@ interface ServerlessRes {
   json: (payload: Record<string, unknown>) => void;
 }
 
-const FIREBASE_CERTS_URL =
-  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-
-let cachedCerts: Record<string, string> | null = null;
-let cachedCertsExpiresAt = 0;
-
-function readFirebaseProjectId(): string {
-  const fromEnv =
-    process.env.FIREBASE_PROJECT_ID?.trim() ||
-    process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-    '';
-  if (fromEnv) return fromEnv;
-  try {
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    if (fs.existsSync(configPath)) {
-      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as { projectId?: string };
-      if (typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
-        return parsed.projectId.trim();
-      }
-    }
-  } catch {
-    // Fallback empty handled below
-  }
-  return '';
-}
-
-function readFirebaseDatabaseId(): string {
-  const fromEnv =
-    process.env.FIREBASE_DATABASE_ID?.trim() ||
-    process.env.VITE_FIREBASE_DATABASE_ID?.trim() ||
-    '';
-  if (fromEnv) return fromEnv;
-  try {
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    if (fs.existsSync(configPath)) {
-      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
-        firestoreDatabaseId?: string;
-      };
-      if (
-        typeof parsed.firestoreDatabaseId === 'string' &&
-        parsed.firestoreDatabaseId.trim()
-      ) {
-        return parsed.firestoreDatabaseId.trim();
-      }
-    }
-  } catch {
-    // Fallback handled below
-  }
-  return '(default)';
-}
-
-function getAuthorizedOwnerEmails(): string[] {
-  const defaults = ['febriadrianto7@gmail.com', 'febri.whae29@gmail.com'];
-  const fromEnv = (process.env.RESEARCHER_OWNER_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return Array.from(new Set([...defaults, ...fromEnv]));
-}
-
-async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (cachedCerts && now < cachedCertsExpiresAt) return cachedCerts;
-  const resp = await fetch(FIREBASE_CERTS_URL);
-  if (!resp.ok) {
-    throw new Error(`Gagal memuat sertifikat Firebase Auth (${resp.status}).`);
-  }
-  const certs = (await resp.json()) as Record<string, string>;
-  const maxAgeSec = parseMaxAgeSeconds(resp.headers.get('cache-control'));
-  cachedCerts = certs;
-  cachedCertsExpiresAt = now + maxAgeSec * 1000;
-  return certs;
-}
+const fetchGooglePublicCerts = createGooglePublicCertsFetcher();
+const aiScreenRateLimiter = createSlidingWindowRateLimiter();
 
 function getHeader(req: ServerlessReq, key: string): string {
   const val = req.headers[key] ?? req.headers[key.toLowerCase()];
@@ -108,6 +36,7 @@ function getHeader(req: ServerlessReq, key: string): string {
 
 export default async function handler(req: ServerlessReq, res: ServerlessRes): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     res.status(405).json({ error: 'Metode tidak diizinkan. Gunakan POST.' });
@@ -122,7 +51,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     return;
   }
 
-  const projectId = readFirebaseProjectId();
+  const { projectId, databaseId } = loadFirebaseServerConfig(process.cwd());
   if (!projectId) {
     res.status(503).json({
       error: 'Konfigurasi proyek Firebase server belum tersedia untuk verifikasi pengguna.',
@@ -131,12 +60,14 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
   }
 
   const idToken = authHeader.slice(7).trim();
+  let verifiedUid = '';
   try {
     const certsByKid = await fetchGooglePublicCerts();
     const verified = verifyFirebaseIdTokenWithCerts(idToken, { projectId, certsByKid });
+    verifiedUid = verified.uid;
     const approval = await checkFirestoreAccessApproved({
       projectId,
-      databaseId: readFirebaseDatabaseId(),
+      databaseId,
       uid: verified.uid,
       email: verified.email,
       idToken,
@@ -163,6 +94,14 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     return;
   }
 
+  if (!aiScreenRateLimiter.consume(verifiedUid)) {
+    res.status(429).json({
+      error:
+        'Batas skrining foto AI sementara tercapai (20 foto per 10 menit). Coba beberapa saat lagi.',
+    });
+    return;
+  }
+
   const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!apiKey) {
     res.status(503).json({
@@ -172,49 +111,11 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
     return;
   }
 
-  let bodyObj: Record<string, unknown> = {};
-  if (typeof req.body === 'string') {
-    try {
-      bodyObj = JSON.parse(req.body) as Record<string, unknown>;
-    } catch {
-      res.status(400).json({ error: 'Payload JSON permintaan tidak valid.' });
-      return;
-    }
-  } else if (req.body && typeof req.body === 'object') {
-    bodyObj = req.body as Record<string, unknown>;
-  }
-
-  const mimeType = typeof bodyObj.mimeType === 'string' ? bodyObj.mimeType.trim().toLowerCase() : '';
-  const rawBase64 = typeof bodyObj.imageBase64 === 'string' ? bodyObj.imageBase64.trim() : '';
-  const note = typeof bodyObj.note === 'string' ? bodyObj.note.trim().slice(0, 300) : '';
-  const plantPhase =
-    typeof bodyObj.plantPhase === 'string' ? bodyObj.plantPhase.trim().slice(0, 80) : '';
-
-  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-    res.status(400).json({
-      error: 'Format foto tidak didukung. Gunakan foto JPG, PNG, atau WebP.',
-    });
+  const validated = validatePhotoScreeningPayload(req.body);
+  if (!validated.ok) {
+    res.status(400).json({ error: validated.error });
     return;
   }
-  if (!rawBase64 || !/^[A-Za-z0-9+/=\s]+$/.test(rawBase64)) {
-    res.status(400).json({ error: 'Data gambar tidak valid atau kosong.' });
-    return;
-  }
-
-  const cleanBase64 = rawBase64.replace(/\s+/g, '');
-  const decodedBytes = Math.floor((cleanBase64.length * 3) / 4);
-  if (decodedBytes <= 0 || decodedBytes > MAX_IMAGE_BYTES) {
-    res.status(400).json({
-      error: 'Ukuran foto terlalu besar (maksimal 4 MB setelah kompresi).',
-    });
-    return;
-  }
-
-  const promptLines = [
-    'Lakukan skrining awal gejala tanaman jagung pada foto ini dan kembalikan JSON sesuai skema.',
-  ];
-  if (plantPhase) promptLines.push(`Fase pertumbuhan tanaman: ${plantPhase}.`);
-  if (note) promptLines.push(`Catatan tambahan petani: ${note}.`);
 
   try {
     const ai = new GoogleGenAI({
@@ -223,77 +124,21 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes): P
         headers: { 'User-Agent': 'aistudio-build' },
       },
     });
-    const interaction = await ai.interactions.create({
-      model: 'gemini-3.5-flash-lite',
-      system_instruction: CORN_SCREENING_SYSTEM_INSTRUCTION,
-      input: [
-        {
-          type: 'image',
-          mime_type: mimeType as 'image/jpeg' | 'image/png' | 'image/webp',
-          data: cleanBase64,
-        },
-        {
-          type: 'text',
-          text: promptLines.join('\n'),
-        },
-      ],
-      generation_config: {
-        thinking_level: 'low',
-      },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: CORN_SCREENING_JSON_SCHEMA as unknown as Record<string, unknown>,
-      },
-      store: false,
+    const outcome = await runGeminiPhotoScreening({
+      ai,
+      mimeType: validated.mimeType,
+      cleanBase64: validated.cleanBase64,
+      note: validated.note,
+      plantPhase: validated.plantPhase,
     });
-
-    const rawOutputText = interaction.output_text?.trim() || '';
-    if (!rawOutputText) {
-      res.status(502).json({
-        error: 'Model AI tidak mengembalikan hasil analisis. Silakan coba foto yang lebih jelas.',
-      });
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ error: outcome.error });
       return;
     }
-
-    const cleanedJsonText = rawOutputText
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
-      .trim();
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(cleanedJsonText);
-    } catch {
-      res.status(502).json({
-        error: 'Format jawaban AI tidak dapat dibaca. Silakan ulangi analisis foto.',
-      });
-      return;
-    }
-
-    const result = normalizeAiScreeningResponse(parsed);
-    if (!result) {
-      res.status(502).json({
-        error: 'Hasil skrining AI tidak lengkap. Silakan ulangi analisis foto.',
-      });
-      return;
-    }
-
-    res.status(200).json({ ok: true, result });
+    res.status(200).json({ ok: true, result: outcome.result });
   } catch (err) {
-    const status =
-      typeof (err as { status?: unknown })?.status === 'number'
-        ? (err as { status: number }).status
-        : 502;
-    const message =
-      err instanceof Error && err.message
-        ? err.message
-        : 'Terjadi gangguan saat menghubungi layanan AI.';
-    res.status(status >= 400 && status < 600 ? status : 502).json({
-      error:
-        status === 429
-          ? 'Kuota permintaan AI sedang sibuk. Tunggu sebentar lalu coba lagi.'
-          : `Gagal menganalisis foto: ${message}`,
-    });
+    const mapped = mapAiScreeningError(err);
+    console.error('AI photo screening error:', mapped.logMessage);
+    res.status(mapped.status).json({ error: mapped.userError });
   }
 }

@@ -563,6 +563,16 @@
           "type": "string",
           "maxLength": 64
         },
+        "photo_storage_path": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^blocks/[a-zA-Z0-9_\\-]+/diagnostics/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$"
+        },
+        "photo_url": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^https://firebasestorage\\.googleapis\\.com/.*$"
+        },
         "gps_source": {
           "type": "string",
           "enum": ["device", "block_center"]
@@ -649,6 +659,36 @@
         "recheck_date",
         "createdAt"
       ]
+    },
+    "ResearcherAuthConfig": {
+      "title": "ResearcherAuthConfig",
+      "description": "Cloud-persisted scrypt hash for Researcher/Owner secondary password verification (never stores plaintext).",
+      "type": "object",
+      "properties": {
+        "salt": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[0-9a-fA-F]+$"
+        },
+        "hash": {
+          "type": "string",
+          "minLength": 128,
+          "maxLength": 128,
+          "pattern": "^[0-9a-fA-F]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["salt", "hash", "updatedByUid", "updatedAt"]
     }
   },
   "firestore": {
@@ -663,6 +703,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRegistry" },
       "description": "Verified researcher/owner administrator registry."
+    },
+    "/system_config/{docId}": {
+      "schema": { "$ref": "#/entities/ResearcherAuthConfig" },
+      "description": "Admin-only cloud system configuration (e.g. researcher_auth password hash)."
     },
     "/blocks/{blockId}": {
       "schema": { "$ref": "#/entities/BlockProfile" },

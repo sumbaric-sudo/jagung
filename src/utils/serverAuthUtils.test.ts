@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
+  computePasswordVersion,
+  createStatelessResearcherToken,
   isAuthorizedOwnerEmail,
   parseMaxAgeSeconds,
   resolveTrustedClientIp,
   resolveTrustProxySetting,
   verifyFirebaseIdTokenWithCerts,
+  verifyStatelessResearcherToken,
 } from './serverAuthUtils';
 
 function toBase64Url(input: Buffer | string): string {
@@ -161,4 +164,61 @@ test('resolveTrustProxySetting accepts valid proxy configs and safely rejects in
     value: false,
     invalid: true,
   });
+});
+
+test('stateless researcher tokens verify, expire, reject tampering, and revoke on password rotation', () => {
+  const secret = 'test-hmac-secret-at-least-32-chars-long';
+  const pwdVersion1 = computePasswordVersion('a'.repeat(128));
+  const pwdVersion2 = computePasswordVersion('b'.repeat(128));
+  const nowMs = 1_800_000_000_000;
+
+  const token = createStatelessResearcherToken({
+    uid: 'owner-uid-123',
+    pwdVersion: pwdVersion1,
+    secret,
+    ttlMs: 3600_000,
+    nowMs,
+  });
+
+  const valid = verifyStatelessResearcherToken(token, {
+    secret,
+    expectedPwdVersion: pwdVersion1,
+    nowMs: nowMs + 1000,
+  });
+  assert.ok(valid);
+  assert.equal(valid.u, 'owner-uid-123');
+
+  assert.equal(
+    verifyStatelessResearcherToken(token, {
+      secret,
+      expectedPwdVersion: pwdVersion1,
+      nowMs: nowMs + 3600_001,
+    }),
+    null
+  );
+
+  assert.equal(
+    verifyStatelessResearcherToken(token, {
+      secret: 'different-secret-value-1234567890123',
+      expectedPwdVersion: pwdVersion1,
+      nowMs: nowMs + 1000,
+    }),
+    null
+  );
+
+  assert.equal(
+    verifyStatelessResearcherToken(token, {
+      secret,
+      expectedPwdVersion: pwdVersion2,
+      nowMs: nowMs + 1000,
+    }),
+    null
+  );
+
+  const [, sig] = token.split('.');
+  const forged = Buffer.from(
+    JSON.stringify({ u: 'evil', pv: pwdVersion1, iat: nowMs, exp: nowMs + 999999 }),
+    'utf8'
+  ).toString('base64url');
+  assert.equal(verifyStatelessResearcherToken(`${forged}.${sig}`, { secret, nowMs }), null);
 });

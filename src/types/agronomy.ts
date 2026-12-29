@@ -207,6 +207,8 @@ export interface DiagnosticReport {
   spread_pattern: SpreadPattern;
   has_gps_photo: boolean;
   photo_coords?: string;
+  photo_storage_path?: string;
+  photo_url?: string;
   gps_source?: 'device' | 'block_center';
   has_fertilizer_history_12m: boolean;
   differential_checks_verified: string[];
