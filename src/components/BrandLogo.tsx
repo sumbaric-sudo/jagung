@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const BRAND_FULL_LOGO_SRC = '/assets/aistudio/IMG_4598_2057a217.jpeg';
+export const BRAND_FULL_LOGO_SRC = '/assets/brand-lockup.webp';
 export const BRAND_EMBLEM_SRC = '/brand-emblem.png';
 
 interface BrandEmblemProps {

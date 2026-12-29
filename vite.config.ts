@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -69,17 +68,18 @@ export default defineConfig(() => {
           globIgnores: [
             'assets/jagung/**',
             'assets/aistudio/Gemini_Generated_Image_*.jpeg',
-            'assets/aistudio/Screenshot_*.png',
-            'assets/aistudio/*.pdf',
+            'assets/aistudio/IMG_472*.webp',
+            'assets/hero_*.jpg',
+            'assets/senja_*.jpg',
           ],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/(jagung\/.*|aistudio\/Gemini_Generated_Image_.*\.jpeg)$/i,
+              urlPattern: /\/assets\/(?:jagung\/.*|aistudio\/(?:Gemini_Generated_Image_.*\.jpeg|IMG_472.*\.webp)|(?:hero|senja)_.*\.jpg)$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'jagung-reference-photos-cache',
+                cacheName: 'jagung-visual-assets-cache',
                 expiration: {
                   maxEntries: 40,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
@@ -139,24 +139,6 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
-      {
-        name: 'copy-unbundled-src-assets',
-        apply: 'build',
-        closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
-          const distDir = path.resolve(ROOT_DIR, 'dist');
-          const srcAssets = path.resolve(ROOT_DIR, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
-          }
-        },
-      },
     ],
     resolve: {
       alias: {
@@ -207,11 +189,6 @@ export default defineConfig(() => {
               {
                 name: 'vendor-icons',
                 test: /node_modules[\\/]lucide-react[\\/]/,
-                priority: 15,
-              },
-              {
-                name: 'vendor-motion',
-                test: /node_modules[\\/](motion|framer-motion)[\\/]/,
                 priority: 15,
               },
             ],
