@@ -167,6 +167,11 @@ export default defineConfig(() => {
                 priority: 27,
               },
               {
+                name: 'vendor-firebase-storage',
+                test: /node_modules[\\/](@firebase[\\/]storage|firebase[\\/]storage)[\\/]/,
+                priority: 26,
+              },
+              {
                 name: 'vendor-firebase-core',
                 test: /node_modules[\\/](@?firebase)[\\/]/,
                 priority: 25,

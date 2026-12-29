@@ -47,10 +47,6 @@ import { computeBlockMetrics, getActiveSeasonNumber } from '../utils/farmMetrics
 import { coordsSignificantlyChanged } from '../utils/locationCoordHelper';
 import { deleteFieldPhoto, getFieldPhotoAsync } from '../utils/fieldPhotoStorage';
 import {
-  deleteDiagnosticPhotoFromCloud,
-  uploadDiagnosticPhotoToCloud,
-} from '../firebase/fieldPhotoCloud';
-import {
   buildSimulatedForecast,
   fetchOpenMeteoWeather,
   isWeatherSnapshotStale,
@@ -1544,7 +1540,12 @@ export function useFarmStore() {
         if (diag.block_id === blockId) {
           deleteFieldPhoto(diag.id);
           if (diag.photo_storage_path) {
-            void deleteDiagnosticPhotoFromCloud(diag.photo_storage_path);
+            const pathToDelete = diag.photo_storage_path;
+            void import('../firebase/fieldPhotoCloud')
+              .then(({ deleteDiagnosticPhotoFromCloud }) =>
+                deleteDiagnosticPhotoFromCloud(pathToDelete)
+              )
+              .catch(() => undefined);
           }
         }
       }
@@ -2182,6 +2183,7 @@ export function useFarmStore() {
           // Best-effort cloud upload of migrated diagnostic field photo (never blocks record creation)
           const localDataUrl = await getFieldPhotoAsync(newReport.id);
           if (localDataUrl) {
+            const { uploadDiagnosticPhotoToCloud } = await import('../firebase/fieldPhotoCloud');
             const uploadRes = await uploadDiagnosticPhotoToCloud({
               blockId: newReport.block_id,
               diagId: newReport.id,
@@ -2272,7 +2274,12 @@ export function useFarmStore() {
       if (!existingDiag) return;
       deleteFieldPhoto(diagId);
       if (existingDiag.photo_storage_path) {
-        void deleteDiagnosticPhotoFromCloud(existingDiag.photo_storage_path);
+        const pathToDelete = existingDiag.photo_storage_path;
+        void import('../firebase/fieldPhotoCloud')
+          .then(({ deleteDiagnosticPhotoFromCloud }) =>
+            deleteDiagnosticPhotoFromCloud(pathToDelete)
+          )
+          .catch(() => undefined);
       }
 
       const outboxId = makeUniqueId('ob');

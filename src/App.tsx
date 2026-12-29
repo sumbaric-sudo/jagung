@@ -4,13 +4,21 @@ import { HeaderBar, SidebarRail } from './components/HeaderBar';
 import { OfflineBanner } from './components/OfflineBanner';
 import { AuthGateView } from './components/AuthGateView';
 import { PendingApprovalView } from './components/PendingApprovalView';
-import { OnboardingSetupView } from './components/OnboardingSetupView';
 import { BottomNav } from './components/BottomNav';
 import { BerandaView } from './components/BerandaView';
-import { ResearcherAuthModal } from './components/ResearcherAuthModal';
-import { QuickActionModal, type QuickModalMode } from './components/QuickActionModal';
+import type { QuickModalMode } from './components/QuickActionModal';
 import { AppLockScreen } from './components/security/AppLockScreen';
 import { BrandEmblem } from './components/BrandLogo';
+
+const OnboardingSetupView = lazy(() =>
+  import('./components/OnboardingSetupView').then((m) => ({ default: m.OnboardingSetupView }))
+);
+const ResearcherAuthModal = lazy(() =>
+  import('./components/ResearcherAuthModal').then((m) => ({ default: m.ResearcherAuthModal }))
+);
+const QuickActionModal = lazy(() =>
+  import('./components/QuickActionModal').then((m) => ({ default: m.QuickActionModal }))
+);
 
 const KebunPupukView = lazy(() =>
   import('./components/KebunPupukView').then((m) => ({ default: m.KebunPupukView }))
@@ -393,34 +401,46 @@ export default function App() {
   if (needsOnboarding) {
     return (
       <>
-        <OnboardingSetupView
-          initialCloudLoaded={initialCloudLoaded}
-          locationConfigured={locationConfigured}
-          hasBlocks={allAccessibleBlocks.length > 0}
-          userDisplayName={user.displayName || ''}
-          userEmail={user.email || ''}
-          isFirebaseAdmin={isFirebaseAdmin}
-          initialCoords={state.userCoords}
-          theme={theme}
-          mode={mode}
-          onSelectTheme={setTheme}
-          onSelectMode={setMode}
-          onCompleteLocation={completeLocationOnboarding}
-          onCreateBlock={(blockInput) => {
-            addBlock(blockInput);
-          }}
-          onBackToLocation={resetLocationOnboarding}
-          onOpenResearcherAuth={() => setAuthModalOpen(true)}
-          onSignOut={handleSignOut}
-        />
+        <Suspense
+          fallback={
+            <div className="min-h-dvh bg-tp-canvas flex items-center justify-center p-6">
+              <div className="w-8 h-8 rounded-full border-2 border-tp-border border-t-tp-primary animate-spin" aria-label="Memuat penyiapan awal" />
+            </div>
+          }
+        >
+          <OnboardingSetupView
+            initialCloudLoaded={initialCloudLoaded}
+            locationConfigured={locationConfigured}
+            hasBlocks={allAccessibleBlocks.length > 0}
+            userDisplayName={user.displayName || ''}
+            userEmail={user.email || ''}
+            isFirebaseAdmin={isFirebaseAdmin}
+            initialCoords={state.userCoords}
+            theme={theme}
+            mode={mode}
+            onSelectTheme={setTheme}
+            onSelectMode={setMode}
+            onCompleteLocation={completeLocationOnboarding}
+            onCreateBlock={(blockInput) => {
+              addBlock(blockInput);
+            }}
+            onBackToLocation={resetLocationOnboarding}
+            onOpenResearcherAuth={() => setAuthModalOpen(true)}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
 
-        <ResearcherAuthModal
-          isOpen={authModalOpen}
-          userEmail={user.email || ''}
-          isFirebaseAdmin={isFirebaseAdmin}
-          onClose={() => setAuthModalOpen(false)}
-          onAuthenticated={handleAuthenticated}
-        />
+        {authModalOpen && (
+          <Suspense fallback={null}>
+            <ResearcherAuthModal
+              isOpen={authModalOpen}
+              userEmail={user.email || ''}
+              isFirebaseAdmin={isFirebaseAdmin}
+              onClose={() => setAuthModalOpen(false)}
+              onAuthenticated={handleAuthenticated}
+            />
+          </Suspense>
+        )}
       </>
     );
   }
@@ -826,33 +846,39 @@ export default function App() {
         onOpenFabMenu={() => openQuickModal('menu')}
       />
 
-      {activeBlock && (
-        <QuickActionModal
-          isOpen={quickModalOpen}
-          initialMode={quickModalMode}
-          blocks={visibleBlocks}
-          selectedBlockId={activeBlock.id}
-          harvests={state.harvests}
-          editingHarvest={editingHarvest}
-          theme={theme}
-          onClose={() => {
-            setQuickModalOpen(false);
-            setEditingHarvest(null);
-          }}
-          onSaveHarvest={addHarvest}
-          onUpdateHarvest={updateHarvest}
-          onGoToFertilization={() => handleTabChange('kebun')}
-          onGoToDoctor={() => handleTabChange('dokter')}
-        />
+      {activeBlock && quickModalOpen && (
+        <Suspense fallback={null}>
+          <QuickActionModal
+            isOpen={quickModalOpen}
+            initialMode={quickModalMode}
+            blocks={visibleBlocks}
+            selectedBlockId={activeBlock.id}
+            harvests={state.harvests}
+            editingHarvest={editingHarvest}
+            theme={theme}
+            onClose={() => {
+              setQuickModalOpen(false);
+              setEditingHarvest(null);
+            }}
+            onSaveHarvest={addHarvest}
+            onUpdateHarvest={updateHarvest}
+            onGoToFertilization={() => handleTabChange('kebun')}
+            onGoToDoctor={() => handleTabChange('dokter')}
+          />
+        </Suspense>
       )}
 
-      <ResearcherAuthModal
-        isOpen={authModalOpen}
-        userEmail={user.email || ''}
-        isFirebaseAdmin={isFirebaseAdmin}
-        onClose={() => setAuthModalOpen(false)}
-        onAuthenticated={handleAuthenticated}
-      />
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <ResearcherAuthModal
+            isOpen={authModalOpen}
+            userEmail={user.email || ''}
+            isFirebaseAdmin={isFirebaseAdmin}
+            onClose={() => setAuthModalOpen(false)}
+            onAuthenticated={handleAuthenticated}
+          />
+        </Suspense>
+      )}
 
       {profileModalOpen && (
         <Suspense fallback={null}>
